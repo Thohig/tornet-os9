@@ -29,11 +29,19 @@ engelskan är vald och sätter in värdena. Det som visas ur kärnan:
 
 | Del | Innehåll | Läge |
 |---|---|---|
-| a | Texterna: `txt()`, `tools/sprak.mjs`, loggen, chefens beslut med skäl och repliker | |
-| b | Panelen: tid och fart, driftradion, incidentkorten med chefens rad, följa hiss och person | |
+| a | Texterna: `txt()`, `tools/sprak.mjs`, loggen, chefens beslut med skäl och repliker | klar |
+| b | Panelen: tid och fart, driftradion, incidentkorten med chefens rad, följa hiss och person | första version |
 | c | Spelarens åtgärder: incidentkortens val, Framkalla, styrlogik, slumpen och inställningarna | |
 | d | I bilden: repliker, tankebubblor, chefens pratbubbla, skall, platsbokningen så att text inte krockar | |
 | e | Regissören: den automatiska kameran, och att följa det som händer | |
 | f | Engelska: språkknappen; dygnets sammanfattning | |
 
 Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta vara lika.
+
+## Läget
+
+- **a:** `src/karna/text.c` (mallar, `oversatt`, loggen, `beslut`), `tools/sprak.mjs` → `src/sprak_en.h` (3 186 mallar),
+  `tools/textprov.mjs` kollar att mallarna i C finns i tabellen. Alla driftchefens beslut har text, skäl och replik.
+  Husets larm (`log(…, 'alert')`) och personernas dagböcker är inte skrivna än.
+- **b:** panelen i UTM: 29,8 bilder/s med panelen (den tar 12 ms per sekund). Korten har rubrik, läget och chefens
+  rad; knapparna för spelarens val kommer i del c. Språkknappen (EN/SV) växlar redan texterna.
