@@ -1,0 +1,65 @@
+// Spåret av ett lugnt dygn i JS-versionen: en rad per simulerad sekund (var 30:e steg) med klockan, hissarna
+// och folket. C-versionen (tools/spar.c) skriver samma format, och tools/jamfor.mjs visar första raden där de skiljer sig.
+//
+//   node tools/spar.mjs [frö] [steg per rad] > build-host/spar-js.txt     (standard: frö 101, 30 steg)
+//   node tools/spar.mjs --slump [frö]       de första talen i några slumpströmmar efter setSeed (för slump.c)
+//
+// Lugnt dygn: styrlogiken Smart, slumpen av, inga felknappar, ingen nattservice, långt dygn (spelets tempo).
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const src = pathToFileURL(fileURLToPath(new URL('../tornet/src/', import.meta.url))).href;
+const { S, hooks, hour } = await import(src + 'state.js');
+const { DT, step, newSim, daySeed } = await import(src + 'sim.js');
+const rng = await import(src + 'rng.js');
+
+const args = process.argv.slice(2);
+const slump = args[0] === '--slump';
+if (slump) args.shift();
+const seed = Number(args[0] ?? 101), every = Number(args[1] ?? 30);
+
+hooks.incident = () => {}; hooks.dayEnd = () => {};
+export const LUGN = { strategy: 'smart', incLevel: 'av', mistakes: 'av', maint: 'av', chiefStrat: false };
+
+const f6 = x => (typeof x === 'number' ? x.toFixed(6) : String(x));
+
+if (slump) {
+  // strömmarna seedas i newSim → resetDay → setSeed(daySeed()); här samma sak utan att köra något
+  S.seed = seed >>> 0; S.day = 1;
+  rng.setSeed(daySeed());
+  console.log(`daySeed ${daySeed()}`);
+  // spelets strömmar går inte att hämta utifrån, så talen räknas fram med samma algoritm som rng.js
+  // (mulberry32, FNV-1a över namnet, splitmix32-finalisering)
+  const hashName = name => { let h = 0x811c9dc5; for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 0x01000193); return h >>> 0; };
+  const seedOf = name => {
+    let z = (((Math.imul(S.seed >>> 0, 1000003) + S.day) >>> 0 || 1) ^ hashName(name)) >>> 0;
+    z = Math.imul(z ^ (z >>> 16), 0x85ebca6b); z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
+    return (z ^ (z >>> 16)) >>> 0;
+  };
+  for (const name of ['anställda', 'besökare', 'slitage', 'gestalt', 'inkallade', 'tåg']) {
+    let s = seedOf(name) | 0;
+    const tal = [];
+    for (let i = 0; i < 5; i++) {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      tal.push((((t ^ (t >>> 14)) >>> 0) / 4294967296).toFixed(12));
+    }
+    console.log(`${name} ${tal.join(' ')}`);
+  }
+  process.exit(0);
+}
+
+newSim(seed, LUGN);
+let n = 0;
+const rad = () => {
+  const hissar = S.elevators.map(e => `${e.name} ${f6(e.pos)} ${f6(e.v)} ${e.state} ${f6(e.door)} ${e.passengers.length}`).join(' | ');
+  const folk = S.people.map(p => `${p.id}:${p.state}:${p.floor}:${p.dest}:${p.assigned ?? '-'}`).join(' ');
+  console.log(`${n} h=${f6(hour())} p=${S.people.length} # ${hissar} # ${folk}`);
+};
+rad();
+while (!S.summaryShown) {
+  step(DT); n++;
+  if (n % every === 0) rad();
+}
+rad();

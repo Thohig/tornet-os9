@@ -52,7 +52,7 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 |---|---|
 | 0 | Repot, bygget och ett fönster med paletten ✓ |
 | 1 | Huset står: stillbild av alla 19 våningar från `BUILDING`, rullning ✓ |
-| 2 | Kärnan: hissar, folk och styrlogiken Smart i C, med samma logg som JS för samma frö (provas på macOS) |
+| 2 | Kärnan: ett lugnt dygn i C, exakt som JS för samma frö (provas på macOS; plan och läge i `docs/steg2.md`) |
 | 3 | Kärnan och skalet tillsammans: huset lever, följa, paus och hastighet |
 | 4 | Incidenterna, en i taget |
 | 5 | Driftchefen, regissören, HUD:en, svenska och engelska |
