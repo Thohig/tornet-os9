@@ -169,6 +169,14 @@ static void rita_figur(long px, long py, const Figur *f, int dir, double alfa, d
 
 static int blinkOf(Person *p) { return sin(anim * 0.9 + p->id * 1.7) > 0.985; }
 
+/* en person med eget humör (folket i fönstren ritas med en egen figur, winFig i JS) */
+void rita_person(Person *p, long px, long py, int front, int frame, int dir, int mood, int blink)
+{
+	Figur f;
+	bygg(&f, &p->look, front, frame, mood, blink, 0);
+	rita_figur(px, py, &f, dir, 1, 1);
+}
+
 /* ---------- lasten ---------- */
 static const char *lastNamn(Person *p)
 {
@@ -246,15 +254,15 @@ static void led_pixlar(long x, long y, const char *s, unsigned long c, int dx, i
 		x += t->w + 1;
 	}
 }
-static int led_w(const char *s)
+int led_w(const char *s)
 {
 	int w = 0, n = 0;
 	for (; *s; s++) { const Ledtecken *t = ledtecken_for(led_kod(*s)); if (t) { w += t->w + 1; n++; } }
 	return n ? w - 1 : 0;
 }
-static int led(long x, long y, const char *s, unsigned long c, unsigned long skugga)
+int led(long x, long y, const char *s, unsigned long c, unsigned long skugga)
 {
-	led_pixlar(x, y, s, skugga, 1, 1);
+	if (skugga != 0xFFFFFFFFUL) led_pixlar(x, y, s, skugga, 1, 1);
 	led_pixlar(x, y, s, c, 0, 0);
 	return led_w(s) + 1;
 }
@@ -394,7 +402,7 @@ static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int hea
 		}
 	if (e->sleep) RA(ix, iy, iw, ih, 0x140e3c, 0.45);
 	sh = dark(body, 0.65);
-	if (!head) { text(x + 3, yt + 2, k ? "\205VRE D\200CK" : "NEDRE D\200CK", 0xffffff, VANSTER, (long)sh); return; }
+	if (!head) { rtext(x + 3, yt + 2, k ? "\205VRE D\200CK" : "NEDRE D\200CK", 0xffffff, VANSTER, (long)sh); return; }
 	{
 		char ks[16];
 		double kg = cabinKg(e);
@@ -411,8 +419,8 @@ static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int hea
 		}
 		kw = text_w(ks) + text_w("KG") + 6;
 		box(x + cw - kw - 1, yt + 1, kw, 8, 0x101418);
-		text(x + cw - kw + 2, yt + 1, ks, hot, VANSTER, -1);
-		text(x + cw - 3, yt + 1, "KG", 0x8a8f99, HOGER, -1);
+		rtext(x + cw - kw + 2, yt + 1, ks, hot, VANSTER, -1);
+		rtext(x + cw - 3, yt + 1, "KG", 0x8a8f99, HOGER, -1);
 		fr = kg / e->ratedKg < 1 ? kg / e->ratedKg : 1;
 		RA(ix, yb - 3, iw, 2, 0x1b1033, 0.6);
 		R(ix, yb - 3, jr(iw * fr), 2, kg > e->ratedKg ? 0xff2d55 : kg >= e->ratedKg * K_FULL_LOAD ? 0xff8c42 : 0x7cf06b);
@@ -420,7 +428,7 @@ static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int hea
 }
 
 /* myror: en streckad ram som rör sig (den man följer) */
-static void ants(long x, long y, long w, long h, unsigned long c)
+void ants(long x, long y, long w, long h, unsigned long c)
 {
 	long o = (long)(anim * 8) % 4, i;
 	for (i = 0; i < w; i++) if ((i + o) % 4 < 2) { R(x + i, y, 1, 1, c); R(x + w - 1 - i, y + h - 1, 1, 1, c); }
@@ -452,7 +460,7 @@ static void rita_korg(Hiss *e, int follow)
 		for (k = 0; k < 3; k++)
 		{
 			double kk = fmod(anim * 0.5 + k / 3.0, 1);
-			text(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK);
+			rtext(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK);
 		}
 }
 
@@ -572,7 +580,10 @@ void rita_liv(Rityta *y, double a, int follow, long folj_person)
 	anim = a;
 	folj_p = folj_person;
 	klipp_av();
+	rita_hallar(hour(), anim);
+	rita_rulltrappa(anim);
 	for (k = 0; k < HISSAR; k++) rita_linor(&S.elevators[k]);
+	rita_displayer();
 	for (k = 0; k < HISSAR; k++) rita_korg(&S.elevators[k], follow);
 	rita_hallfolk();
 }

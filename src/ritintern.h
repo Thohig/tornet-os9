@@ -25,6 +25,22 @@ void pill(long x, long y, long w, long h, unsigned long fill);
 void lineA(long x0, long y0, long x1, long y1, unsigned long c, double alfa);
 void line(long x0, long y0, long x1, long y1, unsigned long c);
 int text_w(const char *s);
-int text(double x, double y, const char *s, unsigned long c, int just, long kontur);
+int rtext(double x, double y, const char *s, unsigned long c, int just, long kontur);
+void plain(const char *s, char *ut, int max);
+void stjarna(long px, long py, unsigned long c);
+void trappikon(long x, long y);
+double nightness(double h);
+
+/* rita_liv.c */
+struct Person;
+void rita_person(struct Person *p, long px, long py, int front, int frame, int dir, int mood, int blink);
+int led(long x, long y, const char *s, unsigned long c, unsigned long skugga);   /* skugga 0xFFFFFFFF = ingen */
+int led_w(const char *s);
+void ants(long x, long y, long w, long h, unsigned long c);
+
+/* rita_hall.c */
+void rita_hallar(double timme, double anim);
+void rita_rulltrappa(double anim);
+void rita_displayer(void);
 
 #endif

@@ -5,9 +5,9 @@
  * light och dark gör samma sak här. X() och Y() räknar om världens koordinater till bildens pixlar, och
  * jr() avrundar som Math.round i JS (halvor uppåt, även för negativa tal).
  *
- * Steg 1 ritar det som står still: himlen, stadssiluetten, marken, grunden, fasaden, rampen, schakten,
- * panoramahissens glasrör, hallarna, bjälklagen, dörrarna och terrassen. Folk, korgar, sol och moln,
- * inredningen i hallarna, entréns karuselldörr och perrongen kommer senare.
+ * Här ritas det som står still: himlen, stadssiluetten, marken, grunden, fasaden, rampen, schakten,
+ * panoramahissens glasrör, bjälklagen, dörrarna och terrassen. Hallarna ändras hela tiden (ljuset, gallren,
+ * skärmarna, folket i fönstren) och ritas varje bildruta i rita_hall.c; korgarna och folket i rita_liv.c.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -84,11 +84,31 @@ void RA(long x, long y, long w, long h, unsigned long c, double alfa)
 	if (x1 > klipp_x1) x1 = klipp_x1;
 	if (y1 > klipp_y1) y1 = klipp_y1;
 	if (x >= x1 || y >= y1) return;
-	for (j = y; j < y1; j++)
+	if (alfa >= 1)
 	{
-		unsigned short *rad = (unsigned short *)((char *)yta->pix + j * yta->radbyte);
-		if (alfa >= 1) for (i = x; i < x1; i++) rad[i] = p;
-		else for (i = x; i < x1; i++) rad[i] = pk(blanda(upk(rad[i]), c, alfa));
+		for (j = y; j < y1; j++)
+		{
+			unsigned short *rad = (unsigned short *)((char *)yta->pix + j * yta->radbyte);
+			for (i = x; i < x1; i++) rad[i] = p;
+		}
+		return;
+	}
+	/* genomskinligt: blanda direkt i 5 bitar per kanal med heltal (bara grafik – exaktheten spelar ingen roll,
+	 * och flyttalsblandningen per pixel var för långsam för hallarnas kvällsljus) */
+	{
+		long a = (long)(alfa * 256 + 0.5), cr = (c >> 19) & 31, cg = (c >> 11) & 31, cb = (c >> 3) & 31;
+		if (a <= 0) return;
+		for (j = y; j < y1; j++)
+		{
+			unsigned short *rad = (unsigned short *)((char *)yta->pix + j * yta->radbyte);
+			for (i = x; i < x1; i++)
+			{
+				unsigned short q = rad[i];
+				long r = (q >> 10) & 31, g = (q >> 5) & 31, b = q & 31;
+				r += ((cr - r) * a) >> 8; g += ((cg - g) * a) >> 8; b += ((cb - b) * a) >> 8;
+				rad[i] = (unsigned short)((r << 10) | (g << 5) | b);
+			}
+		}
 	}
 }
 void R(long x, long y, long w, long h, unsigned long c) { RA(x, y, w, h, c, 1); }
@@ -152,8 +172,8 @@ static void text_pixlar(long x, long y, const char *s, unsigned long c, int dx, 
 }
 
 
-/* text(g, str, x, y, color, align, 1, outline); y = överkanten (accentraden). kontur < 0 = ingen */
-int text(double x, double y, const char *s, unsigned long c, int just, long kontur)
+/* rtext(g, str, x, y, color, align, 1, outline); y = överkanten (accentraden). kontur < 0 = ingen */
+int rtext(double x, double y, const char *s, unsigned long c, int just, long kontur)
 {
 	static const int runt[8][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } };
 	int pad = kontur >= 0 ? 1 : 0, sw = text_w(s), k;
@@ -233,7 +253,7 @@ void stjarna(long px, long py, unsigned long c)
 }
 
 /* STAIR_ICON: en vit trappa utan kontur */
-static void trappikon(long x, long y)
+void trappikon(long x, long y)
 {
 	static const char *rader[5] = { "....WW", "...WW.", "..WW..", ".WW...", "WW...." };
 	int i, j;
@@ -297,7 +317,7 @@ static int forsta_rampkolumn(void)
 /* himlen och staden                                                   */
 /* ------------------------------------------------------------------ */
 
-static double nightness(double h)
+double nightness(double h)
 {
 	h = fmod(fmod(h, 24) + 24, 24);
 	if (h < 6.6) return 1;
@@ -504,7 +524,7 @@ static void rampen(void)
 	rampband(rx0 + 18, y1 - 4, rx1 - 1, y0 - 4);
 	R(rx1, yE - 1, X(BX1 + 7) - rx1 + 1, Y(GROUND_Y + 40) - yE, 0x2b2f36);
 	pill(rx1 - 34, top + 2, 30, 9, PAL_sign);
-	text(rx1 - 19, top + 3, "GARAGE", 0xffffff, MITTEN, -1);
+	rtext(rx1 - 19, top + 3, "GARAGE", 0xffffff, MITTEN, -1);
 }
 
 /* tornets utsida: pilastern längs högerkanten och gesimserna vid varje bjälklag */
@@ -558,7 +578,7 @@ static void panoramaroret(int e)
 		sy = Y(FLOOR_Y(hissar[e].minF) - 4) - 46;
 		sw = text_w("TILL TAKET") + 6;
 		box(x - sw - 2, sy, sw, 9, 0x93379e);
-		text(x - sw / 2.0 - 2, sy + 2, "TILL TAKET", 0xffffff, MITTEN, -1);
+		rtext(x - sw / 2.0 - 2, sy + 2, "TILL TAKET", 0xffffff, MITTEN, -1);
 		R(x - sw / 2 - 3, sy - 6, 3, 5, 0xffd23f);
 		R(x - sw / 2 - 4, sy - 5, 5, 1, 0xffd23f);
 	}
@@ -671,80 +691,6 @@ static void fasaden(double nn)
 }
 
 /* ------------------------------------------------------------------ */
-/* hallarna (drawHall, förenklad: ingen inredning än)                  */
-/* ------------------------------------------------------------------ */
-
-static void hallen(int f)
-{
-	long top = Y(FLOOR_Y(f + 1) + 4), bot = Y(FLOOR_Y(f) - 4), x0 = X(LAND_X0), x1 = X(INNER_X1), x;
-	unsigned long acc = vaningar[f].acc;
-	int tak = strcmp(vaningar[f].tema, "roof") == 0;
-	const long cw = 28, ch = 31, cx = X(DOOR_X) - cw / 2, cy = bot - ch;
-	char namn[64];
-	long nx, nw, sx, sy;
-
-	if (tak)
-	{
-		R(x0, bot - 17, x1 - x0, 1, INK);
-		for (x = x0 + 2; x < x1; x += 12) R(x, bot - 17, 1, 15, INK);
-		R(x0, bot - 4, x1 - x0, 4, 0x94a3b8);
-		for (x = x0; x < x1; x += 6) R(x, bot - 4, 1, 4, 0x7a889e);
-	}
-	else
-	{
-		unsigned long wain = blanda(PAL_wain, acc, 0.28), golv = blanda(PAL_floor, acc, 0.25);
-		R(x0, top, x1 - x0, bot - top, blanda(PAL_wall, acc, 0.16));
-		for (x = x0 + 4; x < x1; x += 11) R(x, top, 1, bot - top - 15, blanda(PAL_wall, acc, 0.3));
-		R(x0, bot - 15, x1 - x0, 15, wain);
-		R(x0, bot - 15, x1 - x0, 1, blanda(PAL_wainLine, acc, 0.3));
-		R(x0, bot - 14, x1 - x0, 1, light(wain, 0.3));
-		for (x = x0 + 8; x < x1 - 2; x += 16) R(x, bot - 12, x1 - 2 - x < 10 ? x1 - 2 - x : 10, 8, blanda(PAL_panel, acc, 0.3));
-		R(x0, bot - 3, x1 - x0, 3, golv);
-		R(x0, bot - 3, x1 - x0, 1, light(golv, 0.25));
-	}
-
-	/* korridoren in mot rummen: mörk gång, ljus längst in (dagtid är det tänt) */
-	R(cx - 4, cy - 4, cw + 8, ch + 4, INK);
-	R(cx - 3, cy - 3, cw + 6, ch + 3, acc);
-	R(cx - 3, cy - 3, cw + 6, 1, light(acc, 0.35));
-	R(cx - 1, cy - 1, cw + 2, ch + 1, INK);
-	{
-		const long ix = cx + 7, iy = cy + 7, iw = cw - 14, ih = ch - 13, n = ch - (iy - cy) - ih;
-		long r;
-		R(cx, cy, cw, ch, PAL_corridor);
-		R(ix, iy, iw, ih, blanda(acc, 0xfff8d0, 0.55));
-		for (r = 0; r < n; r++)
-		{
-			double k = (double)r / n;
-			long xa = jr(ix - k * 7), xb = jr(ix + iw + k * 7);
-			R(xa, iy + ih + r, xb - xa, 1, r % 2 ? PAL_corrA : PAL_corrB);
-		}
-		line(cx, cy, ix, iy, PAL_corrEdge);
-		line(cx + cw - 1, cy, ix + iw - 1, iy, PAL_corrEdge);
-	}
-
-	/* våningsnummer på en stjärna och företagsskylten */
-	stjarna(X(DOOR_X) - 10, top + 1, acc);
-	text(X(DOOR_X) + 1, top + 7, vaningar[f].etikett, 0xffffff, MITTEN, INK);
-	plain(vaningar[f].namn, namn, sizeof(namn));
-	nx = X(DOOR_X) + 13;
-	nw = text_w(namn) + 7;
-	if (nw > x1 - nx - 2) nw = x1 - nx - 2;
-	pill(nx, top + 6, nw, 10, acc);
-	R(nx + 1, top + 7, nw - 2, 1, light(acc, 0.35));
-	klipp(nx + 1, top + 6, nw - 2, 10);
-	text(nx + 4, top + 7, namn, 0xffffff, VANSTER, dark(acc, 0.55));
-	klipp_av();
-
-	/* trappskylten */
-	sx = X(DOOR_X) + 19;
-	sy = top + 24;
-	pill(sx, sy, 33, 9, PAL_green);
-	trappikon(sx + 2, sy + 2);
-	text(sx + 9, sy + 1, "TRAPPA", 0xffffff, VANSTER, -1);
-}
-
-/* ------------------------------------------------------------------ */
 /* bjälklagen, dörrarna och terrassen                                  */
 /* ------------------------------------------------------------------ */
 
@@ -847,7 +793,6 @@ static void terrassen(void)
 void rita_huset(Rityta *y, float timme)
 {
 	double n = nightness(timme);
-	int f;
 	yta = y;
 	yta->h = BILD_H; yta->cy = 0;
 	klipp_av();
@@ -856,7 +801,6 @@ void rita_huset(Rityta *y, float timme)
 	stadssiluetten(n);
 	marken();
 	fasaden(floor(n * 32 + 0.5) / 32);
-	for (f = 0; f < FLOORS; f++) hallen(f);
 	bjalklagen();
 	terrassen();
 	dorrarna();

@@ -146,6 +146,20 @@ kinds.forEach(([kind, d], i) => {
 });
 r.push(`#define LASTFIGURER ${kinds.length}`, 'static const Lastfigur lastfigurer[LASTFIGURER] = {');
 kinds.forEach(([kind, d], i) => r.push(`\t{ ${cstr(kind)}, ${Math.max(...d.rows.map(x => x.length))}, ${d.rows.length}, ${d.dx}, ${liftOf(kind)}, lastpix_${i} },`));
+r.push('};', '');
+
+// ---------- Glimtarna av rummen längst in i korridoren (GLIMPSE i pixhall.js) ----------
+const ph = readFileSync(join(tornet, 'src/pixhall.js'), 'utf8');
+const GL = Function('INK', '"use strict"; return (' + /const GLIMPSE = (\{[\s\S]*?\n\});/.exec(ph)[1] + ');')(INK);
+r.push('/* glimtarna per tema: samma format som lastfigurerna, utan kontur */');
+const gl = Object.entries(GL);
+gl.forEach(([th, [rows, pal]], i) => {
+  const w = Math.max(...rows.map(x => x.length)), h = rows.length, px = [];
+  for (const row of rows) for (let x = 0; x < w; x++) { const ch = row[x] ?? '.'; const c = ch === '.' || ch === ' ' ? null : pal[ch]; px.push(c ? '0x' + c.slice(1) + 'L' : '-1L'); }
+  r.push(`static const long glimtpix_${i}[${w * h}] = { ${px.join(', ')} };`);
+});
+r.push(`#define GLIMTAR ${gl.length}`, 'static const Lastfigur glimtar[GLIMTAR] = {');
+gl.forEach(([th, [rows]], i) => r.push(`\t{ "${th}", ${Math.max(...rows.map(x => x.length))}, ${rows.length}, 0, 0, glimtpix_${i} },`));
 r.push('};', '', '#endif', '');
 
 writeFileSync(ut, r.join('\n'));

@@ -157,3 +157,29 @@ void trainTick(double dt)
 		if (T.x >= K_TRAIN_X1) T.finns = 0;
 	}
 }
+
+/* för grafiken (pixhall.js): tåget, dörrarna och minuter till nästa tåg (-1 = inga fler i dag) */
+int tag_info(double *x, int *state, double *doors)
+{
+	double a, b, d;
+	if (!T.finns) return 0;
+	*x = T.x; *state = T.state;
+	a = (T.t - OPEN_AT + 0.4) / 0.4; b = (DWELL_T - 1.2 + 0.4 - T.t) / 0.4;
+	d = a < b ? a : b;
+	if (d > 1) d = 1;
+	if (d < 0 || T.state != TR_STOP) d = 0;
+	*doors = d;
+	return 1;
+}
+int nextTrainMin(void)
+{
+	double h = hour(), first, v;
+	if (T.finns) return 0;
+	if (!trainsRunning(h)) return -1;
+	first = (FIRST_H - h) * 3600 / time_scale(h);
+	if (first < 0) first = 0;
+	v = trainNext - S.t;
+	if (first > v) v = first;
+	v = v * time_scale(h) / 60;
+	return v < 0 ? 0 : (int)jsround(v);
+}

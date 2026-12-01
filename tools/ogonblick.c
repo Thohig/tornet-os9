@@ -1,5 +1,5 @@
 /* Ritar ett ögonblick ur ett lugnt dygn (huset, korgarna och folket) som PPM, för att granska grafiken på macOS.
- *   cc -std=gnu89 -ffp-contract=off -Isrc -Isrc/karna -o build-host/ogonblick tools/ogonblick.c src/rita.c src/rita_liv.c src/karna/[a-z]*.c -lm
+ *   cc -std=gnu89 -ffp-contract=off -Isrc -Isrc/karna -o build-host/ogonblick tools/ogonblick.c src/rita.c src/rita_liv.c src/rita_hall.c src/karna/[a-z]*.c -lm
  *   build-host/ogonblick 101 8.5 > build-host/ogonblick.ppm      (frö, klockslag)
  */
 #include <stdio.h>

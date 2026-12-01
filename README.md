@@ -7,8 +7,10 @@ ska bete sig som den.
 **Läge:** steg 3. Huset lever: simuleringen (`src/karna`, exakt samma lugna dygn som JS-versionen) går i realtid,
 och hisskorgarna med passagerarna, linorna och folket i hallarna ritas ovanpå stillbilden. Mellanslag = paus,
 1 / - och 2 / + = fart (1/4x till 2x), ett klick följer en hiss, en person eller en våning, Esc slutar följa. Klockan
-och farten står i fönstrets titel. Incidenterna, inredningen i hallarna, personalen i fönstren, bubblorna, sol och
-moln, ljud och panelen saknas än.
+och farten står i fönstrets titel. Hallarna ritas varje bildruta som i JS: inredningen, entrén med karuselldörr och
+reception, rulltrappan, driftcentralen, personalrummet, perrongen med tåget, gallren när det har stängt,
+kvällsljuset och våningsdisplayerna. Incidenterna, bubblorna, sol och moln, gatan, gondolen, ljud och panelen
+saknas än.
 
 ## Bygga och prova
 
