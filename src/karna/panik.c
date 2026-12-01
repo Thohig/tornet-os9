@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "karna.h"
+#include "drift.h"
 
 static Strom *PN_;                        /* stream('panik') */
 void panik_init(void) { if (!PN_) PN_ = strom("panik"); }
@@ -46,7 +47,9 @@ int setPanicMode(int mode)
 	S.panic.mode = mode;
 	return 1;
 }
-static void shout(Person *p, int n) { (void)s_pick(PN_, n); p->sayUntil = S.t + 4; }
+static const char *const SHOUTS[5] = { "Sl\212pp ut mig!", "Jag f\214r ingen luft!", "V\212ggarna kommer n\212rmare!", "Hall\214?! HALL\201!", "Varf\232r h\212nder inget?!" };
+static const char *const CALMED[3] = { "Okej\311 jag andas.", "Tack. Det k\212nns lite b\212ttre.", "S\212g att det snart \212r klart." };
+static void shout(Person *p, int n) { const char *t = (n == 5 ? SHOUTS : CALMED)[s_pick(PN_, n)]; speak(p, t); p->sayUntil = S.t + 4; }
 
 static Person *techOf(Hiss *e)
 {
@@ -74,7 +77,7 @@ static void begin(Hiss *e)
 	}
 	if (!who) { S.panic.finns = 0; return; }
 	S.panic.ph = PN_ON; S.panic.who = who->id; S.panic.n = e->npass; S.panic.nextAlarm = S.t + 1.5; S.panic.level = 0.55;
-	who->sayUntil = S.t + 4;   /* (ropar) */
+	speak(who, "Sl\212pp ut mig! SL\200PP UT MIG!"); who->sayUntil = S.t + 4;
 	incidentStarted();
 }
 

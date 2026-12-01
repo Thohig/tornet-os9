@@ -35,6 +35,7 @@ int etikett(const char *s, double cx, long y, unsigned long fill, unsigned long 
 	long w = text_w(s) + 5, x = just == MITTEN ? jr(cx - w / 2.0) : just == HOGER ? (long)cx - w : (long)cx;
 	pill(x, y, w, 9, fill);
 	rtext(x + 3, y + 1, s, color, VANSTER, -1);
+	plats_boka(x, y, w, 9);
 	return (int)w;
 }
 

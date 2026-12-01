@@ -394,6 +394,7 @@ static void controlRoom(long top, long bot)
 		long bob = alarmed ? jr(sin(anim * 3 + p->id)) : 0;
 		long sx = X(p->spot->x) - PERSON_W / 2, sy = Y(winY(p)) - (alarmed ? 5 : 0) + bob;
 		rita_person(p, sx, sy, alarmed, 0, p->spot->face ? p->spot->face : 1, alarmed ? 1 : 0, sin(anim * 0.8 + p->id) > 0.97);
+		if (p == P) { chefX = sx + PERSON_W / 2; chefY = sy; }
 	}
 	if (!P) { R(px + 2, dy - 12, 6, 6, 0x3a3f48); R(px + 3, dy - 11, 4, 4, 0x5a6070); }
 	if (prod && !Q) { R(qx + 3, dy - 12, 6, 6, 0x3a3f48); R(qx + 4, dy - 11, 4, 4, 0x5a6070); }
@@ -412,6 +413,8 @@ static void controlRoom(long top, long bot)
 	R(px + 30, dy - 3, 3, 3, 0xffffff); R(px + 31, dy - 2, 1, 1, 0x8a5a2b);
 	lineA(wx + 3, wy + wh - 2, wx + 9, wy + 8, 0xffffff, 0.12);
 }
+
+long chefX = -1, chefY = -1;
 
 /* ---------- personalrummet ---------- */
 static void breakRoom(long top, long bot, double h)
@@ -685,6 +688,7 @@ static void drawHall(int f, double h)
 	nw = text_w(namn) + 7;
 	if (nw > x1 - nx - 2) nw = x1 - nx - 2;
 	pill(nx, top + 6, nw, 10, acc);
+	plats_boka(X(DOOR_X) - 10, top + 1, nw + 24, 16);   /* (våningsskylten: bubblorna lägger sig inte över den) */
 	R(nx + 1, top + 7, nw - 2, 1, light(acc, 0.35));
 	klipp(nx + 1, top + 6, nw - 2, 10);
 	rtext(nx + 4, top + 7, namn, 0xffffff, VANSTER, dark(acc, 0.55));
@@ -718,6 +722,7 @@ void rita_hallar(double h, double a)
 {
 	int f;
 	anim = a;
+	chefX = -1; chefY = -1;
 	countOcc();
 	for (f = 0; f < V_FLOORS; f++)
 	{

@@ -84,7 +84,7 @@ typedef struct Person {
 	int job; double workT; char extra; int route[MAXRUTT], nroute; int ri;
 	char medic, mover, loader; int item; char rescue; int ropeF;
 	char guide, tour, guest, touring; int keys; char robber, caught, hostage, hero;
-	const char *sayLater; double sayUntil; int gripes; double talkedInc;
+	const char *sayLater, *sayText; char sayV[24]; double sayUntil; int gripes; double talkedInc;   /* sayText: repliken (mall) */
 	char party, cake, harPartyBag; Last partyBag;
 	int dutyKind; int dutyF, dutyDesc; double dutyX; /* duty (crew.js): DUTY_INGEN = ingen; dutyX NaN = standard */
 	char jour, gondola, dog, chase;

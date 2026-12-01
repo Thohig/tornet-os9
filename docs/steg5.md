@@ -32,7 +32,7 @@ engelskan är vald och sätter in värdena. Det som visas ur kärnan:
 | a | Texterna: `txt()`, `tools/sprak.mjs`, loggen, chefens beslut med skäl och repliker | klar |
 | b | Panelen: tid och fart, driftradion, incidentkorten med chefens rad, följa hiss och person | första version |
 | c | Spelarens åtgärder: incidentkortens val, Framkalla, styrlogik, slumpen och inställningarna | klar |
-| d | I bilden: repliker, tankebubblor, chefens pratbubbla, skall, platsbokningen så att text inte krockar | |
+| d | I bilden: repliker, tankebubblor, chefens pratbubbla, skall, platsbokningen så att text inte krockar | klar |
 | e | Regissören: den automatiska kameran, och att följa det som händer | |
 | f | Engelska: språkknappen; dygnets sammanfattning | |
 
@@ -52,3 +52,8 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
   valen på macOS (branden: spelaren väljer normal drift, lämnar tillbaka, chefen väljer brandzon igen; engelska).
   I UTM (`click x y` över ssh): Normal drift i branden, Låt driftchefen bestämma, 2x, EN och Framkalla Storm
   fungerar.
+- **d:** replikerna har text i kärnan (stamgästerna, de instängda, efter incidenter, paniken, kuppen – `speak` i
+  stamgaster.c). `src/rita_text.c` har platsbokningen (`reserve`/`place`) och bubblorna; i hallarna ritas
+  tankebubblorna grupperade ("→E H1 x4"), pratbubblorna (flyttas uppåt eller bryts på två rader), korgarnas
+  repliker, stamgästernas namnbrickor och chefens pratbubbla vid kontrollbordet. Skyltarna på korgarna och
+  våningsskyltarna bokar sin plats först. UTM: 29,9 bilder/s, ritningen 4,5 ms.

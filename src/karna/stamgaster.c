@@ -20,22 +20,38 @@ static const Repliker *rader(int stamgast, int nyckel)
 	return 0;
 }
 
-/* speak: pratbubblan syns i 8 s */
-static void speak(Person *p, const char *text) { (void)text; p->sayUntil = S.t + 8; }
+/* speak: pratbubblan syns i 8 s; v = värdet för {n} eller {who} i repliken */
+void speak_v(Person *p, const char *text, const char *v)
+{
+	p->sayText = text; p->sayUntil = S.t + 8;
+	strncpy(p->sayV, v ? v : "", sizeof(p->sayV) - 1); p->sayV[sizeof(p->sayV) - 1] = 0;
+}
+void speak(Person *p, const char *text) { speak_v(p, text, 0); }
+static const char *const TALK_FIRE[4] = { "S\214g du brandbilarna?", "Jag luktar fortfarande r\232k.", "Tur att larmet tog ner hissarna.", "Vi stod ute i en evighet!" };
+static const char *const TALK_POWER[3] = { "Satt du ocks\214 fast i m\232rkret?", "Jag trodde aldrig att str\232mmen skulle komma tillbaka!", "Hela huset blev svart!" };
+static const char *const TALK_STORM[3] = { "K\212nde du hur huset svajade?", "Panoramahissen \212r inget f\232r mig i bl\214st.", "Vilket ov\212der!" };
+static const char *const TALK_HEAT[2] = { "Det luktade br\212nt motor f\232rut.", "Hissen var varm som en bastu!" };
+static const char *const TALK_CABLE[2] = { "H\232rde du om linbrottet?! Jag tar trappan i morgon.", "De fick kl\212ttra ut genom taket!" };
+static const char *const TALK_FAULT[2] = { "Den d\212r hissen kr\214nglade f\232rut \320 jag satt fast!", "Teknikern fick b\212nda upp d\232rrarna." };
+static const char *const TALK_PANO[3] = { "S\214g du? De firade ner folk fr\214n panoramahissen!", "Jag tar trappan i en vecka nu.", "H\212ngde de verkligen i rep utanp\214 huset?" };
+static const char *const *const TALK[7] = { TALK_FIRE, TALK_POWER, TALK_FAULT, TALK_STORM, TALK_HEAT, TALK_CABLE, TALK_PANO };
+static const char *const TRAPPED[5] = { "Hall\214?! H\232r n\214gon oss?", "Vi sitter fast!", "Andas lugnt, det ordnar sig.", "Har n\214gon t\212ckning?", "Knacka i v\212ggen!" };
 
+static const char *sayVarde;   /* (värdet till nästa say: {who} eller {n}) */
 void say(Person *p, int nyckel, int later)
 {
 	const Repliker *r;
 	const char *text;
-	if (p->cast < 0) return;
+	if (p->cast < 0) { sayVarde = 0; return; }
 	r = rader(p->cast, nyckel);
-	if (!r) return;
+	if (!r) { sayVarde = 0; return; }
 	text = r->rad[s_pick(RE_, r->n)];
-	if (later) { p->sayLater = text; return; }
-	speak(p, text);
+	if (later) { p->sayLater = text; strncpy(p->sayV, sayVarde ? sayVarde : "", sizeof(p->sayV) - 1); sayVarde = 0; return; }
+	speak_v(p, text, sayVarde);
+	sayVarde = 0;
 }
 
-void flushSay(Person *p) { if (p->sayLater) { speak(p, p->sayLater); p->sayLater = 0; } }
+void flushSay(Person *p) { if (p->sayLater) { char v[24]; strcpy(v, p->sayV); speak_v(p, p->sayLater, v); p->sayLater = 0; } }
 
 /* namnen på stamgästerna (delarna i "Pizza-Pelle", "Lill-Olle") och personalen får ingen annan bära */
 int namnUpptaget(const char *namn)
@@ -151,7 +167,7 @@ void castBoard(Person *p, Hiss *e)
 		int n = 0, i;
 		for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) others[n++] = e->passengers[i];
 		if (!n || s_rng(RE_) > 0.7) return;
-		(void)others[s_pick(RE_, n)];
+		sayVarde = others[s_pick(RE_, n)]->name;
 		S.stats.chats++;
 		say(p, REPLIK_CHAT, 0);
 	}
@@ -165,6 +181,7 @@ int castNext(Person *p, double h, int *mal)
 	if (p->quirk != EGEN_KAFFE || p->floor != p->home || h >= 17.5 || !floorOpen(V_CAFE, h) || !floorOpen(V_CAFE, h + 1.2)
 		|| s_rng(RE_) > 0.55) return 0;
 	p->cups++; S.stats.cups++;
+	sayVarde = taltext(p->cups);
 	say(p, REPLIK_COFFEE, 1);
 	*mal = V_CAFE;
 	return 1;
@@ -235,8 +252,8 @@ void incidentTalk(Person *p, Hiss *e)
 		: S.lastInc.type == INC_PANO ? REPLIK_AFTER_PANO : REPLIK_INGEN;
 	if (p->cast >= 0 && key != REPLIK_INGEN) r = rader(p->cast, key);
 	n = r ? r->n : TALK_N[S.lastInc.type];
-	(void)s_pick(RE_, n);
-	speak(p, 0);
+	i = (int)s_pick(RE_, n);
+	speak(p, r ? r->rad[i] : TALK[S.lastInc.type <= INC_PANO ? S.lastInc.type : INC_FAULT][i]);
 }
 
 /* en av de instängda säger något (stamgästerna med egna repliker) */
@@ -249,7 +266,6 @@ void trappedTalk(Hiss *e)
 	for (i = 0; i < e->npass; i++) if (DEF(e->passengers[i]->sayUntil) && e->passengers[i]->sayUntil > S.t) return;
 	p = e->passengers[s_pick(RE_, e->npass)];
 	r = p->cast >= 0 ? rader(p->cast, REPLIK_TRAPPED) : 0;
-	k = (int)s_pick(RE_, r ? r->n : 5);   /* (TRAPPED i cast.js har fem repliker) */
-	(void)k;
-	speak(p, 0);
+	k = (int)s_pick(RE_, r ? r->n : 5);
+	speak(p, r ? r->rad[k] : TRAPPED[k]);
 }

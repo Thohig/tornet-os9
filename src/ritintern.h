@@ -71,4 +71,13 @@ int rita_inc_linor_alla(struct Hiss *e, long x, long cw, long st, long sb, long 
 void rita_inc_tid(double anim);
 void rita_inc_banderoller(void);
 
+/* rita_text.c: platsbokningen och bubblorna */
+void plats_tom(void);
+void plats_boka(long x, long y, long w, long h);
+long plats_hitta(long x, long y, long w, long h, const int *steg, int n);   /* -9999 = ingen plats */
+void bubbla(const char *s, long cx, long y0, unsigned long fill, int valfri);
+void replik(char *ut, int max, const char *namn, const char *mall, const char *v);
+int snprintf_lite(char *ut, int max, const char *s);
+extern long chefX, chefY;   /* rita_hall.c: chefens huvud vid kontrollbordet (-1 = syns inte) */
+
 #endif

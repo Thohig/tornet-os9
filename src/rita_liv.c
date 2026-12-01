@@ -7,6 +7,7 @@
  * namnbrickorna och personalen som syns i fönstren (kontrollrummet, receptionen, gondolen) kommer senare.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "ritintern.h"
@@ -571,6 +572,102 @@ static int landPos(Person *p, Syns *out)
 
 static long folj_p = -1;
 
+/* ---------- text i hallarna: tankebubblor, repliker och namnbrickor (drawHallPeople i pixfolk.js) ---------- */
+static int pratar(Person *p) { return p->sayText && DEF(p->sayUntil) && S.t < p->sayUntil; }
+static const int TANKE_STEG[3] = { 0, -10, -20 };
+static const int TANKE_UPP[9] = { 0, -11, -22, -33, -44, -55, -66, -77, -88 };
+static const int BRICKA_STEG[2] = { 0, -10 };
+
+/* tankebubblan: målet och den tilldelade hissen (n = hur många som tänker samma sak) */
+static void tanke(Person *p, long x, long y, int n)
+{
+	Hiss *e = p->assigned != SAKNAS ? &S.elevators[p->assigned] : 0;
+	char txt[16], many[8];
+	long tw, chip, mw, w, h = 9, bx, y0 = y - h, by;
+	int sel = p->id == folj_p;
+	txt[0] = 3; txt[1] = 0; strcat(txt, vaning_et(p->dest));
+	many[0] = 0;
+	if (n > 1) { many[0] = 'x'; strcpy(many + 1, taltext(n)); }
+	tw = text_w(txt); chip = e ? text_w(e->name) + 4 : 0; mw = many[0] ? text_w(many) + 3 : 0;
+	w = tw + 6 + (e ? chip + 2 : 0) + mw; bx = x - w / 2;
+	by = sel ? plats_hitta(bx, y0, w, h, TANKE_UPP, 9) : plats_hitta(bx, y0, w, h, TANKE_STEG, 3);
+	if (by == -9999) { if (!sel) return; by = y0; }
+	R(x - 1, y + 2, 2, 2, INK); R(x + 1, y, 2, 2, INK); R(x + 1, y, 1, 1, 0xffffff);
+	if (by < y0) { long yy; for (yy = by + h + 1; yy < y; yy += 3) R(x + 1, yy, 1, 1, INK); }
+	pill(bx, by, w, h, sel ? 0xffe14d : 0xffffff);
+	rtext(bx + 3, by + 1, txt, INK, VANSTER, -1);
+	if (e)
+	{
+		long cx = bx + tw + 5;
+		unsigned long c = hissdata[e->id].farg;
+		R(cx, by + 1, chip, 7, c);
+		rtext(cx + 2, by + 1, e->name, (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 > 150 ? INK : 0xffffff, VANSTER, -1);
+	}
+	if (many[0]) rtext(bx + w - mw, by + 1, many, 0x606878, VANSTER, -1);
+}
+static void prat(Person *p, long cx, long y)
+{
+	char s[300];
+	replik(s, sizeof(s), p->name, p->sayText, p->sayV);
+	bubbla(s, cx, y, 0xffffff, 0);
+}
+static void hallText(Person **lista, Syns *syns, int n)
+{
+	int i, j;
+	static char grupp[MAXFOLK];
+	/* den man följer först (dess tankebubbla ska alltid synas), sedan replikerna, korgarnas repliker, de andras tankar */
+	for (i = 0; i < n; i++)
+		if (lista[i]->id == folj_p && lista[i]->state == P_WAIT)
+			tanke(lista[i], X(syns[i].x) + 3, Y(SURF(lista[i]->floor) + lista[i]->depth * 0.6) - 30, 1);
+	for (i = 0; i < n; i++)
+		if (pratar(lista[i]) && syns[i].a > 0.5)
+			prat(lista[i], X(syns[i].x), Y(SURF(lista[i]->floor) + lista[i]->depth * 0.6) - 38 - (lista[i]->state == P_WAIT ? 12 : 0));
+	for (j = 0; j < HISSAR; j++)
+	{
+		Hiss *e = &S.elevators[j];
+		Korg G;
+		for (i = 0; i < e->npass; i++) if (pratar(e->passengers[i])) break;
+		if (i < e->npass && carGeom(e, &G)) prat(e->passengers[i], G.x + CW / 2, G.yt - 23);
+	}
+	/* tankebubblorna: de som väntar på samma hiss till samma våning delar en ("->6 L1 x3"); den längst till höger leder */
+	memset(grupp, 0, n);
+	for (i = 0; i < n; i++)
+	{
+		Person *p = lista[i];
+		int lead = i, cnt = 0;
+		if (grupp[i] || p->state != P_WAIT || p->id == folj_p) continue;
+		for (j = i; j < n; j++)
+		{
+			Person *q = lista[j];
+			if (grupp[j] || q->state != P_WAIT || q->id == folj_p || q->floor != p->floor || q->dest != p->dest || q->assigned != p->assigned) continue;
+			grupp[j] = 1; cnt++;
+			if (syns[j].x > syns[lead].x) lead = j;
+		}
+		tanke(lista[lead], X(syns[lead].x) + 3, Y(SURF(lista[lead]->floor) + lista[lead]->depth * 0.6) - 30, cnt);
+	}
+	/* namnbrickor: stamgästerna, med en stjärna */
+	for (i = 0; i < n; i++)
+	{
+		Person *p = lista[i];
+		char s[32];
+		long w, cx, y;
+		if (p->cast < 0 || p->state == P_WAIT || syns[i].a <= 0.5 || pratar(p)) continue;
+		strcpy(s, "* "); strncat(s, p->name, 28);
+		w = text_w(s) + 5; cx = X(syns[i].x);
+		y = plats_hitta(cx - w / 2, Y(SURF(p->floor) + p->depth * 0.6) - 36, w, 9, BRICKA_STEG, 2);
+		if (y != -9999) { pill(cx - w / 2, y, w, 9, 0xffe14d); rtext(cx - w / 2 + 3, y + 1, s, INK, VANSTER, -1); }
+	}
+}
+
+/* chefens pratbubbla vid kontrollbordet (drawChiefPx i pixhall.js) */
+static void chefBubbla(void)
+{
+	char s[400];
+	if (!S.chiefOn || !chef_say.until || S.t - chef_say.t0 > 3.5 || chefX < 0) return;
+	snprintf(s, sizeof(s), "%s: \"%s\"", chef_namn(hour()), T_str(&chef_say.text));
+	bubbla(s, chefX, chefY - 14, chef_say.dec ? 0xfff6a8 : 0xffffff, 1);
+}
+
 static void rita_hallfolk(void)
 {
 	static Person *lista[MAXFOLK];
@@ -621,6 +718,7 @@ static void rita_hallfolk(void)
 				RA(fx + (j ? 4 : -5), fy - 25 - jr(k * 7), k < 0.5 ? 2 : 1, k < 0.5 ? 2 : 1, 0xffffff, 1 - k);
 			}
 	}
+	hallText(lista, syns, n);
 }
 
 /* ---------- allt som rör sig ---------- */
@@ -632,6 +730,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	anim = a;
 	folj_p = folj_person;
 	klipp_av();
+	plats_tom();
 	rita_inc_tid(a);
 	/* i samma ordning som renderPixel i pixel.js */
 	rita_himmel(h, anim, dt);
@@ -646,6 +745,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	rita_hallfolk();
 	rita_inc_sent(h, dt);
 	rita_taket_och_skenan(h, anim, dt);
+	chefBubbla();
 	rita_inc_banderoller();
 }
 

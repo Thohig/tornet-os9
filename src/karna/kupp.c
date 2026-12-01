@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "karna.h"
+#include "drift.h"
 
 static Strom *KU_;                        /* stream('kuppen') */
 void kupp_init(void) { if (!KU_) KU_ = strom("kuppen"); }
@@ -38,7 +39,7 @@ static int floorWithTag(unsigned long tag)
 static int elecFloor(void) { return BANK - 1 > V_LOBBY ? BANK - 1 : BANK + 1; }
 static int routeFloor(int r) { return r == R_VAN ? V_DOCK : r == R_HELI ? (V_ROOF >= 0 ? V_ROOF : V_TOP) : V_STATION; }
 
-static void speak(Person *p) { if (p) p->sayUntil = S.t + 8; }
+static void sag(Person *p, const char *t) { if (p) speak(p, t); }
 int heistOn(void) { return S.heist.finns && S.heist.ph != KU_DONE; }
 int heistTied(void) { return S.heist.finns && S.heist.tied; }
 int heistVanAtDock(void) { return S.heist.finns && S.heist.van != KV_GONE; }
@@ -100,7 +101,7 @@ static void spawnGang(void)
 		S.heist.gang[S.heist.ngang++] = p->id;
 		setTrip(p, postOf(GANG[i].job), 0, 0);
 	}
-	speak(robber(J_LEDARE));
+	sag(robber(J_LEDARE), "Okej grabbar \320 precis som vi \232vade. Varuhissen!");
 }
 
 /* vad en rånare bestämmer i ett rum: heistTick flyttar gänget, här står man kvar */
@@ -206,20 +207,20 @@ static void heroTick(void)
 	if (S.heist.heroStep == 1)
 	{
 		heroGo(p, elecFloor());
-		if (there(p, elecFloor())) { S.heist.heroStep = 2; S.heist.heroT = S.t + HERO_WORK; speak(p); }
+		if (there(p, elecFloor())) { S.heist.heroStep = 2; S.heist.heroT = S.t + HERO_WORK; sag(p, "Puh\311 h\212r \212r elcentralen. Vilken s\212kring \212r borren?"); }
 	}
-	else if (S.heist.heroStep == 2 && S.t >= S.heist.heroT) { S.heist.drillOff = S.t + DRILL_PAUSE; S.heist.heroStep = 3; speak(p); }
+	else if (S.heist.heroStep == 2 && S.t >= S.heist.heroT) { S.heist.drillOff = S.t + DRILL_PAUSE; S.heist.heroStep = 3; sag(p, "S\212kring 5B \320 borta! Nu f\214r de v\212nta."); }
 	else if (S.heist.heroStep == 3)
 	{
 		int top = V_ROOF >= 0 ? V_ROOF : V_TOP;
 		heroGo(p, top);
-		if (there(p, top)) { S.heist.heroStep = 4; S.heist.heroT = S.t + HERO_WORK; speak(p); }
+		if (there(p, top)) { S.heist.heroStep = 4; S.heist.heroT = S.t + HERO_WORK; sag(p, "Ficklampan \320 kort, kort, kort, l\214ng!"); }
 	}
 	else if (S.heist.heroStep == 4 && S.t >= S.heist.heroT)
 	{
 		S.heist.heroStep = 5; S.heist.signal = 1;
 		if (S.heist.police) S.heist.stormAt = S.t + 15 > S.heist.stormAt - SIGNAL_S ? S.t + 15 : S.heist.stormAt - SIGNAL_S;
-		speak(p);
+		sag(p, "De blinkar tillbaka! De har sett oss!");
 	}
 }
 
@@ -232,8 +233,8 @@ static void hold(void)
 	h = pickHero();
 	if (h) h->hero = 1;
 	roundUp();
-	speak(robber(J_LEDARE));
-	if (h) { S.heist.hero = h->id; S.heist.heroStep = 1; speak(h); }
+	sag(robber(J_LEDARE), "Ingen r\232r sig \320 och ingen r\232r hissarna!");
+	if (h) { S.heist.hero = h->id; S.heist.heroStep = 1; sag(h, "Vad var det d\212r? \311 R\214nare?! Inte i mitt hus."); }
 }
 static int blocked(int r)
 {
@@ -264,7 +265,7 @@ static void flee(void)
 	S.heist.route = no == 1 ? open[0] : open[s_pick(KU_, no)];
 	S.heist.fleeF = routeFloor(S.heist.route);
 	S.heist.gold = 0;
-	speak(robber(J_LEDARE));
+	sag(robber(J_LEDARE), "Valvet \212r \232ppet! Ta guldet \320 vi drar!");
 	n = gangList(g);
 	for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR) { g[i]->cargo.kind = LAST_VERKTYGSLADA; g[i]->cargo.kg = 14; }
 }
@@ -300,6 +301,9 @@ static void end(void)
 	incidentOver(INC_HEIST);
 }
 
+static const char *const HOST[5] = { "Tror du de hinner till lunch?", "Kanelbullarna tar slut snart", "Det h\212r ska jag ber\212tta f\232r barnbarnen", "Han d\212r borta ser nerv\232s ut", "Undrar om banken \212r f\232rs\212krad" };
+static const char *const VAKT[3] = { "Sitt still nu!", "Ingen tittar ut genom f\232nstret!", "\200r det kaffe d\212r? \311 Nej, sitt still!" };
+static const char *const DJ[3] = { "Kanal 97 \320 live fr\214n Tornet: r\214nare i huset!", "Vi s\212nder direkt: polisen p\214 gatan!", "N\212sta l\214t till\212gnas gisslan p\214 6:an!" };
 static void talk(void)
 {
 	int n = S.heist.talkN++, i, nh = 0;
@@ -312,10 +316,10 @@ static void talk(void)
 	}
 	switch (n % 4)
 	{
-	case 0: if (nh) speak(host[n % nh]); break;
-	case 1: if (guard) speak(guard); break;
-	case 2: if (dj) speak(dj); break;
-	case 3: if (S.heist.drill > 0 && S.heist.ph == KU_HOLD && robber(J_BORR)) speak(robber(J_BORR)); break;
+	case 0: if (nh) sag(host[n % nh], HOST[n % 5]); break;
+	case 1: if (guard) sag(guard, VAKT[n % 3]); break;
+	case 2: if (dj) sag(dj, DJ[n % 3]); break;
+	case 3: if (S.heist.drill > 0 && S.heist.ph == KU_HOLD && robber(J_BORR)) sag(robber(J_BORR), S.t < S.heist.drillOff ? "Vem drog ur sladden?!" : "Snart igenom!"); break;
 	}
 }
 
