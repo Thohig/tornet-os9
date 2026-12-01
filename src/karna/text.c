@@ -13,7 +13,7 @@
 
 int sprak_en;
 
-static char buf[8][256];
+static char buf[8][512];
 static int nb;
 static char *nasta(void) { nb = (nb + 1) & 7; return buf[nb]; }
 
@@ -21,12 +21,20 @@ static int jamfor(const char *a, const char *b) { return strcmp(a, b); }
 
 const char *oversatt(const char *sv)
 {
-	int lo = 0, hi = SPRAK_EN - 1;
+	int lo = 0, hi = SPRAK_EN - 1, n = 0;
 	if (!sprak_en || !sv) return sv;
+	while (sv[n] == ' ') n++;   /* (tabellens mallar börjar aldrig med mellanslag – de som står först behålls) */
 	while (lo <= hi)
 	{
-		int m = (lo + hi) / 2, c = jamfor(sprak_tabell[m][0], sv);
-		if (!c) return sprak_tabell[m][1];
+		int m = (lo + hi) / 2, c = jamfor(sprak_tabell[m][0], sv + n);
+		if (!c)
+		{
+			char *ut;
+			if (!n) return sprak_tabell[m][1];
+			ut = nasta();
+			memset(ut, ' ', n); strncpy(ut + n, sprak_tabell[m][1], 511 - n); ut[511] = 0;
+			return ut;
+		}
 		if (c < 0) lo = m + 1; else hi = m - 1;
 	}
 	return sv;
@@ -95,12 +103,12 @@ const char *T_str(const Text *t)
 	const char *m;
 	int k = 0;
 	if (!t->mall) { ut[0] = 0; return ut; }
-	for (m = oversatt(t->mall); *m && k < 255; m++)
+	for (m = oversatt(t->mall); *m && k < 511; m++)
 	{
 		if (m[0] == '{' && m[1] >= '0' && m[1] <= '9' && m[2] == '}' && m[1] - '0' < TEXT_VARDEN)
 		{
 			const char *v = oversatt(t->v[m[1] - '0']);
-			while (*v && k < 255) ut[k++] = *v++;
+			while (*v && k < 511) ut[k++] = *v++;
 			m += 2;
 			continue;
 		}

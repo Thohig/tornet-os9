@@ -1,0 +1,243 @@
+/*
+ * Kontrollpanelen till vänster om bilden (#side i panels.js): klockan och farten, incidentkorten med driftchefens
+ * beslut, det man följer och driftradion. Ritas med QuickDraw-text (Geneva 9) i en egen offscreen-bild i
+ * Kontor 95-färger och kopieras till fönstret när den har ritats om. Knapparna träffas med panel_klick.
+ */
+#include <Quickdraw.h>
+#include <QDOffscreen.h>
+#include <Fonts.h>
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+
+#include "panel.h"
+#include "../karna/drift.h"
+#include "../kort.h"
+
+#define RAD 11            /* radhöjden */
+#define KANT 4
+
+static GWorldPtr pg;
+static short ph;          /* panelens höjd */
+static short y;           /* nästa rad */
+static Knapp knappar[PANEL_KNAPPAR];
+static int nknappar;
+
+static void farg(unsigned long c)
+{
+	RGBColor r;
+	r.red = (unsigned short)(((c >> 16) & 255) * 257); r.green = (unsigned short)(((c >> 8) & 255) * 257); r.blue = (unsigned short)((c & 255) * 257);
+	RGBForeColor(&r);
+}
+static void ruta(short x0, short y0, short x1, short y1, unsigned long c)
+{
+	Rect r;
+	SetRect(&r, x0, y0, x1, y1);
+	farg(c);
+	PaintRect(&r);
+}
+/* upphöjd (ut = 1) eller nedsänkt kant, som Kontor 95 */
+static void kant(short x0, short y0, short x1, short y1, int ut)
+{
+	farg(ut ? 0xffffff : 0x808080);
+	MoveTo(x0, y1 - 1); LineTo(x0, y0); LineTo(x1 - 1, y0);
+	farg(ut ? 0x404040 : 0xffffff);
+	MoveTo(x0 + 1, y1 - 1); LineTo(x1 - 1, y1 - 1); LineTo(x1 - 1, y0 + 1);
+}
+static void skriv(short x, short yb, const char *s, unsigned long c)
+{
+	farg(c);
+	MoveTo(x, yb);
+	DrawText(s, 0, (short)strlen(s));
+}
+static short bredd(const char *s, int n) { return TextWidth(s, 0, (short)n); }
+
+/* en text radbruten i bredden w; returnerar raderna den tog */
+static int stycke(short x, short w, const char *s, unsigned long c)
+{
+	int n = (int)strlen(s), start = 0, rader = 0;
+	while (start < n)
+	{
+		int slut = start, sista = -1;
+		while (slut < n && bredd(s + start, slut - start + 1) <= w) { if (s[slut] == ' ') sista = slut; slut++; }
+		if (slut < n && sista > start) slut = sista;
+		y += RAD;
+		if (y < ph) { farg(c); MoveTo(x, y - 2); DrawText(s, (short)start, (short)(slut - start)); }
+		rader++;
+		start = slut;
+		while (start < n && s[start] == ' ') start++;
+	}
+	return rader;
+}
+
+static void knapp(short x, short w, const char *s, int handling, int arg, int pa)
+{
+	short y0 = y + 2, y1 = y + 15;
+	ruta(x, y0, x + w, y1, pa ? 0xd8d8d8 : 0xc0c0c0);
+	kant(x, y0, x + w, y1, !pa);
+	skriv(x + (w - bredd(s, (int)strlen(s))) / 2, y1 - 4, s, 0x000000);
+	if (nknappar < PANEL_KNAPPAR)
+	{
+		Knapp *k = &knappar[nknappar++];
+		SetRect(&k->r, x, y0, x + w, y1); k->handling = handling; k->arg = arg;
+	}
+}
+
+static void titel(const char *s, unsigned long c)
+{
+	ruta(KANT, y, PANEL_B - KANT, ph, 0xc0c0c0);   /* (blockets grå bakgrund – det som blir över målas över efteråt) */
+	ruta(KANT, y, PANEL_B - KANT, y + RAD + 2, c);
+	skriv(KANT + 3, y + RAD - 1, s, 0xffffff);
+	y += RAD + 2;
+}
+static void block_slut(short y0)
+{
+	y += 3;
+	kant(KANT - 1, y0 - 1, PANEL_B - KANT + 1, y, 1);
+	ruta(0, y, PANEL_B, ph, 0x008080);
+	y += 4;
+}
+
+/* ---------- blocken ---------- */
+static const char *const FART[4] = { "1/4", "1/2", "1x", "2x" };
+static void huvud(const PanelLage *L)
+{
+	short y0 = y;
+	int i;
+	titel("TORNET", 0x000080);
+	{
+		Text t = Tx("Dag {0} \341 {1} i huset \341 fr\232 {2}", taltext(S.day), taltext(S.npeople), taltext((long)S.seed));
+		TextFace(bold);
+		skriv(KANT + 4, y + RAD, klocka(hour()), 0x000000);
+		TextFace(normal);
+		skriv(KANT + 40, y + RAD, T_str(&t), 0x000000);
+	}
+	y += RAD + 2;
+	knapp(KANT + 4, 34, L->paus ? ">" : "||", PK_PAUS, 0, L->paus);
+	for (i = 0; i < 4; i++) knapp(KANT + 42 + i * 30, 28, FART[i], PK_FART, i, !L->paus && L->fart == i);
+	knapp(PANEL_B - KANT - 34, 30, sprak_en ? "SV" : "EN", PK_SPRAK, 0, 0);
+	y += 17;
+	block_slut(y0);
+}
+
+static void kortet(const Kort *k)
+{
+	const Beslut *b = beslut_nu(k->nyckel);
+	short y0 = y;
+	int i;
+	titel(T_str(&k->rubrik), k->larm ? 0xc81e3a : 0x008080);
+	ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
+	for (i = 0; i < k->nrad; i++) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->rad[i]), 0x000000);
+	if (S.chiefOn && b)
+	{
+		char s[700];
+		const char *t = T_str(&b->text), *w = T_str(&b->skal);
+		if (w[0]) snprintf(s, sizeof(s), "%s: %s \320 %s", b->vem, t, w); else snprintf(s, sizeof(s), "%s: %s", b->vem, t);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x2a3f7a);
+	}
+	else if (k->fraga.mall) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->fraga), 0x404040);
+	block_slut(y0);
+}
+
+static void foljer(const PanelLage *L)
+{
+	short y0 = y;
+	char s[120];
+	if (L->hiss >= 0)
+	{
+		Hiss *e = &S.elevators[L->hiss];
+		{
+			Text t = Tx("F\232ljer hiss {0}", e->name);
+			titel(T_str(&t), 0x000080);
+		}
+		sprintf(s, "%s \245 %s kg \245 %d", vaning_et((int)floor(e->pos + 0.5)), taltext(jsround(cabinKg(e))), e->npass);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x000000);
+		block_slut(y0);
+	}
+	else if (L->person >= 0)
+	{
+		Person *p = personById(L->person);
+		if (!p) return;
+		{
+			Text t = Tx("F\232ljer {0}", p->name);
+			titel(T_str(&t), 0x000080);
+		}
+		if (p->title) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->title), 0x404040);
+		if (p->why) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->why), 0x000000);
+		else if (p->task) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->task), 0x000000);
+		block_slut(y0);
+	}
+	(void)s;
+}
+
+static void radion(void)
+{
+	short y0 = y;
+	int i, n = 0;
+	titel(oversatt("Driftradion"), 0x000080);
+	for (i = 0; i < LOGG_MAX && n < 8 && y < ph - RAD; i++)
+	{
+		const Logg *L = logg_rad(i);
+		char s[700];
+		if (!L) break;
+		if (!logg_radio(L)) continue;
+		if (L->vem[0])
+		{
+			const char *w = L->skal.mall ? T_str(&L->skal) : "";
+			if (w[0]) snprintf(s, sizeof(s), "%s %s: %s \320 %s", klocka(L->h), L->vem, T_str(&L->text), w);
+			else snprintf(s, sizeof(s), "%s %s: %s", klocka(L->h), L->vem, T_str(&L->text));
+		}
+		else snprintf(s, sizeof(s), "%s %s", klocka(L->h), T_str(&L->text));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, L->sort == LOGG_CHIEF ? 0x2a3f7a : 0x7a2033);
+		n++;
+	}
+	if (!n) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Lugnt. N\212stan f\232r lugnt."), 0x404040);
+	block_slut(y0);
+}
+
+/* ---------- ytan ---------- */
+int panel_init(short hojd)
+{
+	Rect r;
+	SetRect(&r, 0, 0, PANEL_B, hojd);
+	ph = hojd;
+	if (NewGWorld(&pg, 16, &r, NULL, NULL, 0) != noErr && NewGWorld(&pg, 16, &r, NULL, NULL, useTempMem) != noErr) return 0;
+	return 1;
+}
+
+void panel_rita(WindowPtr win, const PanelLage *L)
+{
+	CGrafPtr gammal;
+	GDHandle gd;
+	PixMapHandle pm = GetGWorldPixMap(pg);
+	Rect r, dst;
+	RGBColor svart = { 0, 0, 0 }, vit = { 0xFFFF, 0xFFFF, 0xFFFF };
+	Kort kort[KORT_MAX];
+	int n, i;
+	GetGWorld(&gammal, &gd);
+	LockPixels(pm);
+	SetGWorld(pg, NULL);
+	TextFont(kFontIDGeneva); TextSize(9); TextFace(normal);
+	SetRect(&r, 0, 0, PANEL_B, ph);
+	ruta(0, 0, PANEL_B, ph, 0x008080);   /* (skrivbordet bakom blocken) */
+	nknappar = 0;
+	y = KANT;
+	huvud(L);
+	n = kort_bygg(kort, KORT_MAX);
+	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
+	foljer(L);
+	if (y < ph - 30) radion();
+	SetGWorld(gammal, gd);
+	SetPort(win);
+	RGBForeColor(&svart); RGBBackColor(&vit);
+	SetRect(&dst, 0, 0, PANEL_B, ph);
+	CopyBits((BitMap *)*pm, &((GrafPtr)win)->portBits, &r, &dst, srcCopy, NULL);
+	UnlockPixels(pm);
+}
+
+int panel_klick(Point p, int *arg)
+{
+	int i;
+	for (i = 0; i < nknappar; i++) if (PtInRect(p, &knappar[i].r)) { *arg = knappar[i].arg; return knappar[i].handling; }
+	return PK_INGEN;
+}

@@ -16,6 +16,8 @@ include_directories(src)
 file(GLOB KARNA src/karna/*.c)
 add_application(Tornet
     src/mac/main.c
+    src/mac/panel.c
+    src/kort.c
     src/rita.c
     src/rita_liv.c
     src/rita_hall.c

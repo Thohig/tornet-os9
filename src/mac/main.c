@@ -38,6 +38,7 @@
 
 #include "rita.h"
 #include "karna/karna.h"
+#include "panel.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -64,7 +65,7 @@ static int minut = -1;
 
 /* bildfrekvensen (loggas en gång i minuten) */
 static long bilder, steg;
-static double matt0, ritsek, simsek;
+static double matt0, ritsek, simsek, panelsek;
 
 /* ------------------------------------------------------------------ */
 /* logg: Preferences:Tornet log                                        */
@@ -148,6 +149,7 @@ static void rita_bakgrunden(void)
 static Rect bildytan(void)
 {
 	Rect r = win->portRect;
+	r.left += PANEL_B;
 	r.right -= kLista - 1;
 	return r;
 }
@@ -199,7 +201,7 @@ static void visa(void)
 	ram_dt = 0;
 
 	SetRect(&src, 0, rulla, b, rulla + h);
-	SetRect(&dst, 0, 0, b * skala, h * skala);
+	SetRect(&dst, PANEL_B, 0, PANEL_B + b * skala, h * skala);
 	SetPort(win);
 	GetClip(gammal);
 	ClipRect(&yta);
@@ -243,7 +245,7 @@ static pascal void lista_steg(ControlHandle c, short del)
 static void anpassa_fonstret(int ny)
 {
 	Rect skarm = qd.screenBits.bounds;
-	short b = BILD_B * skala + kLista - 1, h = BILD_H * skala;
+	short b = PANEL_B + BILD_B * skala + kLista - 1, h = BILD_H * skala;
 	if (b > skarm.right - 16) b = skarm.right - 16;
 	if (h > skarm.bottom - 52) h = skarm.bottom - 52;
 	if (ny)
@@ -390,6 +392,23 @@ static void klick_i_bilden(Point p)
 	logga("klick (%.0f, %.0f): f\232ljer hiss %d, person %ld, v\214ning %d", wx, wy, folj_hiss, folj_person, folj_vaning);
 }
 
+/* en knapp i panelen */
+static double panel_t;
+static void panel_knapp(Point p)
+{
+	int arg, h = panel_klick(p, &arg);
+	if (h == PK_PAUS) { paus = !paus; minut = -1; }
+	else if (h == PK_FART) { paus = 0; fart = arg; minut = -1; }
+	else if (h == PK_SPRAK) sprak_en = !sprak_en;
+	if (h != PK_INGEN) panel_t = 0;
+}
+static void panel_nu(void)
+{
+	PanelLage L;
+	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person;
+	panel_rita(win, &L);
+}
+
 static void klick(EventRecord *ev)
 {
 	WindowPtr fw;
@@ -407,7 +426,7 @@ static void klick(EventRecord *ev)
 	{
 		Rect gr;
 		long ny;
-		SetRect(&gr, 160, 120, BILD_B * skala + kLista, BILD_H * skala + 1);
+		SetRect(&gr, PANEL_B + 160, 120, PANEL_B + BILD_B * skala + kLista, BILD_H * skala + 1);
 		ny = GrowWindow(fw, ev->where, &gr);
 		if (ny)
 		{
@@ -434,7 +453,8 @@ static void klick(EventRecord *ev)
 			}
 			else if (del) TrackControl(c, p, NewControlActionUPP(lista_steg));
 		}
-		else klick_i_bilden(p);
+		else if (p.h < PANEL_B) panel_knapp(p);
+		else { p.h -= PANEL_B; klick_i_bilden(p); }
 		break;
 	}
 }
@@ -503,7 +523,7 @@ int main(void)
 	AppendResMenu(GetMenuHandle(kAppleMenu), 'DRVR');
 	DrawMenuBar();
 
-	if (!ny_gworld(&bakgrund) || !ny_gworld(&ram)) { SysBeep(10); return 1; }
+	if (!ny_gworld(&bakgrund) || !ny_gworld(&ram) || !panel_init(skarm.bottom - skarm.top)) { SysBeep(10); return 1; }
 	{
 		unsigned long sek;
 		GetDateTime(&sek);
@@ -519,7 +539,7 @@ int main(void)
 	}
 	rita_bakgrunden();
 
-	skala = skarm.right >= BILD_B * 2 + kLista + 16 ? 2 : 1;
+	skala = skarm.right >= PANEL_B + BILD_B * 2 + kLista + 16 ? 2 : 1;
 	CheckItem(GetMenuHandle(kVisaMenu), kLiten, skala == 1);
 	CheckItem(GetMenuHandle(kVisaMenu), kStor, skala == 2);
 	anpassa_fonstret(1);
@@ -546,7 +566,7 @@ int main(void)
 			case updateEvt:
 				fw = (WindowPtr)ev.message;
 				BeginUpdate(fw);
-				if (fw == win) { visa(); DrawControls(win); DrawGrowIcon(win); }
+				if (fw == win) { visa(); panel_nu(); DrawControls(win); DrawGrowIcon(win); }
 				EndUpdate(fw);
 				break;
 			case activateEvt:
@@ -568,12 +588,13 @@ int main(void)
 			kameran();
 			titel();
 			visa();
+			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; }
 		}
 		if (nu - matt0 >= 60)
 		{
-			logga("kl %.2f, %d personer: %.1f bilder/s, %.0f steg/s; ritning %.1f ms och simulering %.1f ms per bild",
-			      hour(), S.npeople, bilder / (nu - matt0), steg / (nu - matt0), ritsek * 1000 / (bilder ? bilder : 1), simsek * 1000 / (bilder ? bilder : 1));
-			bilder = 0; steg = 0; ritsek = 0; simsek = 0; matt0 = nu;
+			logga("kl %.2f, %d personer: %.1f bilder/s, %.0f steg/s; ritning %.1f ms och simulering %.1f ms per bild; panelen %.1f ms per sekund",
+			      hour(), S.npeople, bilder / (nu - matt0), steg / (nu - matt0), ritsek * 1000 / (bilder ? bilder : 1), simsek * 1000 / (bilder ? bilder : 1), panelsek * 1000 / (nu - matt0));
+			bilder = 0; steg = 0; ritsek = 0; simsek = 0; panelsek = 0; matt0 = nu;
 		}
 	}
 

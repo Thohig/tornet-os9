@@ -33,7 +33,7 @@ for (const fil of filer) {
     const rest = kod.slice(m.index + m[0].length, kod.indexOf('\n', m.index));
     const s = /"((?:[^"\\]|\\.)*)"/.exec(rest);
     if (!s) continue;
-    const t = avkoda(s[1]);
+    const t = avkoda(s[1]).replace(/^ +/, '');
     if (!/[A-Za-z\x80-\xff]{2}/.test(t) || /^\{\d\}$/.test(t) || t === 'KG') continue;
     sedda++;
     if (tabell.has(t)) continue;

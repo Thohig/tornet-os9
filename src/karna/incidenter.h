@@ -115,6 +115,7 @@ void toStreet(Person *p);
 
 /* hund.c (dog.js) */
 void hund_init(void);
+const char *dogName(void);
 int dogPossible(void);
 int startDog(void);
 void dogNext(Person *p, Nasta *n);
