@@ -234,16 +234,20 @@ static void rampBilar(void)
 	}
 }
 
+/* flytt: 0 = leveransbilen, 1 = flyttbilen, 2 = kuppens skåpbil (Fasad & Fönster AB) */
 static long dockTruck(long x, long yb, int flytt, int open)
 {
+	int kupp = flytt == 2;
 	unsigned long body = flytt ? 0xf4f1e8 : 0xffd23f;
-	long w = flytt ? 40 : 32, hgt = flytt ? 15 : 12;
+	long w = flytt == 1 ? 40 : 32, hgt = flytt == 1 ? 15 : 12;
+	if (kupp) flytt = 0;
 	box(x, yb - hgt - 3, w - 9, hgt, body);
-	box(x + w - 10, yb - 12, 10, 9, flytt ? 0xff8c42 : 0xd4a017); R(x + w - 8, yb - 11, 6, 4, 0xbfeaff);
+	box(x + w - 10, yb - 12, 10, 9, flytt ? 0xff8c42 : kupp ? 0x5b6b3a : 0xd4a017); R(x + w - 8, yb - 11, 6, 4, 0xbfeaff);
 	R(x + 1, yb - 5, w - 2, 2, INK);
 	R(x + 3, yb - 4, 5, 4, INK); R(x + 4, yb - 3, 3, 2, 0x5a5a5a);
 	R(x + w - 8, yb - 4, 5, 4, INK); R(x + w - 7, yb - 3, 3, 2, 0x5a5a5a);
 	if (flytt) { R(x + 2, yb - hgt + 1, w - 13, 3, 0xff8c42); rtext(x + (w - 9) / 2.0, yb - hgt + 5, "FLYTT", 0xff8c42, MITTEN, -1); }
+	else if (kupp) { R(x + 2, yb - hgt - 1, w - 13, 1, 0x5b6b3a); rtext(x + (w - 9) / 2.0, yb - hgt + 2, "FASAD", 0x5b6b3a, MITTEN, -1); }
 	else { R(x + 2, yb - hgt - 1, w - 13, 1, 0xc81e3a); rtext(x + (w - 9) / 2.0, yb - hgt + 2, "PAKET", INK, MITTEN, -1); }
 	if (open) { R(x - 1, yb - hgt - 3, 2, hgt, INK); R(x - 3, yb - hgt - 2, 2, hgt - 2, dark(body, 0.25)); }
 	return w;
@@ -268,12 +272,15 @@ static void lastkajen(double anim)
 	if (!rampGeom(&g) || V_DOCK < 0) return;
 	harT = liv_truck(&tx, &ts);
 	if (harT) dockDraw(&g, (tx + 260) / 330, 0, ts == 1, anim);
+	/* kuppen: skåpbilen (förvarningen: den backar in och blir stående med motorn igång) */
+	if (S.heist.finns && S.heist.van != KV_GONE) dockDraw(&g, (S.heist.vanX + 260) / 330, 2, S.heist.van == KV_PARK, anim);
+	else if (S.warn.finns && S.warn.type == INC_HEIST) dockDraw(&g, (S.t - S.warn.t0) / 4, 2, 0, anim);
 	if (flytt_info(&ms, &t0, &t1, &dw, &mf))
 	{
 		if (ms == 1) dockDraw(&g, (S.t - t0) / 3 < 1 ? (S.t - t0) / 3 : 1, 1, 1, anim);
 		else if (ms == 2 && S.t - t1 < 3) dockDraw(&g, 1 - (S.t - t1) / 3, 1, 0, anim);
 		/* (väntar på gatan: lastkajen upptagen – utanför garageöppningen, om gatan är fri) */
-		if (ms == 0 && dw > 0 && !(harT && ts != 1)) dockTruck(g.rx1 + 10, g.yE, 1, 0);
+		if (ms == 0 && dw > 0 && !(harT && ts != 1) && !(S.heist.finns && S.heist.van != KV_PARK && S.heist.van != KV_GONE)) dockTruck(g.rx1 + 10, g.yE, 1, 0);
 	}
 }
 
@@ -341,6 +348,7 @@ static void gatan(double h, double anim, double dt)
 	}
 	for (i = 0, k = 0; i < ngangare; i++) if (!(gangare[i].x < BX1 - 20 || gangare[i].x > W + 20)) gangare[k++] = gangare[i];
 	ngangare = k;
+	rita_brandbil(gy, dt);   /* (stegen syns uppe vid branden även när gatan är utanför bilden) */
 	if (gy < -40 || gy - 60 > yta->h) return;
 	klipp(sx0, gy - 40, sx1 - sx0, 48);
 	for (i = 0; i < ngangare; i++)
@@ -441,7 +449,7 @@ static void hjul(unsigned long color, int k, long px, long py)
 	rita_celler(px, py, 15, 15, INK, 1);
 }
 
-static void puff(long px, long py, int r, double alfa)
+void rokpuff(long px, long py, int r, double alfa)
 {
 	int x, y, w = r * 2;
 	double c = (w - 1) / 2.0;
@@ -465,7 +473,7 @@ static void maskin(Hiss *e, double cx, double cy, double anim)
 		for (i = 0; i < 3; i++)
 		{
 			double t = fmod(anim * 0.8 + i / 3.0, 1);
-			puff(X(cx) - 4 + i * 3, Y(cy) - 12 - jr(t * 12), 2 + (int)jr(t * 2), (1 - t) * (0.4 + kk * 0.6));
+			rokpuff(X(cx) - 4 + i * 3, Y(cy) - 12 - jr(t * 12), 2 + (int)jr(t * 2), (1 - t) * (0.4 + kk * 0.6));
 		}
 	}
 	if (e->hot)
@@ -474,6 +482,13 @@ static void maskin(Hiss *e, double cx, double cy, double anim)
 			double t = fmod(anim * 1.2 + i / 6.0, 1);
 			RA(X(cx) - 6 + i * 2 + jr(sin(anim * 6 + i) * 1.5), Y(cy) - 10 - jr(t * 10), 1, 2, 0xffdca0, 0.45);
 		}
+	/* förvarning: motorn brummar ansträngt och börjar glöda */
+	if (S.warn.finns && S.warn.type == INC_HEAT && S.warn.car == e->id)
+	{
+		double k = klamp((S.t - S.warn.t0) / (S.warn.until - S.warn.t0), 0, 1);
+		RA(X(cx) - 9, Y(cy) + 7, 18, 2, 0xff8c28, 0.2 + 0.5 * k * (0.6 + 0.4 * sin(anim * 9)));
+		if (sin(anim * 5) > 0) etikett("BRUMMM\311", X(cx), Y(cy) - 20, 0xffe9a8, INK, MITTEN);
+	}
 	if (e->fan)
 	{
 		long fx = X(cx) + 11, fy = Y(cy) - 3;
@@ -559,7 +574,14 @@ static void gondolen(double anim)
 			Person *p = S.people[i];
 			if (p->role == ROLL_FONSTERPUTSARE && p->state == P_OFFICE && p->spot && p->spot->win && p->spot->win != SYNS_HALL) { hasse = p; break; }
 		}
-	if (hasse)
+	/* vinschen har kärvat (gondol.c): i repet firas Hasse ner bredvid gondolen */
+	if (hasse && S.gondola.finns && S.gondola.ph == GO_STUCK && DEF(S.gondola.ropeY))
+	{
+		long ry = Y(S.gondola.ropeY), rx = gx + gw + 6;
+		line(rx, ay + 2, rx, ry - PERSON_H + 2, 0xff8c42);
+		rita_person(hasse, rx - PERSON_W / 2, ry - PERSON_H + 1, 1, 0, 1, 2, 0);
+	}
+	else if (hasse)
 	{
 		long bob = scrub ? jr(sin(anim * 5)) : 0;
 		rita_person(hasse, gx + 4, gy - PERSON_H + 1 + bob, 0, 0, -1, 0, sin(anim * 0.9 + hasse->id * 1.7) > 0.985);
@@ -570,6 +592,7 @@ static void gondolen(double anim)
 			if (sin(anim * 7) > 0.6) R(wall - 2 + jr(vrand(0, 3)), sy + jr(vrand(-8, 8)), 1, 1, 0xffffff);
 		}
 	}
+	if (gondolaStuck()) { box(gx + gw / 2 - 3, gy - 22, 7, 7, 0xffd23f); rtext(gx + gw / 2.0, gy - 21, "!", INK, MITTEN, -1); }
 	R(gx, gy - 12, gw, 1, INK); R(gx, gy - 12, 1, 12, INK); R(gx + gw - 1, gy - 12, 1, 12, INK);
 	R(gx + gw - 7, gy - 5, 4, 4, INK); R(gx + gw - 6, gy - 4, 2, 3, 0x3f7cff);
 	box(gx - 1, gy - 6, gw + 2, 7, PAL_steel);

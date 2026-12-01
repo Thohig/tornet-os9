@@ -5,6 +5,9 @@
 #   cmake --build .
 #
 # Eller: mac9 --utm i den här mappen (bygger, installerar, kör och tar en skärmbild).
+#
+# Provbygge som börjar i ett bestämt dygn, framspolat till ett klockslag (en incident):
+#   cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.5      (tillbaka: cmake .. -UPROV_FRO -UPROV_TIMME)
 cmake_minimum_required(VERSION 3.10)
 project(Tornet C)
 
@@ -17,6 +20,7 @@ add_application(Tornet
     src/rita_liv.c
     src/rita_hall.c
     src/rita_tak.c
+    src/rita_inc.c
     ${KARNA}
     src/mac/tornet.r
     CREATOR "TrnT"
@@ -24,3 +28,6 @@ add_application(Tornet
 set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
 set_target_properties(Tornet PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
 target_link_libraries(Tornet m)
+if(DEFINED PROV_FRO AND DEFINED PROV_TIMME)
+    target_compile_definitions(Tornet PRIVATE PROV_FRO=${PROV_FRO} PROV_TIMME=${PROV_TIMME})
+endif()

@@ -308,7 +308,7 @@ static void framat(double dt)
 		step(DT);
 		acc -= DT;
 		steg++;
-		if (S.summaryShown) { newSim(S.seed); logga("nytt dygn (fr\232 %lu)", S.seed); ljus = -1; }   /* (mjukt dygnsskifte: steg 5) */
+		if (S.summaryShown) { newSimLage(S.seed, LAGE_NORMAL); logga("nytt dygn (fr\232 %lu)", S.seed); ljus = -1; }   /* (mjukt dygnsskifte: steg 5) */
 	}
 	simsek += sekunder() - t0;
 }
@@ -507,7 +507,14 @@ int main(void)
 	{
 		unsigned long sek;
 		GetDateTime(&sek);
-		newSim(sek % 100000);   /* (ett nytt dygn varje gång; spelarens val och ?seed= kommer i steg 5) */
+#ifdef PROV_FRO
+		/* provbygge (cmake -DPROV_FRO=1 -DPROV_TIMME=15.5): ett bestämt dygn, framspolat till ett klockslag */
+		(void)sek;
+		newSimLage(PROV_FRO, LAGE_NORMAL);
+		while (hour() < PROV_TIMME) step(DT);
+#else
+		newSimLage(sek % 100000, LAGE_NORMAL);   /* (spelets vanliga dygn: slumpen normal; spelarens val och ?seed= kommer i steg 5) */
+#endif
 		logga("dygnet: fr\232 %lu", S.seed);
 	}
 	rita_bakgrunden();

@@ -56,5 +56,19 @@ void rita_gatan_och_rampen(double timme, double anim, double dt);
 void rita_terrassen(double timme);
 void rita_taket_och_skenan(double timme, double anim, double dt);
 void rita_gatan(double timme, double anim, double dt);
+void rokpuff(long px, long py, int r, double alfa);   /* ett rökmoln (PUFF i pixcore.js) */
+
+/* rita_inc.c: incidenterna i bilden */
+struct Hiss;
+int etikett(const char *s, double cx, long y, unsigned long fill, unsigned long color, int just);
+void rita_lagor(long px, long py, int frame);
+void rita_brandbil(long gy, double dt);
+void rita_inc_hall(int f, long x0, long x1, long top, long bot);
+void rita_inc_sent(double timme, double dt);
+void rita_inc_korg(struct Hiss *e, long x, long cw, long chh, long yt, long yb);
+void rita_inc_linor(struct Hiss *e, long x, long cw, long st, long yt);
+int rita_inc_linor_alla(struct Hiss *e, long x, long cw, long st, long sb, long cwX, long cwY, long yt);
+void rita_inc_tid(double anim);
+void rita_inc_banderoller(void);
 
 #endif

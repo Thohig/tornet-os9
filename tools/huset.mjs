@@ -47,6 +47,8 @@ for (const [ch, rows] of Object.entries(G)) {
   // gemener ritas som versaler (glyph() i pixart.js gör toUpperCase)
   if (/[A-Z]/.test(ch)) satt(ch.toLowerCase().charCodeAt(0), rows, null);
 }
+// pilarna, som saknas i Mac Roman, får kontrolltecknen 1–3 (\001 = ▲, \002 = ▼, \003 = →)
+for (const [ch, kod] of [['▲', 1], ['▼', 2], ['→', 3]]) if (G[ch]) satt(kod, G[ch], null);
 for (const [ch, [bas, acc]] of Object.entries(ACCENT)) {
   satt(macRoman(ch)[0], G[bas], acc);
   satt(macRoman(ch.toLowerCase())[0], G[bas], acc);

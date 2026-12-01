@@ -326,11 +326,16 @@ static void rita_linor(Hiss *e)
 	st = Y(shaftTop(e->id)); sb = Y(shaftBot(e->id));
 	cwX = X(hissdata[e->id].shaftX + SHAFT_W - 15);
 	cwY = jr(st + 4 + frac * (sb - st - 23 - 8));
-	R(cwX + 2, st, 1, cwY - st, INK);   /* (linorna svänger i stormen: STEG 4) */
-	box(cwX, cwY, 5, 23, PAL_basement);
-	for (k = 1; k < 5; k++) R(cwX + 1, cwY + k * 4, 3, 1, 0x4a4170);
-	for (k = 0; k < 4; k++) R(x + cw / 2 + dxs[k], st, 1, G.yt - st, INK);
-	R(x + cw / 2 - 9, G.yt - 4, 19, 1, INK); R(x + cw / 2 - 9, G.yt - 4, 1, 4, INK); R(x + cw / 2 + 9, G.yt - 4, 1, 4, INK);
+	/* (avslitna linor vid linbrott och linor som svänger i stormen: rita_inc.c) */
+	if (!rita_inc_linor_alla(e, x, cw, st, sb, cwX, cwY, G.yt))
+	{
+		R(cwX + 2, st, 1, cwY - st, INK);
+		box(cwX, cwY, 5, 23, PAL_basement);
+		for (k = 1; k < 5; k++) R(cwX + 1, cwY + k * 4, 3, 1, 0x4a4170);
+		for (k = 0; k < 4; k++) R(x + cw / 2 + dxs[k], st, 1, G.yt - st, INK);
+		R(x + cw / 2 - 9, G.yt - 4, 19, 1, INK); R(x + cw / 2 - 9, G.yt - 4, 1, 4, INK); R(x + cw / 2 + 9, G.yt - 4, 1, 4, INK);
+	}
+	rita_inc_linor(e, x, cw, st, G.yt);
 }
 
 /* platserna i korgen: bakre raden (0-3) och främre (4-7); hörnen först */
@@ -486,6 +491,7 @@ static void rita_korg(Hiss *e, int follow)
 			double kk = fmod(anim * 0.5 + k / 3.0, 1);
 			rtext(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK);
 		}
+	rita_inc_korg(e, G.x, CW, CHH, G.yt, G.yb);   /* hissfelen, linbrottet och skyltarna (rita_inc.c) */
 }
 
 /* ---------- folket i hallarna (landPos i render.js) ---------- */
@@ -582,6 +588,17 @@ static void rita_hallfolk(void)
 		const Lastfigur *L = p->cargo.kind && !inLook ? lastfigur(lastNamn(p)) : 0;
 		Figur f;
 		if (fy < -40 || fy - 40 > yta->h) continue;
+		if (p->dog)   /* den lösa hunden (dog.js) ritas som en pudel, och skäller ibland */
+		{
+			const Lastfigur *D = lastfigur(walking ? (frame % 2 ? "pudel2" : "pudel") : "pudelS");
+			if (D)
+			{
+				long w = D->w + 2;
+				rita_last(D, dir < 0 ? fx + w / 2 + D->dx : fx - w / 2 - D->dx, fy + D->lift, dir, lp->a);
+				if (sin(anim * 1.7 + p->id) > 0.9) rtext(fx, fy - D->h - 9, "VOV!", 0xffffff, MITTEN, INK);
+			}
+			continue;
+		}
 		if (L && p->cargo.kind == LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
 		bygg(&f, &p->look, 0, frame, p->mood, blinkOf(p), p->child);
 		rita_figur(fx - PERSON_W / 2, fy - PERSON_H + 1, &f, dir, lp->a, 1);
@@ -605,6 +622,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	anim = a;
 	folj_p = folj_person;
 	klipp_av();
+	rita_inc_tid(a);
 	/* i samma ordning som renderPixel i pixel.js */
 	rita_himmel(h, anim, dt);
 	rita_gatan_och_rampen(h, anim, dt);
@@ -616,7 +634,9 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	for (k = 0; k < HISSAR; k++) rita_korg(&S.elevators[k], follow);
 	rita_gatan(h, anim, dt);
 	rita_hallfolk();
+	rita_inc_sent(h, dt);
 	rita_taket_och_skenan(h, anim, dt);
+	rita_inc_banderoller();
 }
 
 /* ---------- klick och kameran ---------- */

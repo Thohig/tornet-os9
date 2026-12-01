@@ -303,8 +303,11 @@ static void boilerDoor(long top, long bot)
 	R(dx + dw - 5, dy + dh / 2, 2, 2, 0xffd23f);
 	for (x = dx + 1; x < dx + dw - 1; x++) R(x, dy + dh - 4, 1, 3, ((x - dx) / 2) % 2 ? INK : 0xffd23f);
 	R(dx + 1, dy + 3, dw - 2, 7, 0xffffff); rtext(dx + dw / 2.0, dy + 4, "PANNA", INK, MITTEN, -1);
-	wx = dx + 2; wy = dy + dh - 10;   /* (ratten är röd när huvudkranen är stängd – vattenläckan, steg 4) */
-	box(wx - 2, wy - 2, 6, 6, 0x5a2a2a); R(wx, wy, 2, 2, 0x8a3a3a);
+	wx = dx + 2; wy = dy + dh - 10;   /* (ratten är röd när huvudkranen är stängd – vattenläckan) */
+	{
+		int shut = S.leak.finns && S.leak.shut;
+		box(wx - 2, wy - 2, 6, 6, shut ? 0xc0392b : 0x5a2a2a); R(wx, wy, 2, 2, shut ? 0xff6b5a : 0x8a3a3a);
+	}
 }
 
 /* ---------- driftcentralen ---------- */
@@ -524,6 +527,7 @@ static void drawPlatformPx(long top, long bot, double h)
 	else if (state == 0) strcpy(msg, "T\201GET KOMMER");
 	else if (state == 1) strcpy(msg, "STIG P\201!");
 	else if (state == 2) strcpy(msg, "AVG\201R");
+	else if (S.tunnel.finns && S.tunnel.ph == TU_STUCK) strcpy(msg, "SIGNALFEL \320 F\205RSENAT");
 	else
 	{
 		int k = 0;
@@ -707,7 +711,7 @@ static void floorOverlays(int f, double h)
 		RA(x0, top, x1 - x0, bot - top, 0x0a0622, someone ? 0.38 : 0.62);
 	}
 	if (th != TEMA_ROOF) nightLight(f, th, x0, x1, top, bot, n);
-	/* (vattenläckan och branden: steg 4) */
+	rita_inc_hall(f, x0, x1, top, bot);   /* vattenläckan och branden (rita_inc.c) */
 }
 
 void rita_hallar(double h, double a)
@@ -736,7 +740,8 @@ void rita_rulltrappa(double a)
 	if (V_MEZZ < 0) return;
 	xb = X(DOOR_X) + 84; yb = Y(FLOOR_Y(V_LOBBY) - 4) - 3; xt = xb + 70; yt = Y(FLOOR_Y(V_MEZZ) - 4) - 3;
 	if (yb < -10 || yt > yta->h + 10) return;
-	L = xt - xb; ph = (long)floor(anim * 10) % 4;   /* (stillastående rulltrappa: steg 4) */
+	/* (står rulltrappan still rör sig inte stegen; är den avspärrad sitter band över båda ändarna) */
+	L = xt - xb; ph = escalatorStopped() ? 0 : (long)floor(anim * 10) % 4;
 	for (i = -8; i <= L + 8; i++)
 	{
 		double kk = klamp((double)i / L, 0, 1);
@@ -756,7 +761,15 @@ void rita_rulltrappa(double a)
 		up = p->dest > p->floor;
 		done = klamp(1 - p->timer / (DEF(p->escT) ? p->escT : 1.6), 0, 1);
 		kk = up ? done : 1 - done;
-		rita_person(p, jr(xb + L * kk) - PERSON_W / 2, jr(yb + (yt - yb) * kk) - PERSON_H, 0, 0, up ? 1 : -1, p->mood, 0);
+		rita_person(p, jr(xb + L * kk) - PERSON_W / 2, jr(yb + (yt - yb) * kk) - PERSON_H, 0,
+			escalatorStopped() ? (int)((long)floor(anim * 6 + p->id) % 4) : 0, up ? 1 : -1, p->mood, 0);
+	}
+	if (!escalatorClosed()) return;
+	for (k = 0; k < 2; k++)
+	{
+		long x = k ? xt + 3 : xb - 10, y = k ? yt : yb, j;
+		R(x, y - 8, 1, 8, INK); R(x + 7, y - 8, 1, 8, INK);
+		for (j = 0; j < 6; j++) R(x + 1 + j, y - 6, 1, 2, j % 2 ? 0xffffff : 0xc81e3a);
 	}
 }
 

@@ -35,7 +35,7 @@ Mätt med V8:s täckning över 30 kaosdygn: cirka 5 700 rader JS i körda funkti
 | d | Brand och strömavbrott | klar |
 | e | Stormen och panoramahissen | klar |
 | f | Registrets incidenter: vattenläckan, rulltrappan, krasch, tunnel, panik, firmafest, hunden, gondolen, kuppen, Murphys lag | klar utom Murphys lag |
-| g | Grafiken: rök och lågor, brandbilen, blåljus, mörker och reservljus, regn och blixtar, skyltar på korgarna, polisen | |
+| g | Grafiken: rök och lågor, brandbilen, blåljus, mörker och reservljus, regn och blixtar, skyltar på korgarna, polisen | klar |
 
 Delarna a–e ligger i `src/karna/incidenter.c` (tidtabellen, branden, strömavbrottet), `fasad.c` (panoramahissen),
 `drift.c` (hissfel, tekniker, linbrott, nedvevning, stormen) och `chef.c` (driftchefens beslut och Rusning).
@@ -63,5 +63,15 @@ JS-versionen steg för steg (`./tools/provfron.sh 1 100 normal`, `./tools/provfr
 | normalt, frö 1 | brand, strömavbrott | da63d69a | 26 800 steg/s, längsta steget 4,2 ms |
 | kaos, frö 15 | rulltrappan, linbrott, kuppen, två strömavbrott | c1b13aa2 | 27 600 steg/s, längsta steget 4,3 ms |
 
-Kvar: del g, grafiken. Programmet kör fortfarande ett lugnt dygn tills incidenterna syns i bilden.
+Del g ligger i `src/rita_inc.c` (och några rader i hallarna, taket och gatan): banderollerna överst, branden med
+lågor, rök, larmlampor, brandzon, brandbil med stege och återsamlingsplatsen, strömavbrottet med mörker, nödljus,
+reservkraft, instängda och återtändningen, stormens mörkare himmel, regn, blixtar och linor som svänger,
+korgarnas skyltar och hissfel (rök, gnistor, ERR, nivåpilar), linbrottet med takluckan och stegen, panoramahissen
+med rep eller stegbil, vattnet i hallarna och schakten, rulltrappan som står still eller är avspärrad, tunnelns
+skylt, kuppens skåpbil och polisens blåljus, gondolen som fastnat, motorvärmens förvarning och den lösa hunden
+som pudel. Programmet kör nu spelets vanliga dygn (slumpen normal).
+
+`tools/ogonblick.c` ritar ett ögonblick ur vilket dygn som helst (`build-host/ogonblick 1 16.3 normal`), och ett
+provbygge börjar i ett bestämt dygn och klockslag (`cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.75`). I UTM: 29,9
+bilder/s under strömavbrottet (ritningen 4,4 ms per bild). Rånarnas luvor saknas än (personernas figurer).
 

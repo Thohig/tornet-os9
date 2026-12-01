@@ -98,9 +98,9 @@ static const HimmelPunkt himmel_punkter[HIMMEL_PUNKTER] = {
 typedef struct { unsigned char w; unsigned char rad[5]; unsigned char acc; } Glyf;
 static const Glyf glyfer[256] = {
 	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 0 */
-	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 1 */
-	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 2 */
-	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 3 */
+	{ 5, { 0, 4, 14, 31, 0 }, 0 }, /* 1 */
+	{ 5, { 0, 31, 14, 4, 0 }, 0 }, /* 2 */
+	{ 5, { 4, 2, 31, 2, 4 }, 0 }, /* 3 */
 	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 4 */
 	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 5 */
 	{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* 6 */
