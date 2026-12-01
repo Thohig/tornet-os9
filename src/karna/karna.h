@@ -41,7 +41,7 @@ extern const char *const h_lagen[3];
 enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, LAST_VERKTYGSLADA, LAST_PIZZA,
 	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET,
 	LAST_VASKA, LAST_BAR, LAST_BARP };
-typedef struct { int kind; double kg; } Last;
+typedef struct { int kind; double kg; const char *figur; } Last;   /* figur: flyttlassets figur (BOHAG.sprite) */
 
 /* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
 typedef struct { Plats p; char aktiv; } Egenplats;
@@ -85,6 +85,8 @@ typedef struct Person {
 	char party, cake; Last partyBag;
 	int dutyKind; int dutyF; /* duty (crew.js): DUTY_INGEN = ingen */
 	char jour, gondola, dog, chase;
+	/* bara grafiken (landPos i render.js): var personen syntes förra bildrutan; har = 0 är en ny person */
+	struct { char har, vis, fromDoor, win; int state, floor; double vx, x0, vx0; } syn;
 } Person;
 
 /* en hämtning: personer på våningen f (korgens läge) som ska åt hållet d (e.pick['3u']) */

@@ -9,10 +9,21 @@
 #define BILD_B ((W - LAND_X0) / PX)
 #define BILD_H (H / PX)
 
-/* ritytan: pixlarna och avståndet mellan raderna i byte */
-typedef struct { unsigned short *pix; long radbyte; } Rityta;
+/* ritytan: pixlarna, avståndet mellan raderna i byte, hur många rader den har och vilken rad i hela bilden
+ * som är dess översta (cy; 0 för stillbilden av hela huset) */
+typedef struct { unsigned short *pix; long radbyte; int h, cy; } Rityta;
 
 /* rita hela huset som det ser ut klockan timme (6-30, dygnet börjar kl 06) */
 void rita_huset(Rityta *yta, float timme);
+
+/* rita det som rör sig (korgarna, linorna och folket i hallarna) ovanpå ytan; anim = grafikens klocka i sekunder,
+ * follow_hiss / follow_person = det som följs (-1 = inget), markeras med en streckad ram */
+void rita_liv(Rityta *yta, double anim, int follow_hiss, long follow_person);
+
+/* vad som finns i punkten (wx, wy) i världen: 1 = en hiss (*hiss), 2 = en person (*person), 3 = en våning (*vaning), 0 = inget */
+int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning);
+
+/* var kameran ska titta (världens y) för det som följs; 0 om det inte finns längre */
+int folj_y(int hiss, long person, int vaning, double *y);
 
 #endif

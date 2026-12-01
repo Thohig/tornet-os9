@@ -16,7 +16,7 @@ int main(int argc, char **argv)
 	float timme = argc > 1 ? (float)atof(argv[1]) : 12;
 
 	yta.pix = &pix[0][0];
-	yta.radbyte = BILD_B * 2;
+	yta.radbyte = BILD_B * 2; yta.h = BILD_H; yta.cy = 0;
 	rita_huset(&yta, timme);
 
 	printf("P6\n%d %d\n255\n", BILD_B, BILD_H);

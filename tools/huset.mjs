@@ -94,9 +94,9 @@ r.push('\tshort minF, maxF, topF;');
 r.push('\tunsigned long stops;  /* där nedre däcket stannar */');
 r.push('\tunsigned long serves; /* där folk kliver på och av (båda däcken) */');
 r.push('\tchar express, facade;');
-r.push('} Hiss;');
+r.push('} HissGeom;');
 r.push(`#define HISSAR ${C.EL.length}`);
-r.push('static const Hiss hissar[HISSAR] = {');
+r.push('static const HissGeom hissar[HISSAR] = {');
 for (const e of C.EL) {
   r.push(`\t{ ${cstr(e.name)}, ${rgb(e.color)}, ${C.shaftX(e.id)}, ${e.minF}, ${e.maxF}, ${e.topF}, ${hex(mask(e.stops))}, ${hex(mask(e.serves))}, ${e.express ? 1 : 0}, ${e.facade ? 1 : 0} },`);
 }
@@ -116,6 +116,36 @@ for (let k = 0; k < 256; k++) {
   const gl = glyfer[k];
   r.push(gl ? `\t{ ${gl.w}, { ${gl.rows.join(', ')} }, ${gl.acc} }, /* ${k} */` : `\t{ 0, { 0, 0, 0, 0, 0 }, 0 }, /* ${k} */`);
 }
+r.push('};', '');
+
+// ---------- LED-siffrorna (4×7) på korgarnas överkant ----------
+const LED = Function('"use strict"; return (' + /const LED = (\{[\s\S]*?\n\});/.exec(pixart)[1] + ');')();
+const ledKod = ch => (ch === '▲' ? 1 : ch === '▼' ? 2 : macRoman(ch)[0]);
+r.push('/* LED-tecknen (pixart.js): kod (1 = ▲, 2 = ▼, annars Mac Roman), bredd och sju rader (vänstra pixeln = högsta biten) */');
+r.push('typedef struct { unsigned char kod, w, rad[7]; } Ledtecken;');
+r.push(`#define LEDTECKEN ${Object.keys(LED).length}`, 'static const Ledtecken ledtecken[LEDTECKEN] = {');
+for (const [ch, rows] of Object.entries(LED)) r.push(`\t{ ${ledKod(ch)}, ${rows[0].length}, { ${rows.map(bitar).join(', ')} } },`);
+r.push('};', '');
+
+// ---------- Lastfigurerna (CARGO_ROWS i pixpeople.js) ----------
+const pp = readFileSync(join(tornet, 'src/pixpeople.js'), 'utf8');
+const INK = '#1a1a1a';
+const POODLE = { W: '#fff4fb', w: '#e3c9dc', K: INK, N: '#2a1d3a', P: '#ff4fa3' };
+const SHAGGY = { W: '#b9a27e', w: '#8f7a58', K: INK, N: '#2a1d3a', P: '#3f7cff' };
+const CARGO = Function('INK', 'POODLE', 'SHAGGY', '"use strict"; return (' + /const CARGO_ROWS = (\{[\s\S]*?\n\});/.exec(pp)[1] + ');')(INK, POODLE, SHAGGY);
+const liftOf = kind => (kind === 'guld' ? 7 : kind === 'ryggsäck' ? 11 : kind === 'portfölj' ? 6 : kind === 'ballonger' ? 9 : kind === 'tårta' ? 9 : kind === 'pizza' ? 14
+  : kind === 'verktygslåda' ? 6 : kind === 'flyttlåda' ? 9 : kind === 'filtar' ? 18 : kind === 'bår' || kind === 'bårP' ? 4 : 0);
+r.push('/* lastfigurerna: namn, bredd, höjd, förskjutning (dx åt höger) och höjd över fötterna; varje pixel är en färg eller -1 */');
+r.push('typedef struct { const char *namn; int w, h, dx, lift; const long *pix; } Lastfigur;');
+const kinds = Object.entries(CARGO);
+kinds.forEach(([kind, d], i) => {
+  const w = Math.max(...d.rows.map(x => x.length)), h = d.rows.length;
+  const px = [];
+  for (const row of d.rows) for (let x = 0; x < w; x++) { const ch = row[x] ?? '.'; const c = ch === '.' || ch === ' ' ? null : d.pal[ch]; px.push(c ? '0x' + c.slice(1) + 'L' : '-1L'); }
+  r.push(`static const long lastpix_${i}[${w * h}] = { ${px.join(', ')} };`);
+});
+r.push(`#define LASTFIGURER ${kinds.length}`, 'static const Lastfigur lastfigurer[LASTFIGURER] = {');
+kinds.forEach(([kind, d], i) => r.push(`\t{ ${cstr(kind)}, ${Math.max(...d.rows.map(x => x.length))}, ${d.rows.length}, ${d.dx}, ${liftOf(kind)}, lastpix_${i} },`));
 r.push('};', '', '#endif', '');
 
 writeFileSync(ut, r.join('\n'));

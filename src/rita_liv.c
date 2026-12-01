@@ -1,0 +1,626 @@
+/*
+ * Det som rör sig ovanpå stillbilden: motvikterna och linorna, hisskorgarna med passagerarna och folket i
+ * hallarna. Översatt från pixcars.js (carGeom, drawRopesPx, drawCarPx, cabinPx), pixpeople.js (build,
+ * personSprite, CARGO_ROWS), render.js (landPos, visX, carSlot) och pixfolk.js (drawHallPeople).
+ *
+ * Det som hör till incidenterna (rök, gnistor, nödljus, skyltar på korgarna), tankebubblorna, pratbubblorna,
+ * namnbrickorna och personalen som syns i fönstren (kontrollrummet, receptionen, gondolen) kommer senare.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "ritintern.h"
+#include "palett.h"
+#include "karna/karna.h"
+
+#define INK PAL_ink
+#define PERSON_W 12
+#define PERSON_H 24
+#define FW 10
+#define FH 22
+
+double cabinKg(Hiss *e);
+int liftLoadItem(void);
+const char *moveItemFigur(int i);
+int moveBlanketsOn(void);
+
+static double anim;
+
+/* ---------- figurerna ---------- */
+typedef struct { long c[FH][FW]; } Figur;
+
+static void set(Figur *f, int x, int y, long c) { if (x >= 0 && y >= 0 && x < FW && y < FH && c >= 0) f->c[y][x] = c; }
+static void rect(Figur *f, int x0, int y0, int x1, int y1, long c)
+{
+	int x, y;
+	for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) set(f, x, y, c);
+}
+
+/* build() i pixpeople.js: en människa ur utseendet; front = framifrån, frame = gångsteg 0-3 */
+static void bygg(Figur *f, const Utseende *look, int front, int frame, int mood, int blink, int child)
+{
+	long S_ = (long)look->skin, s_ = (long)dark(look->skin, 0.18), H_ = (long)look->hairC, h_ = (long)dark(look->hairC, 0.3);
+	long T_ = (long)look->shirt, t_ = (long)dark(look->shirt, 0.25), R_ = (long)light(look->shirt, 0.45);
+	long L_ = (long)look->pants, l_ = (long)dark(look->pants, 0.3), N_ = (long)look->tieC, B_ = 0x2a1d3a, E_ = INK, W_ = 0xffffff, M_ = 0x7a2033;
+	int stride = !front && (frame == 1 || frame == 3);
+	int head = child ? 6 : 1, bob = stride ? 1 : 0, hy = head + bob, ty = hy + 6, tl = child ? 4 : 7, hip = ty + tl, feet = FH - 1;
+	int ex[2], mx[2], i, swing;
+	memset(f, 0xff, sizeof(*f));   /* (-1 = tomt) */
+	if (front)
+	{
+		rect(f, 2, hip + 1, 3, feet - 1, L_); rect(f, 6, hip + 1, 7, feet - 1, L_);
+		rect(f, 1, feet, 3, feet, B_); rect(f, 6, feet, 8, feet, B_);
+	}
+	else if (!stride)
+	{
+		rect(f, 2, hip + 1, 3, feet - 1, l_); rect(f, 5, hip + 1, 6, feet - 1, L_);
+		rect(f, 2, feet, 4, feet, B_); rect(f, 5, feet, 7, feet, B_);
+	}
+	else
+	{
+		long fwd = frame == 1 ? L_ : l_, back = frame == 1 ? l_ : L_;
+		int n = feet - hip - 1;
+		for (i = 0; i < n; i++)
+		{
+			int y = hip + 1 + i, k = (int)floor((i * 3.0) / n);
+			rect(f, 1 - k + 2, y, 2 - k + 2, y, back);
+			rect(f, 5 + k, y, 6 + k, y, fwd);
+		}
+		rect(f, 0, feet, 2, feet, B_); rect(f, 7, feet, 9, feet, B_);
+	}
+	if (look->hair == 6) { rect(f, 1, hy - 1, 8, hy + 3, H_); rect(f, 0, hy + 1, 9, hy + 2, H_); }
+	if (look->hair == 5) { if (front) { rect(f, 1, hy + 1, 1, hy + 7, H_); rect(f, 8, hy + 1, 8, hy + 7, H_); } else rect(f, 1, hy + 1, 2, hy + 7, h_); }
+	if (look->acc == 5 && !front) rect(f, 0, ty + 1, 1, ty + tl - 2, 0xff5d52);
+	rect(f, 2, ty, 7, hip - 1, T_);
+	if (front) { rect(f, 1, ty + 1, 1, hip - 2, t_); rect(f, 8, ty + 1, 8, hip - 2, t_); }
+	else rect(f, 2, ty, 2, hip - 1, t_);
+	if (look->stripe) rect(f, front ? 2 : 3, ty + 2, 7, ty + 2, R_);
+	if (look->tie && !child)
+	{
+		int tx = front ? 4 : 6;
+		rect(f, tx, ty, front ? tx + 1 : tx, ty + 3, N_); set(f, tx, ty + 4, N_);
+	}
+	rect(f, 2, hip, 7, hip, l_);
+	swing = !front && stride ? (frame == 1 ? 1 : -1) : 0;
+	if (front) { set(f, 1, hip - 1, S_); set(f, 8, hip - 1, S_); }
+	else
+	{
+		rect(f, 4 + swing, ty + 1, 5 + swing, hip - 2, t_);
+		rect(f, 4 + swing, hip - 1, 5 + swing, hip - 1, S_);
+		if (look->acc == 1) rect(f, 4 + swing, hip, 7 + swing, hip + 2, 0x8a5a2b);
+		if (look->acc == 2) { rect(f, 7, ty + 2, 8, ty + 4, 0xffffff); set(f, 7, ty + 3, 0xff4fa3); set(f, 8, ty + 3, 0xff4fa3); }
+	}
+	rect(f, 2, hy, 7, hy + 5, S_);
+	rect(f, 3, hy + 5, 6, hy + 5, s_);
+	ex[0] = front ? 3 : 4; ex[1] = 6; mx[0] = front ? 4 : 5; mx[1] = front ? 5 : 6;
+	if (look->acc == 3) rect(f, ex[0] - 1, hy + 2, ex[1] + 1, hy + 2, E_);
+	else if (blink) { set(f, ex[0], hy + 2, s_); set(f, ex[1], hy + 2, s_); }
+	else { set(f, ex[0], hy + 2, E_); set(f, ex[1], hy + 2, E_); }
+	if (mood >= 1) { set(f, ex[0], hy + 1, E_); set(f, ex[1], hy + 1, E_); if (mood == 2) set(f, ex[0] + (front ? -1 : 0), hy + 1, h_); }
+	if (mood == 0) { set(f, mx[0], hy + 4, M_); set(f, mx[1], hy + 4, M_); set(f, mx[0] - 1, hy + 3, s_); set(f, mx[1] + 1, hy + 3, s_); }
+	else if (mood == 1) { set(f, mx[0], hy + 4, E_); set(f, mx[1], hy + 4, E_); }
+	else { rect(f, mx[0], hy + 3, mx[1], hy + 4, E_); set(f, mx[0], hy + 3, W_); }
+	switch (look->hair)
+	{
+	case 0: set(f, 3, hy, (long)light(look->skin, 0.5)); break;
+	case 1: rect(f, 2, hy - 1, 7, hy, H_); set(f, 2, hy + 1, h_); if (front) set(f, 7, hy + 1, h_); break;
+	case 2: case 5:
+		rect(f, 2, hy - 1, 7, hy, H_); set(f, 2, hy + 1, H_); set(f, front ? 7 : 3, hy + 1, h_);
+		if (!front) set(f, 7, hy + 1, H_);
+		break;
+	case 3:
+		rect(f, 2, hy, 7, hy, H_); set(f, 2, hy - 1, H_); set(f, 4, hy - 1, H_); set(f, 6, hy - 1, H_);
+		set(f, front ? 8 : 1, hy - 1, h_); set(f, 2, hy + 1, h_);
+		break;
+	case 4:
+	{
+		long C = (long)look->tieC;
+		rect(f, 2, hy - 1, 7, hy, C); set(f, 4, hy - 1, (long)light(C, 0.4));
+		if (front) rect(f, 1, hy + 1, 8, hy + 1, (long)dark(C, 0.25)); else rect(f, 5, hy + 1, 9, hy + 1, (long)dark(C, 0.25));
+		break;
+	}
+	case 6: rect(f, 1, hy - 1, 8, hy, H_); break;
+	}
+	if (look->acc == 4)
+	{
+		rect(f, 2, hy - 1, 7, hy - 1, E_);
+		if (front) { rect(f, 1, hy + 1, 1, hy + 3, 0x36c5d6); rect(f, 8, hy + 1, 8, hy + 3, 0x36c5d6); }
+		else rect(f, 2, hy + 1, 3, hy + 3, 0x36c5d6);
+	}
+}
+
+/* en färg i skugga (CSS brightness(k)) */
+static unsigned long ljus(unsigned long c, double k)
+{
+	unsigned long r = (unsigned long)((c >> 16 & 255) * k), g = (unsigned long)((c >> 8 & 255) * k), b = (unsigned long)((c & 255) * k);
+	return r << 16 | g << 8 | b;
+}
+static void punkt(long x, long y, unsigned long c, double alfa, double k)
+{
+	if (k < 1) c = ljus(c, k);
+	if (alfa >= 1) R(x, y, 1, 1, c); else RA(x, y, 1, 1, c, alfa);
+}
+
+/* figuren (12 × 24 med svart kontur) med övre vänstra hörnet i (px, py); dir < 0 = spegelvänd */
+static void rita_figur(long px, long py, const Figur *f, int dir, double alfa, double k)
+{
+	int x, y, d;
+	static const int nb[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+	for (y = 0; y < FH; y++) for (x = 0; x < FW; x++)
+	{
+		if (f->c[y][x] < 0) continue;
+		for (d = 0; d < 4; d++)
+		{
+			int nx = x + nb[d][0], ny = y + nb[d][1];
+			if (nx < 0 || ny < 0 || nx >= FW || ny >= FH || f->c[ny][nx] < 0)
+			{
+				int sx = 1 + nx;
+				punkt(px + (dir < 0 ? PERSON_W - 1 - sx : sx), py + 1 + ny, INK, alfa, k);
+			}
+		}
+	}
+	for (y = 0; y < FH; y++) for (x = 0; x < FW; x++)
+	{
+		int sx = 1 + x;
+		if (f->c[y][x] < 0) continue;
+		punkt(px + (dir < 0 ? PERSON_W - 1 - sx : sx), py + 1 + y, (unsigned long)f->c[y][x], alfa, k);
+	}
+}
+
+static int blinkOf(Person *p) { return sin(anim * 0.9 + p->id * 1.7) > 0.985; }
+
+/* ---------- lasten ---------- */
+static const char *lastNamn(Person *p)
+{
+	switch (p->cargo.kind)
+	{
+	case LAST_PORTFOLJ: return "portf\232lj";
+	case LAST_RYGGSACK: return "ryggs\212ck";
+	case LAST_RESVASKA: return "resv\212ska";
+	case LAST_STADVAGN: return "st\212dvagn";
+	case LAST_VERKTYGSLADA: case LAST_SERVICEVASKA: return "verktygsl\214da";
+	case LAST_PIZZA: return "pizza";
+	case LAST_BALLONGER: return "ballonger";
+	case LAST_TARTA: return "t\214rta";
+	case LAST_MOBEL: return p->cargo.figur;
+	case LAST_FILTAR: return "filtar";
+	case LAST_PAKET: return "paket";
+	case LAST_VASKA: return "v\212ska";
+	case LAST_BAR: return "b\214r";
+	case LAST_BARP: return "b\214rP";
+	}
+	return 0;   /* (pudlarna går i koppel och ritas för sig – senare) */
+}
+static const Lastfigur *lastfigur(const char *namn)
+{
+	int i;
+	if (!namn) return 0;
+	for (i = 0; i < LASTFIGURER; i++) if (strcmp(lastfigurer[i].namn, namn) == 0) return &lastfigurer[i];
+	return 0;
+}
+/* lasten med fötterna (cx, cy): åt höger dx från mitten, spegelvänd åt vänster */
+static void rita_last(const Lastfigur *L, long cx, long cy, int dir, double alfa)
+{
+	int w = L->w + 2, h = L->h + 2, x, y, d;
+	long ox = dir < 0 ? -L->dx - w : L->dx, x0 = cx + ox, y0 = cy - h + 1 - L->lift;
+	static const int nb[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+	for (y = 0; y < L->h; y++) for (x = 0; x < L->w; x++)
+	{
+		if (L->pix[y * L->w + x] < 0) continue;
+		for (d = 0; d < 4; d++)
+		{
+			int nx = x + nb[d][0], ny = y + nb[d][1];
+			if (nx < 0 || ny < 0 || nx >= L->w || ny >= L->h || L->pix[ny * L->w + nx] < 0)
+			{
+				int sx = 1 + nx;
+				punkt(x0 + (dir < 0 ? w - 1 - sx : sx), y0 + 1 + ny, INK, alfa, 1);
+			}
+		}
+	}
+	for (y = 0; y < L->h; y++) for (x = 0; x < L->w; x++)
+	{
+		long c = L->pix[y * L->w + x];
+		int sx = 1 + x;
+		if (c < 0) continue;
+		punkt(x0 + (dir < 0 ? w - 1 - sx : sx), y0 + 1 + y, (unsigned long)c, alfa, 1);
+	}
+}
+
+/* ---------- LED-siffrorna ---------- */
+static int led_kod(char ch) { return (unsigned char)ch; }
+static const Ledtecken *ledtecken_for(int kod)
+{
+	int i;
+	if (kod >= 'a' && kod <= 'z') kod -= 32;
+	for (i = 0; i < LEDTECKEN; i++) if (ledtecken[i].kod == kod) return &ledtecken[i];
+	return 0;
+}
+static void led_pixlar(long x, long y, const char *s, unsigned long c, int dx, int dy)
+{
+	for (; *s; s++)
+	{
+		const Ledtecken *t = ledtecken_for(led_kod(*s));
+		int i, r;
+		if (!t) continue;
+		for (r = 0; r < 7; r++) for (i = 0; i < t->w; i++) if (t->rad[r] & (1 << (t->w - 1 - i))) R(x + i + dx, y + r + dy, 1, 1, c);
+		x += t->w + 1;
+	}
+}
+static int led_w(const char *s)
+{
+	int w = 0, n = 0;
+	for (; *s; s++) { const Ledtecken *t = ledtecken_for(led_kod(*s)); if (t) { w += t->w + 1; n++; } }
+	return n ? w - 1 : 0;
+}
+static int led(long x, long y, const char *s, unsigned long c, unsigned long skugga)
+{
+	led_pixlar(x, y, s, skugga, 1, 1);
+	led_pixlar(x, y, s, c, 0, 0);
+	return led_w(s) + 1;
+}
+
+/* ---------- hissarna ---------- */
+#define CW (CAR_W_ / PX)
+#define CHH (CAR_H / PX)
+#define CAR_W_ (SHAFT_W - 8)
+
+static int topF(int e) { return hissdata[e].topF; }
+static double shaftTop(int e) { return FLOOR_Y(topF(e) + 1) + 4; }
+static double shaftBot(int e) { return FLOOR_Y(hissdata[e].minF) + 4; }
+
+typedef struct { long x, yb, yt; int top; double lv; } Korg;
+
+static int carGeom(Hiss *e, Korg *G)
+{
+	G->lv = e->level * 2.5;
+	G->x = X(hissdata[e->id].shaftX + 4);
+	G->top = e->deck2 ? 1 : 0;
+	G->yb = Y(FLOOR_Y(e->pos + G->lv) - 4);
+	G->yt = Y(FLOOR_Y(e->pos + G->top + G->lv) - 4) - CHH;
+	return !(G->yt > yta->h + 40 || G->yb < -40);
+}
+static long ybOf(Hiss *e, Korg *G, int k) { return Y(FLOOR_Y(e->pos + k + G->lv) - 4); }
+
+static void rita_linor(Hiss *e)
+{
+	Korg G;
+	long st, sb, cwY, cwX, x, cw = CW, k;
+	double span, frac;
+	static const int dxs[4] = { -6, -2, 2, 6 };
+	if (e->facade || !carGeom(e, &G)) return;
+	x = G.x;
+	span = e->maxF - e->minF > 1 ? e->maxF - e->minF : 1;
+	frac = (e->pos - e->minF) / span;
+	st = Y(shaftTop(e->id)); sb = Y(shaftBot(e->id));
+	cwX = X(hissdata[e->id].shaftX + SHAFT_W - 15);
+	cwY = jr(st + 4 + frac * (sb - st - 23 - 8));
+	R(cwX + 2, st, 1, cwY - st, INK);   /* (linorna svänger i stormen: STEG 4) */
+	box(cwX, cwY, 5, 23, PAL_basement);
+	for (k = 1; k < 5; k++) R(cwX + 1, cwY + k * 4, 3, 1, 0x4a4170);
+	for (k = 0; k < 4; k++) R(x + cw / 2 + dxs[k], st, 1, G.yt - st, INK);
+	R(x + cw / 2 - 9, G.yt - 4, 19, 1, INK); R(x + cw / 2 - 9, G.yt - 4, 1, 4, INK); R(x + cw / 2 + 9, G.yt - 4, 1, 4, INK);
+}
+
+/* platserna i korgen: bakre raden (0-3) och främre (4-7); hörnen först */
+static double carSlotX(int i) { return i < 4 ? 12 + i * (CAR_W_ - 24) / 3.0 : 16 + (i - 4) * (CAR_W_ - 32) / 3.0; }
+static const int CORNERS[8] = { 0, 3, 1, 2, 4, 7, 5, 6 };
+
+static void hyttfigur(Person *p, long px, long py, long ix, long iw, int back)
+{
+	const char *ln = p->cargo.kind && p->cargo.kind != LAST_RYGGSACK ? lastNamn(p) : 0;
+	const Lastfigur *L = lastfigur(ln);
+	long cx = px + PERSON_W / 2, cy = py + PERSON_H - 1;
+	int ldir = cx > ix + iw / 2 ? -1 : 1, resvaska = p->cargo.kind == LAST_RESVASKA;
+	Figur f;
+	if (L && resvaska) rita_last(L, cx, cy, ldir, 1);
+	bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
+	rita_figur(px, py, &f, 1, 1, back ? 0.82 : 1);
+	if (L && !resvaska) rita_last(L, cx, cy, ldir, 1);
+}
+
+static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int head)
+{
+	long cw = CW, chh = CHH, yt = yb - chh, ix = x + 2, iy = yt + 9, iw = cw - 4, ih = chh - 11, half, open, n;
+	unsigned long inner = e->facade ? PAL_cabinGlass : e->freight ? PAL_cabinFreight : PAL_cabin, sh;
+	int worn, i, j, side;
+	Person *ps[64];
+	int slot[64], np = 0;
+	R(x, yt + (e->facade ? 2 : 0), cw, chh - (e->facade ? 2 : 0), INK);
+	if (e->facade) { R(x + 2, yt, cw - 4, 2, INK); R(x + 1, yt + 1, cw - 2, 1, INK); }
+	R(x + 1, yt + 1, cw - 2, chh - 2, body);
+	R(x + 1, yt + 1, cw - 2, 1, light(body, 0.4)); R(x + 1, yb - 2, cw - 2, 1, dark(body, 0.3));
+	R(ix - 1, iy - 1, iw + 2, ih + 2, INK);
+	R(ix, iy, iw, ih, inner);
+	R(ix, iy + ih - 6, iw, 6, dark(inner, 0.12));
+	if (e->freight && moveBlanketsOn())
+	{
+		long yy, xx;
+		R(ix, iy, iw, ih - 6, 0x3f5f9f);
+		for (yy = 0; yy < ih - 6; yy += 6) for (xx = (yy / 6) % 2 ? 3 : 0; xx < iw; xx += 6) R(ix + xx, iy + yy, 3, 3, 0x5577b8);
+	}
+	else if (e->freight) for (n = 0; n < 4; n++) RA(ix, iy + 5 + n * 8, iw, 1, 0x1b1033, 0.18);
+	else for (n = 1; n < 4; n++) R(ix + n * jr(iw / 4.0), iy, 1, ih - 6, dark(inner, 0.08));
+	if (e->facade) { line(ix + 3, iy + ih - 3, ix + 10, iy + 3, 0xffffff); line(ix + 7, iy + ih - 3, ix + 14, iy + 3, 0xffffff); }
+	worn = (int)floor((e->wear < 0 ? 0 : e->wear > 1 ? 1 : e->wear) * 18);
+	for (i = 0; i < worn; i++)
+	{
+		long hh = (e->id * 31 + k * 17 + i * 53) % 211;
+		R(ix + 1 + (hh % (iw - 4)), iy + ih - 5 + (hh % 5), i % 3 ? 3 : 2, 1, i % 2 ? dark(inner, 0.55) : 0x8a6a46);
+	}
+	/* passagerarna: bakre raden först (en stabil sortering på om platsen är i främre raden) */
+	klipp(ix, iy, iw, ih);
+	for (i = 0; i < e->npass; i++)
+	{
+		Person *p = e->passengers[i];
+		if (e->deck2 && p->deck != k) continue;
+		ps[np] = p; slot[np] = CORNERS[np % 8]; np++;
+	}
+	for (j = 0; j < 2; j++)
+		for (i = 0; i < np; i++)
+		{
+			int back = slot[i] < 4;
+			if ((j == 0) != back) continue;
+			hyttfigur(ps[i], x + jr(carSlotX(slot[i]) / PX) - PERSON_W / 2 + (back ? 0 : 2), yb - (back ? 7 : 1) - PERSON_H, ix, iw, back);
+		}
+	if (k == 0 && e->mode == M_LIFT && liftLoadItem() >= 0)
+	{
+		const Lastfigur *L = lastfigur(moveItemFigur(liftLoadItem()));
+		if (L) rita_last(L, x + jr((cw - (L->w + 2)) / 2.0) - L->dx, yb - 2 + L->lift, 1, 1);
+	}
+	if (k == 0 && e->mode == M_SERVICE && e->techId != SAKNAS)
+	{
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *p = S.people[i];
+			Figur f;
+			if (p->id != e->techId || p->state != P_OFFICE || p->floor != e->floor) continue;
+			bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
+			rita_figur(x + jr(cw / 2.0) - PERSON_W / 2 + (sin(anim * 3) > 0 ? 1 : 0), yb - 1 - PERSON_H, &f, 1, 1, 1);
+		}
+	}
+	klipp_av();
+	/* dörrarna av tonat glas */
+	half = iw / 2;
+	open = jr(half * (1 - e->door));
+	if (open > 0)
+		for (side = 0; side < 2; side++)
+		{
+			long px = side ? ix + iw - open : ix;
+			RA(px, iy, open, ih, 0xc0c0c0, 0.4);
+			RA(px, iy + ih - 7, open, 7, 0x969696, 0.8);
+			R(px, iy, open, 1, PAL_doorTop);
+			R(side ? px : px + open - 1, iy, 1, ih, PAL_doorEdge);
+			if (open > 4) RA(side ? px + 2 : px + open - 3, iy + 3, 1, ih - 12 < 10 ? ih - 12 : 10, 0xffffff, 0.6);
+		}
+	if (e->sleep) RA(ix, iy, iw, ih, 0x140e3c, 0.45);
+	sh = dark(body, 0.65);
+	if (!head) { text(x + 3, yt + 2, k ? "\205VRE D\200CK" : "NEDRE D\200CK", 0xffffff, VANSTER, (long)sh); return; }
+	{
+		char ks[16];
+		double kg = cabinKg(e);
+		long nw = led(x + 2, yt + 1, e->name, 0xffffff, sh), kw;
+		unsigned long hot = kg > e->ratedKg ? 0xff5d52 : kg >= e->ratedKg * K_FULL_LOAD ? 0xff9f1c : 0xffd23f;
+		double fr;
+		if (e->dir && e->state == H_MOVING) { char pil[2]; pil[0] = (char)(e->dir > 0 ? 1 : 2); pil[1] = 0; led(x + 3 + nw, yt + 1, pil, 0xffffff, sh); }
+		{
+			long v = jr(kg), m = 0;
+			char tmp[16];
+			do { tmp[m++] = (char)('0' + v % 10); v /= 10; } while (v);
+			for (i = 0; i < m; i++) ks[i] = tmp[m - 1 - i];
+			ks[m] = 0;
+		}
+		kw = text_w(ks) + text_w("KG") + 6;
+		box(x + cw - kw - 1, yt + 1, kw, 8, 0x101418);
+		text(x + cw - kw + 2, yt + 1, ks, hot, VANSTER, -1);
+		text(x + cw - 3, yt + 1, "KG", 0x8a8f99, HOGER, -1);
+		fr = kg / e->ratedKg < 1 ? kg / e->ratedKg : 1;
+		RA(ix, yb - 3, iw, 2, 0x1b1033, 0.6);
+		R(ix, yb - 3, jr(iw * fr), 2, kg > e->ratedKg ? 0xff2d55 : kg >= e->ratedKg * K_FULL_LOAD ? 0xff8c42 : 0x7cf06b);
+	}
+}
+
+/* myror: en streckad ram som rör sig (den man följer) */
+static void ants(long x, long y, long w, long h, unsigned long c)
+{
+	long o = (long)(anim * 8) % 4, i;
+	for (i = 0; i < w; i++) if ((i + o) % 4 < 2) { R(x + i, y, 1, 1, c); R(x + w - 1 - i, y + h - 1, 1, 1, c); }
+	for (i = 0; i < h; i++) if ((i + o) % 4 < 2) { R(x + w - 1, y + i, 1, 1, c); R(x, y + h - 1 - i, 1, 1, c); }
+}
+
+static void rita_korg(Hiss *e, int follow)
+{
+	Korg G;
+	unsigned long body;
+	int off, k;
+	if (!carGeom(e, &G)) return;
+	off = e->off || e->mode == M_LOCKED || e->sleep || e->zoneLock || e->mode == M_BROKEN || e->mode == M_SNAPPED || e->mode == M_SERVICE
+		|| e->hold || e->hot || e->windLock;
+	body = off ? PAL_carOff : hissdata[e->id].farg;
+	if (e->deck2)
+	{
+		long y0 = ybOf(e, &G, 1), y1 = G.yb - CHH, kk;
+		R(G.x, y0 - 1, CW, y1 - y0 + 2, INK); R(G.x + 1, y0, CW - 2, y1 - y0, dark(body, 0.35));
+		for (kk = 0; kk < CW - 8; kk += 8)
+		{
+			line(G.x + 2 + kk, y0, G.x + 8 + kk, y1 - 1, dark(body, 0.6));
+			line(G.x + 8 + kk, y0, G.x + 2 + kk, y1 - 1, dark(body, 0.6));
+		}
+	}
+	for (k = 0; k <= G.top; k++) cabinPx(e, k, G.x, ybOf(e, &G, k), body, k == G.top);
+	if (follow == e->id) ants(G.x - 3, G.yt - 3, CW + 6, G.yb - G.yt + 6, 0x7dff9a);
+	if (e->sleep)
+		for (k = 0; k < 3; k++)
+		{
+			double kk = fmod(anim * 0.5 + k / 3.0, 1);
+			text(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK);
+		}
+}
+
+/* ---------- folket i hallarna (landPos i render.js) ---------- */
+#define QA 60.0
+static double visX(double x)
+{
+	double qb = K_WAIT_X1 - DOOR_X, d = K_WAIT_X1 - x, r;
+	if (d <= QA) return x;
+	r = qb - QA;
+	return K_WAIT_X1 - (QA + r * (1 - exp(-(d - QA) / r)));
+}
+static int shown(int st) { return st == P_TOQUEUE || st == P_WAIT || st == P_BOARDING || st == P_EXITING || st == P_STAIRS || st == P_PLATFORM; }
+static int inWindow(Person *p) { return p->state == P_OFFICE && p->spot && p->spot->win && p->spot->win != SYNS_HALL; }
+static double klamp(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+
+typedef struct { double x, a; int dir, face; } Syns;
+
+static int landPos(Person *p, Syns *out)
+{
+	double vx, a = 1;
+	if (p->state == P_OFFICE && p->spot && p->spot->win == SYNS_HALL)
+	{
+		double hx = p->spot->x;
+		p->syn.har = 1; p->syn.state = p->state; p->syn.floor = p->floor; p->syn.vis = 1; p->syn.vx = hx; p->syn.win = 1;
+		out->x = hx; out->a = 1; out->dir = 0; out->face = 0;
+		return 1;
+	}
+	if (p->state == P_RIDE || !shown(p->state))
+	{
+		int vis = p->state == P_RIDE, win = inWindow(p);
+		if (p->syn.har) { p->syn.state = p->state; p->syn.vis = (char)vis; p->syn.floor = p->floor; p->syn.win = (char)win; if (win) p->syn.vx = p->spot->x; }
+		else { p->syn.har = 1; p->syn.state = p->state; p->syn.floor = p->floor; p->syn.vis = (char)vis; p->syn.vx = win ? p->spot->x : DOOR_X; p->syn.win = (char)win; }
+		return 0;
+	}
+	if (!p->syn.har || p->syn.state != p->state || (p->syn.floor != p->floor && p->syn.state != P_RIDE))
+	{
+		int prev = (!p->syn.har && p->fromTrain) || (p->syn.har && (p->syn.state == P_RIDE || ((p->syn.vis || p->syn.win) && p->syn.floor == p->floor)));
+		double vx0 = !prev ? DOOR_X : (!p->syn.har || p->syn.state == P_RIDE) ? p->x : p->syn.vx;
+		p->syn.har = 1; p->syn.state = p->state; p->syn.floor = p->floor; p->syn.vis = 0; p->syn.vx = vx0; p->syn.x0 = p->x; p->syn.vx0 = vx0;
+		p->syn.fromDoor = (char)!prev; p->syn.win = 0;
+	}
+	if (p->state == P_WAIT || p->state == P_PLATFORM) vx = visX(p->x);
+	else
+	{
+		int toWin = p->state == P_EXITING && p->spot && p->spot->win;
+		int toDoor = (p->state == P_EXITING && !p->toTrain && !toWin) || p->state == P_STAIRS;
+		double vxT, Dw, t, from, to, f, u;
+		if (p->syn.fromDoor && toDoor) { p->syn.vis = 0; return 0; }
+		vxT = toDoor ? DOOR_X : p->state == P_BOARDING || toWin ? p->tx : visX(p->tx);
+		Dw = fabs(p->tx - p->syn.x0);
+		t = Dw > 1 ? klamp(fabs(p->x - p->syn.x0) / Dw, 0, 1) : 1;
+		from = p->syn.vx0; to = vxT;
+		if (p->syn.fromDoor) from = vxT - 1.6 * Dw > DOOR_X ? vxT - 1.6 * Dw : DOOR_X;
+		else if (toDoor) to = from - 1.6 * Dw > DOOR_X ? from - 1.6 * Dw : DOOR_X;
+		f = Dw > 1 ? klamp(fabs(to - from) / Dw, 0.05, 1) : 1;
+		if (p->syn.fromDoor) { u = klamp((t - (1 - f)) / f, 0, 1); a = klamp(u * 4, 0, 1); }
+		else if (toDoor) { u = klamp(t / f, 0, 1); a = klamp((1 - u) * 4, 0, 1); }
+		else u = t;
+		vx = from + (to - from) * u;
+	}
+	out->dir = sgn(vx - p->syn.vx);
+	p->syn.vx = vx; p->syn.vis = a > 0.3;
+	if (a <= 0) return 0;
+	out->x = vx; out->a = a; out->face = 0;
+	return 1;
+}
+
+static long folj_p = -1;
+
+static void rita_hallfolk(void)
+{
+	static Person *lista[MAXFOLK];
+	static Syns syns[MAXFOLK];
+	int n = 0, i, j;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		Syns s;
+		if (p->dead || !landPos(p, &s)) continue;
+		/* insättningssortering på djup och id (stabil, som sort i JS) */
+		for (j = n; j > 0 && (lista[j - 1]->depth > p->depth || (lista[j - 1]->depth == p->depth && lista[j - 1]->id > p->id)); j--)
+		{ lista[j] = lista[j - 1]; syns[j] = syns[j - 1]; }
+		lista[j] = p; syns[j] = s; n++;
+	}
+	for (i = 0; i < n; i++)
+	{
+		Person *p = lista[i];
+		Syns *lp = &syns[i];
+		int walking = p->state != P_WAIT && p->state != P_OFFICE;
+		int dir = walking && lp->dir ? lp->dir : (lp->face ? lp->face : p->face ? p->face : 1);
+		int frame = walking ? (int)floor(fmod(p->walkPhase, M_PI * 2) / (M_PI / 2)) % 4 : 0;
+		long fx = X(lp->x), fy = Y(SURF(p->floor) + p->depth * 0.6);
+		int inLook = (p->cargo.kind == LAST_PORTFOLJ && p->look.acc == 1) || (p->cargo.kind == LAST_RYGGSACK && p->look.acc == 5);
+		const Lastfigur *L = p->cargo.kind && !inLook ? lastfigur(lastNamn(p)) : 0;
+		Figur f;
+		if (fy < -40 || fy - 40 > yta->h) continue;
+		if (L && p->cargo.kind == LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
+		bygg(&f, &p->look, 0, frame, p->mood, blinkOf(p), p->child);
+		rita_figur(fx - PERSON_W / 2, fy - PERSON_H + 1, &f, dir, lp->a, 1);
+		if (L && p->cargo.kind != LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
+		if (p->id == folj_p) ants(fx - PERSON_W / 2 - 2, fy - PERSON_H - 1, PERSON_W + 4, PERSON_H + 3, 0xffe14d);
+		if (p->mood == 2)
+			for (j = 0; j < 2; j++)
+			{
+				double k = fmod(anim * 1.4 + j * 0.5 + p->id * 0.13, 1);
+				RA(fx + (j ? 4 : -5), fy - 25 - jr(k * 7), k < 0.5 ? 2 : 1, k < 0.5 ? 2 : 1, 0xffffff, 1 - k);
+			}
+	}
+}
+
+/* ---------- allt som rör sig ---------- */
+void rita_liv(Rityta *y, double a, int follow, long folj_person)
+{
+	int k;
+	yta = y;
+	anim = a;
+	folj_p = folj_person;
+	klipp_av();
+	for (k = 0; k < HISSAR; k++) rita_linor(&S.elevators[k]);
+	for (k = 0; k < HISSAR; k++) rita_korg(&S.elevators[k], follow);
+	rita_hallfolk();
+}
+
+/* ---------- klick och kameran ---------- */
+int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning)
+{
+	int k, i, f;
+	double bast = 1e9;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		double x0 = hissdata[k].shaftX + 4, yb = FLOOR_Y(e->pos) - 4, yt = FLOOR_Y(e->pos + (e->deck2 ? 1 : 0)) - 4 - CAR_H;
+		if (wx >= x0 && wx < x0 + CAR_W_ && wy >= yt && wy < yb) { *hiss = k; return 1; }
+	}
+	*person = -1;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		double d, s = SURF(p->floor) + p->depth * 0.6;
+		if (p->dead || !p->syn.har || !p->syn.vis || p->state == P_RIDE) continue;
+		if (wy < s - 52 || wy > s + 2) continue;
+		d = fabs(wx - p->syn.vx);
+		if (d < 14 && d < bast) { bast = d; *person = p->id; }
+	}
+	if (*person >= 0) return 2;
+	for (f = 0; f < V_FLOORS; f++)
+		if (wy >= FLOOR_Y(f + 1) && wy < FLOOR_Y(f) && wx < SHAFT_X0) { *vaning = f; return 3; }
+	return 0;
+}
+
+int folj_y(int hiss, long person, int vaning, double *y)
+{
+	int i;
+	if (hiss >= 0) { *y = FLOOR_Y(S.elevators[hiss].pos) - 4 - CAR_H / 2; return 1; }
+	if (person >= 0)
+	{
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *p = S.people[i];
+			if (p->id != person) continue;
+			if (p->dead) return 0;
+			if (p->state == P_RIDE && p->car) *y = FLOOR_Y(p->car->pos + (p->car->deck2 ? p->deck : 0)) - 4 - CAR_H / 2;
+			else *y = SURF(p->floor) - 40;
+			return 1;
+		}
+		return 0;
+	}
+	if (vaning >= 0) { *y = FLOOR_Y(vaning) - FLOOR_H / 2; return 1; }
+	return 0;
+}

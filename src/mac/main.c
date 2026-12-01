@@ -1,9 +1,14 @@
 /*
- * Tornet för Mac OS 9 - steg 1: huset som stillbild, med rullning.
+ * Tornet för Mac OS 9 - steg 3: huset lever.
  *
- * Huset ritas en gång av rita.c i en offscreen-GWorld med 16 bitars färg (BILD_B x BILD_H pixlar, en
- * pixel per PX världsenheter som i JS-versionen). Fönstret visar en del av bilden, förstorad 1 eller 2
- * gånger med CopyBits, och rullas med rullningslisten eller tangenterna.
+ * Kärnan (src/karna) kör simuleringen med fast tidssteg (1/30 s) i den takt klockan går, som advance() i JS:
+ * verklig tid samlas på hög och simuleringen tar alltid hela steg. Bilden byggs i två offscreen-GWorlds med
+ * 16 bitars färg: bakgrunden är stillbilden av huset (rita_huset, ritas om när ljuset ändras under dygnet),
+ * och bildrutan är bakgrunden plus det som rör sig (rita_liv). Bara raderna som syns kopieras och ritas.
+ *
+ * Tangenter som i JS-versionen: mellanslag = paus, 1 / - = långsammare, 2 / + = fortare (1/4, 1/2, 1 och 2 gånger),
+ * Esc = sluta följa, pilarna, Page Up/Down, Home och End rullar. Ett klick följer en hiss, en person eller
+ * en våning.
  *
  * Loggen skrivs till "Tornet log" i Preferences, en rad i taget, så att mac9 kan hämta den.
  * Text som visas på Macen är Mac Roman: å = \x8C, ä = \x8A, ö = \x9A, Ö = \x85, tankstreck = \xD0.
@@ -24,12 +29,15 @@
 #include <Folders.h>
 #include <Gestalt.h>
 #include <ToolUtils.h>
+#include <Timer.h>
 #include <Sound.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
+#include <math.h>
 
 #include "rita.h"
+#include "karna/karna.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -37,14 +45,26 @@ enum { kAvsluta = 1 };
 enum { kLiten = 1, kStor = 2 };
 
 enum { kLista = 15 };      /* rullningslistens bredd */
-enum { kTimme = 12 };      /* klockslaget i stillbilden */
 
 static WindowPtr win;
 static ControlHandle lista;
-static GWorldPtr bild;
+static GWorldPtr bakgrund, ram;
 static int klar;
 static short skala = 2;
 static short rulla;        /* översta synliga raden i bilden */
+
+/* simuleringen */
+static const double FARTER[4] = { 0.25, 0.5, 1, 2 };
+static int fart = 2, paus;
+static double acc, anim;
+static int ljus = -1;      /* nattsteget som bakgrunden ritades för */
+static int folj_hiss = -1, folj_vaning = -1;
+static long folj_person = -1;
+static int minut = -1;
+
+/* bildfrekvensen (loggas en gång i minuten) */
+static long bilder, steg;
+static double matt0, ritsek, simsek;
 
 /* ------------------------------------------------------------------ */
 /* logg: Preferences:Tornet log                                        */
@@ -83,22 +103,45 @@ static void logga(const char *fmt, ...)
 	FlushVol(NULL, vref);
 }
 
-/* ------------------------------------------------------------------ */
-/* bilden och fönstret                                                 */
-/* ------------------------------------------------------------------ */
-
-static void rita_bilden(void)
+static double sekunder(void)
 {
-	PixMapHandle pm = GetGWorldPixMap(bild);
-	Rityta yta;
-	unsigned long t0 = TickCount();
+	UnsignedWide us;
+	Microseconds(&us);
+	return (us.hi * 4294967296.0 + us.lo) / 1e6;
+}
 
+/* ------------------------------------------------------------------ */
+/* bilden                                                              */
+/* ------------------------------------------------------------------ */
+
+static void yta_av(GWorldPtr g, Rityta *y, int cy, int h)
+{
+	PixMapHandle pm = GetGWorldPixMap(g);
+	y->radbyte = (**pm).rowBytes & 0x3FFF;
+	y->pix = (unsigned short *)(GetPixBaseAddr(pm) + (long)cy * y->radbyte);
+	y->cy = cy; y->h = h;
+}
+
+/* nattsteget (som nightStep i JS): bakgrunden ritas om när det ändras */
+static int nattsteg(double h)
+{
+	double n;
+	h = fmod(fmod(h, 24) + 24, 24);
+	n = h < 6.6 ? 1 : h < 7.6 ? 7.6 - h : h > 19 ? ((h - 19) / 0.8 < 1 ? (h - 19) / 0.8 : 1) : 0;
+	return (int)floor(n * 32 + 0.5);
+}
+
+static void rita_bakgrunden(void)
+{
+	PixMapHandle pm = GetGWorldPixMap(bakgrund);
+	Rityta yta;
+	double t0 = sekunder();
 	LockPixels(pm);
-	yta.pix = (unsigned short *)GetPixBaseAddr(pm);
-	yta.radbyte = (**pm).rowBytes & 0x3FFF;
-	rita_huset(&yta, kTimme);
+	yta_av(bakgrund, &yta, 0, BILD_H);
+	rita_huset(&yta, (float)hour());
 	UnlockPixels(pm);
-	logga("huset ritat (%dx%d) p\x8C %ld tick", BILD_B, BILD_H, (long)(TickCount() - t0));
+	ljus = nattsteg(hour());
+	logga("bakgrunden ritad kl %.2f (nattsteg %d) p\214 %.0f ms", hour(), ljus, (sekunder() - t0) * 1000);
 }
 
 /* bildytan i fönstret: allt utom rullningslisten */
@@ -109,7 +152,6 @@ static Rect bildytan(void)
 	return r;
 }
 
-/* hur många rader av bilden som syns */
 static short synliga_rader(void)
 {
 	Rect r = bildytan();
@@ -134,33 +176,43 @@ static void placera_lista(void)
 	satt_lista();
 }
 
-/* bilden till fönstret: förgrunden svart och bakgrunden vit före CopyBits, annars färgas bilden */
+/* bildrutan: bakgrundens synliga rader, det som rör sig ovanpå, och sedan till fönstret */
 static void visa(void)
 {
-	PixMapHandle pm = GetGWorldPixMap(bild);
+	PixMapHandle pb = GetGWorldPixMap(bakgrund), pr = GetGWorldPixMap(ram);
 	RGBColor svart = { 0, 0, 0 }, vit = { 0xFFFF, 0xFFFF, 0xFFFF };
 	RgnHandle gammal = NewRgn();
 	Rect yta = bildytan(), src, dst;
-	short b = (short)((yta.right - yta.left) / skala), h = synliga_rader();
+	short b = (short)((yta.right - yta.left) / skala), h = synliga_rader(), r;
+	Rityta ry, rb;
+	double t0 = sekunder();
 
 	if (b > BILD_B) b = BILD_B;
 	if (rulla + h > BILD_H) h = BILD_H - rulla;
+	LockPixels(pb);
+	LockPixels(pr);
+	yta_av(bakgrund, &rb, rulla, h);
+	yta_av(ram, &ry, rulla, h);
+	for (r = 0; r < h; r++)
+		memcpy((char *)ry.pix + (long)r * ry.radbyte, (char *)rb.pix + (long)r * rb.radbyte, BILD_B * 2);
+	rita_liv(&ry, anim, folj_hiss, folj_person);
+
 	SetRect(&src, 0, rulla, b, rulla + h);
 	SetRect(&dst, 0, 0, b * skala, h * skala);
-
 	SetPort(win);
 	GetClip(gammal);
 	ClipRect(&yta);
 	RGBForeColor(&svart);
 	RGBBackColor(&vit);
-	LockPixels(pm);
-	CopyBits((BitMap *)*pm, &((GrafPtr)win)->portBits, &src, &dst, srcCopy, NULL);
-	UnlockPixels(pm);
-	/* utanför bilden (fönstret är bredare eller högre än huset) */
-	if (dst.right < yta.right) { Rect r = yta; r.left = dst.right; EraseRect(&r); }
-	if (dst.bottom < yta.bottom) { Rect r = yta; r.top = dst.bottom; EraseRect(&r); }
+	CopyBits((BitMap *)*pr, &((GrafPtr)win)->portBits, &src, &dst, srcCopy, NULL);
+	UnlockPixels(pr);
+	UnlockPixels(pb);
+	if (dst.right < yta.right) { Rect q = yta; q.left = dst.right; EraseRect(&q); }
+	if (dst.bottom < yta.bottom) { Rect q = yta; q.top = dst.bottom; EraseRect(&q); }
 	SetClip(gammal);
 	DisposeRgn(gammal);
+	bilder++;
+	ritsek += sekunder() - t0;
 }
 
 static void rulla_till(short y)
@@ -171,9 +223,13 @@ static void rulla_till(short y)
 	if (rulla != gammal) visa();
 }
 
+/* manuell rullning: kameran slutar följa */
+static void sluta_folja(void) { folj_hiss = -1; folj_person = -1; folj_vaning = -1; minut = -1; }
+
 static pascal void lista_steg(ControlHandle c, short del)
 {
 	short sida = synliga_rader() - 16;
+	sluta_folja();
 	switch (del)
 	{
 	case kControlUpButtonPart: rulla_till(rulla - 8); break;
@@ -183,19 +239,17 @@ static pascal void lista_steg(ControlHandle c, short del)
 	}
 }
 
-/* fönstrets storlek för en skala: hela bildens bredd, och så högt som skärmen tillåter */
 static void anpassa_fonstret(int ny)
 {
 	Rect skarm = qd.screenBits.bounds;
 	short b = BILD_B * skala + kLista - 1, h = BILD_H * skala;
-
 	if (b > skarm.right - 16) b = skarm.right - 16;
 	if (h > skarm.bottom - 52) h = skarm.bottom - 52;
 	if (ny)
 	{
-		Rect ram;
-		SetRect(&ram, 8, 44, 8 + b, 44 + h);
-		win = NewCWindow(NULL, &ram, "\pTornet", false, documentProc, (WindowPtr)-1, true, 0);
+		Rect fr;
+		SetRect(&fr, 8, 44, 8 + b, 44 + h);
+		win = NewCWindow(NULL, &fr, "\pTornet", false, documentProc, (WindowPtr)-1, true, 0);
 	}
 	else SizeWindow(win, b, h, true);
 }
@@ -212,7 +266,72 @@ static void byt_skala(short s)
 	placera_lista();
 	SetPort(win);
 	InvalRect(&win->portRect);
-	logga("skala %d", skala);
+}
+
+/* fönstrets titel: klockan, farten och det som följs */
+static void titel(void)
+{
+	char s[80], ut[6];
+	Str255 p;
+	int m = (int)floor(hour() * 60), n;
+	static const char *const FART[4] = { "1/4x", "1/2x", "1x", "2x" };   /* (Mac Roman har inget × eller ¼) */
+	if (m == minut) return;
+	minut = m;
+	klockstrang(hour(), ut);
+	n = snprintf(s, sizeof(s), "Tornet \320 %s \245 %s%s", ut, paus ? "paus" : FART[fart], "");
+	if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer %s", S.elevators[folj_hiss].name);
+	else if (folj_person >= 0)
+	{
+		int i;
+		for (i = 0; i < S.npeople; i++)
+			if (S.people[i]->id == folj_person) { n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer %s", S.people[i]->name); break; }
+	}
+	else if (folj_vaning >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer v\214ning %s", vaningsdata[folj_vaning].etikett);
+	p[0] = (unsigned char)n;
+	memcpy(p + 1, s, n);
+	SetWTitle(win, p);
+}
+
+/* ------------------------------------------------------------------ */
+/* simuleringen                                                        */
+/* ------------------------------------------------------------------ */
+
+/* advance() i JS: verklig tid samlas på hög (högst 2 s) och simuleringen tar hela steg */
+static void framat(double dt)
+{
+	double t0 = sekunder();
+	acc += dt * FARTER[fart];
+	if (acc > 2) acc = 2;
+	while (acc >= DT)
+	{
+		step(DT);
+		acc -= DT;
+		steg++;
+		if (S.summaryShown) { newSim(S.seed); logga("nytt dygn (fr\232 %lu)", S.seed); ljus = -1; }   /* (mjukt dygnsskifte: steg 5) */
+	}
+	simsek += sekunder() - t0;
+}
+
+/* kameran följer det man klickat på */
+static void kameran(void)
+{
+	double y;
+	short mal, nu;
+	if (folj_hiss < 0 && folj_person < 0 && folj_vaning < 0) return;
+	if (!folj_y(folj_hiss, folj_person, folj_vaning, &y)) { sluta_folja(); return; }
+	mal = (short)(y / PX - synliga_rader() / 2);
+	nu = (short)(rulla + (mal - rulla) * 0.2);
+	if (nu == rulla && mal != rulla) nu += mal > rulla ? 1 : -1;
+	rulla = nu;
+	satt_lista();
+}
+
+static void byt_fart(int d)
+{
+	fart += d;
+	if (fart < 0) fart = 0;
+	if (fart > 3) fart = 3;
+	minut = -1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -224,7 +343,7 @@ static void meny(long val)
 	short m = HiWord(val), rad = LoWord(val);
 	if (m == kAppleMenu)
 	{
-		if (rad == kOm) { logga("om"); SysBeep(10); }
+		if (rad == kOm) SysBeep(10);
 		else
 		{
 			Str255 namn;
@@ -256,6 +375,19 @@ static void apple_handelser(void)
 /* ------------------------------------------------------------------ */
 /* händelser                                                           */
 /* ------------------------------------------------------------------ */
+
+static void klick_i_bilden(Point p)
+{
+	double wx = LAND_X0 + (double)p.h / skala * PX, wy = (rulla + (double)p.v / skala) * PX;
+	int hiss = -1, vaning = -1;
+	long person = -1;
+	int vad = rita_traff(wx, wy, &hiss, &person, &vaning);
+	sluta_folja();
+	if (vad == 1) folj_hiss = hiss;
+	else if (vad == 2) folj_person = person;
+	else if (vad == 3) folj_vaning = vaning;
+	logga("klick (%.0f, %.0f): f\232ljer hiss %d, person %ld, v\214ning %d", wx, wy, folj_hiss, folj_person, folj_vaning);
+}
 
 static void klick(EventRecord *ev)
 {
@@ -293,6 +425,7 @@ static void klick(EventRecord *ev)
 		del = FindControl(p, win, &c);
 		if (c == lista)
 		{
+			sluta_folja();
 			if (del == kControlIndicatorPart)
 			{
 				TrackControl(c, p, NULL);
@@ -300,6 +433,7 @@ static void klick(EventRecord *ev)
 			}
 			else if (del) TrackControl(c, p, NewControlActionUPP(lista_steg));
 		}
+		else klick_i_bilden(p);
 		break;
 	}
 }
@@ -311,12 +445,16 @@ static void tangent(EventRecord *ev)
 	if (ev->modifiers & cmdKey) { if (ev->what == keyDown) meny(MenuKey(c)); return; }
 	switch (c)
 	{
-	case 0x1E: rulla_till(rulla - 16); break;      /* pil upp */
-	case 0x1F: rulla_till(rulla + 16); break;      /* pil ner */
-	case 0x0B: rulla_till(rulla - sida); break;    /* Page Up */
-	case 0x0C: rulla_till(rulla + sida); break;    /* Page Down */
-	case 0x01: rulla_till(0); break;               /* Home */
-	case 0x04: rulla_till(BILD_H); break;          /* End */
+	case ' ': if (ev->what == keyDown) { paus = !paus; minut = -1; } break;
+	case '1': case '-': if (ev->what == keyDown) byt_fart(-1); break;
+	case '2': case '+': if (ev->what == keyDown) byt_fart(1); break;
+	case 0x1B: sluta_folja(); break;                                  /* Esc */
+	case 0x1E: sluta_folja(); rulla_till(rulla - 16); break;          /* pil upp */
+	case 0x1F: sluta_folja(); rulla_till(rulla + 16); break;          /* pil ner */
+	case 0x0B: sluta_folja(); rulla_till(rulla - sida); break;        /* Page Up */
+	case 0x0C: sluta_folja(); rulla_till(rulla + sida); break;        /* Page Down */
+	case 0x01: sluta_folja(); rulla_till(0); break;                   /* Home */
+	case 0x04: sluta_folja(); rulla_till(BILD_H); break;              /* End */
 	}
 }
 
@@ -324,13 +462,24 @@ static void tangent(EventRecord *ev)
 /* main                                                                */
 /* ------------------------------------------------------------------ */
 
+static int ny_gworld(GWorldPtr *g)
+{
+	Rect r;
+	QDErr qerr;
+	SetRect(&r, 0, 0, BILD_B, BILD_H);
+	qerr = NewGWorld(g, 16, &r, NULL, NULL, 0);
+	if (qerr != noErr) qerr = NewGWorld(g, 16, &r, NULL, NULL, useTempMem);
+	if (qerr != noErr) logga("NewGWorld misslyckades: %d", qerr);
+	return qerr == noErr;
+}
+
 int main(void)
 {
-	Rect skarm, r;
+	Rect skarm;
 	EventRecord ev;
 	long sysv = 0;
 	short djup;
-	QDErr qerr;
+	double forra;
 
 	InitGraf(&qd.thePort);
 	InitFonts();
@@ -353,33 +502,32 @@ int main(void)
 	AppendResMenu(GetMenuHandle(kAppleMenu), 'DRVR');
 	DrawMenuBar();
 
-	SetRect(&r, 0, 0, BILD_B, BILD_H);
-	qerr = NewGWorld(&bild, 16, &r, NULL, NULL, 0);
-	if (qerr != noErr) qerr = NewGWorld(&bild, 16, &r, NULL, NULL, useTempMem);
-	if (qerr != noErr)
+	if (!ny_gworld(&bakgrund) || !ny_gworld(&ram)) { SysBeep(10); return 1; }
 	{
-		logga("NewGWorld misslyckades: %d", qerr);
-		SysBeep(10);
-		return 1;
+		unsigned long sek;
+		GetDateTime(&sek);
+		newSim(sek % 100000);   /* (ett nytt dygn varje gång; spelarens val och ?seed= kommer i steg 5) */
+		logga("dygnet: fr\232 %lu", S.seed);
 	}
-	rita_bilden();
+	rita_bakgrunden();
 
-	/* dubbel storlek om hela bredden får plats på skärmen */
 	skala = skarm.right >= BILD_B * 2 + kLista + 16 ? 2 : 1;
 	CheckItem(GetMenuHandle(kVisaMenu), kLiten, skala == 1);
 	CheckItem(GetMenuHandle(kVisaMenu), kStor, skala == 2);
 	anpassa_fonstret(1);
 	SetPort(win);
-	lista = NewControl(win, &win->portRect, "\p", true, 0, 0, 0, scrollBarProc, 0);
-	/* börja vid entrén: gatan en bit under mitten */
-	rulla = (GROUND_Y / PX) - synliga_rader() * 2 / 3;
+	lista = NewControl(win, &win->portRect, "\p", true, 0, 0, 0, kControlScrollBarProc, 0);
+	folj_vaning = V_LOBBY;   /* (börjar vid entrén) */
+	rulla = (short)((FLOOR_Y(V_LOBBY) - FLOOR_H / 2) / PX - synliga_rader() / 2);
 	placera_lista();
 	ShowWindow(win);
-	logga("f\x9Anstret %dx%d, skala %d, rad %d", win->portRect.right, win->portRect.bottom, skala, rulla);
+	logga("f\x9Anstret %dx%d, skala %d", win->portRect.right, win->portRect.bottom, skala);
 
+	forra = matt0 = sekunder();
 	while (!klar)
 	{
-		if (WaitNextEvent(everyEvent, &ev, 10, NULL))
+		double nu;
+		if (WaitNextEvent(everyEvent, &ev, 0, NULL))
 		{
 			WindowPtr fw;
 			switch (ev.what)
@@ -390,29 +538,39 @@ int main(void)
 			case updateEvt:
 				fw = (WindowPtr)ev.message;
 				BeginUpdate(fw);
-				if (fw == win)
-				{
-					visa();
-					DrawControls(win);
-					DrawGrowIcon(win);
-				}
+				if (fw == win) { visa(); DrawControls(win); DrawGrowIcon(win); }
 				EndUpdate(fw);
 				break;
 			case activateEvt:
-				if ((WindowPtr)ev.message == win)
-				{
-					HiliteControl(lista, (ev.modifiers & activeFlag) ? 0 : 255);
-					DrawGrowIcon(win);
-				}
+				if ((WindowPtr)ev.message == win) { HiliteControl(lista, (ev.modifiers & activeFlag) ? 0 : 255); DrawGrowIcon(win); }
 				break;
 			case kHighLevelEvent:
 				AEProcessAppleEvent(&ev);
 				break;
 			}
 		}
+		nu = sekunder();
+		/* en bildruta högst 30 gånger i sekunden */
+		if (nu - forra >= 1.0 / 30)
+		{
+			double dt = nu - forra;
+			forra = nu;
+			if (!paus) { framat(dt); anim += dt * FARTER[fart]; }
+			if (nattsteg(hour()) != ljus) rita_bakgrunden();
+			kameran();
+			titel();
+			visa();
+		}
+		if (nu - matt0 >= 60)
+		{
+			logga("kl %.2f, %d personer: %.1f bilder/s, %.0f steg/s; ritning %.1f ms och simulering %.1f ms per bild",
+			      hour(), S.npeople, bilder / (nu - matt0), steg / (nu - matt0), ritsek * 1000 / (bilder ? bilder : 1), simsek * 1000 / (bilder ? bilder : 1));
+			bilder = 0; steg = 0; ritsek = 0; simsek = 0; matt0 = nu;
+		}
 	}
 
-	DisposeGWorld(bild);
+	DisposeGWorld(ram);
+	DisposeGWorld(bakgrund);
 	logga("=== slut");
 	return 0;
 }

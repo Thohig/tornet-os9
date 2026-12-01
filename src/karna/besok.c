@@ -37,6 +37,7 @@ static Hiss *freightCar(void)
 }
 
 int moveOn(void) { return M.finns && M.state == MV_ON; }
+int moveBlanketsOn(void) { return moveOn() && M.blankets; }
 int moveHoistDone(void) { return !M.finns || M.state == MV_DONE || !M.hoist; }
 int visningDone(void) { return 1; /* rundvisningen: STEG 4 */ }
 
@@ -148,6 +149,7 @@ int moveStHoist(void) { return ST_HOIST; }
 int moveStTerrace(void) { return ST_TERRACE; }
 int moveStLift(void) { return ST_LIFT; }
 double moveItemKg(int i) { return M.finns ? M.items[i].kg : 0; }
+const char *moveItemFigur(int i) { return M.finns ? bohag[M.items[i].key].sprite : 0; }
 
 static int freightQueue(void)
 {
@@ -333,7 +335,7 @@ static void moverNext(Person *p, Nasta *n)
 		Lass *it = &M.items[p->item];
 		if (viaHoist(it)) { it->st = ST_HATCH; p->item = SAKNAS; satt(n, M.floor, 0); return; }
 		it->st = ST_CARRIED;
-		p->cargo.kind = LAST_MOBEL; p->cargo.kg = it->kg;
+		p->cargo.kind = LAST_MOBEL; p->cargo.kg = it->kg; p->cargo.figur = bohag[it->key].sprite;
 		satt(n, V_DOCK, 0);
 		return;
 	}

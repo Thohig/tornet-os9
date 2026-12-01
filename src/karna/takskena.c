@@ -118,6 +118,7 @@ static int liftLage, liftItem = -1;
 static double liftT;
 enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPENE, LI_UNLOAD };
 
+int liftLoadItem(void) { return liftItem; }
 double liftLoadKg(void) { return liftItem >= 0 ? moveItemKg(liftItem) : 0; }
 
 void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_INGEN; liftItem = -1; liftT = 0; }

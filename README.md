@@ -4,9 +4,11 @@
 eget program för Mac OS 9.2.1 och 9.2.2 på PowerPC. JS-versionen är facit: den ändras inte, och porten
 ska bete sig som den.
 
-**Läge:** steg 1. Programmet visar huset som stillbild klockan 12: alla 19 våningar med skyltar, schakten,
-rampen och panoramahissens glasrör. Fönstret rullas och kan visa bilden i enkel eller dubbel storlek (Visa).
-Folk, hisskorgar, sol, moln och inredningen i hallarna saknas än.
+**Läge:** steg 3. Huset lever: simuleringen (`src/karna`, exakt samma lugna dygn som JS-versionen) går i realtid,
+och hisskorgarna med passagerarna, linorna och folket i hallarna ritas ovanpå stillbilden. Mellanslag = paus,
+1 / - och 2 / + = fart (1/4x till 2x), ett klick följer en hiss, en person eller en våning, Esc slutar följa. Klockan
+och farten står i fönstrets titel. Incidenterna, inredningen i hallarna, personalen i fönstren, bubblorna, sol och
+moln, ljud och panelen saknas än.
 
 ## Bygga och prova
 
@@ -21,7 +23,9 @@ mac9 --utm --seconds 20     # kör längre före skärmbilden
 
 Programmet skriver sin logg till `Tornet log` i Preferences, och `mac9` hämtar den till `out/log.txt`.
 
-Ritkoden i `src/rita.c` är ren C utan Toolbox och går att prova på macOS. Den skriver då huset till en bild:
+Ritkoden (`src/rita.c`, `src/rita_liv.c`) och kärnan (`src/karna`) är ren C utan Toolbox och går att prova på
+macOS. `tools/stillbild.c` skriver huset till en bild och `tools/ogonblick.c` ett ögonblick ur dygnet med korgar och
+folk (`build-host/ogonblick 101 8.5 > build-host/ogonblick.ppm`, frö och klockslag):
 
 ```bash
 mkdir -p build-host
@@ -52,8 +56,8 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 |---|---|
 | 0 | Repot, bygget och ett fönster med paletten ✓ |
 | 1 | Huset står: stillbild av alla 19 våningar från `BUILDING`, rullning ✓ |
-| 2 | Kärnan: ett lugnt dygn i C, exakt som JS för samma frö (provas på macOS; plan och läge i `docs/steg2.md`) |
-| 3 | Kärnan och skalet tillsammans: huset lever, följa, paus och hastighet |
+| 2 | Kärnan: ett lugnt dygn i C, exakt som JS för samma frö (plan och läge i `docs/steg2.md`) ✓ |
+| 3 | Kärnan och skalet tillsammans: huset lever, följa, paus och hastighet ✓ |
 | 4 | Incidenterna, en i taget |
 | 5 | Driftchefen, regissören, HUD:en, svenska och engelska |
 | 6 | Ljud, musik och tal |

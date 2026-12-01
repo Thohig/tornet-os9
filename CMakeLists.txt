@@ -10,12 +10,15 @@ project(Tornet C)
 
 include_directories(src)
 
+file(GLOB KARNA src/karna/*.c)
 add_application(Tornet
     src/mac/main.c
     src/rita.c
+    src/rita_liv.c
+    ${KARNA}
     src/mac/tornet.r
     CREATOR "TrnT"
 )
-set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
+set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
 set_target_properties(Tornet PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
 target_link_libraries(Tornet m)

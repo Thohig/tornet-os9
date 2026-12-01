@@ -15,10 +15,11 @@
 
 #include "rita.h"
 #include "palett.h"
+#include "ritintern.h"
 
 #define INK PAL_ink
 
-static Rityta *yta;
+Rityta *yta;
 static int klipp_x0, klipp_y0, klipp_x1, klipp_y1;
 
 /* ------------------------------------------------------------------ */
@@ -26,13 +27,13 @@ static int klipp_x0, klipp_y0, klipp_x1, klipp_y1;
 /* ------------------------------------------------------------------ */
 
 /* Math.round i JS */
-static long jr(double v) { return (long)floor(v + 0.5); }
+long jr(double v) { return (long)floor(v + 0.5); }
 
 /* världens x/y till bildens pixlar (hela huset ritas i en bild, så X0 = LAND_X0 och CY = 0) */
-static int X(double x) { return (int)jr((x - LAND_X0) / PX); }
-static int Y(double y) { return (int)jr(y / PX); }
+int X(double x) { return (int)jr((x - LAND_X0) / PX); }
+int Y(double y) { return (int)jr(y / PX) - yta->cy; }
 
-static unsigned long blanda(unsigned long a, unsigned long b, double t)
+unsigned long blanda(unsigned long a, unsigned long b, double t)
 {
 	unsigned long ut = 0;
 	int k;
@@ -46,15 +47,15 @@ static unsigned long blanda(unsigned long a, unsigned long b, double t)
 	}
 	return ut;
 }
-static unsigned long dark(unsigned long c, double k) { return blanda(c, 0x1b1033, k); }
-static unsigned long light(unsigned long c, double k) { return blanda(c, 0xffffff, k); }
+unsigned long dark(unsigned long c, double k) { return blanda(c, 0x1b1033, k); }
+unsigned long light(unsigned long c, double k) { return blanda(c, 0xffffff, k); }
 
 /* 0xRRGGBB till 16 bitar (xRRRRRGGGGGBBBBB) */
-static unsigned short pk(unsigned long c)
+unsigned short pk(unsigned long c)
 {
 	return (unsigned short)((((c >> 19) & 0x1F) << 10) | (((c >> 11) & 0x1F) << 5) | ((c >> 3) & 0x1F));
 }
-static unsigned long upk(unsigned short p)
+unsigned long upk(unsigned short p)
 {
 	unsigned long r = (p >> 10) & 0x1F, g = (p >> 5) & 0x1F, b = p & 0x1F;
 	return ((r << 3 | r >> 2) << 16) | ((g << 3 | g >> 2) << 8) | (b << 3 | b >> 2);
@@ -64,17 +65,17 @@ static unsigned long upk(unsigned short p)
 /* ritverktygen                                                        */
 /* ------------------------------------------------------------------ */
 
-static void klipp(int x, int y, int w, int h)
+void klipp(int x, int y, int w, int h)
 {
 	klipp_x0 = x < 0 ? 0 : x;
 	klipp_y0 = y < 0 ? 0 : y;
 	klipp_x1 = x + w > BILD_B ? BILD_B : x + w;
-	klipp_y1 = y + h > BILD_H ? BILD_H : y + h;
+	klipp_y1 = y + h > yta->h ? yta->h : y + h;
 }
-static void klipp_av(void) { klipp(0, 0, BILD_B, BILD_H); }
+void klipp_av(void) { klipp(0, 0, BILD_B, yta->h); }
 
 /* fylld rektangel, alfa 1 = täckande (fillRect med globalAlpha eller en rgba-färg) */
-static void RA(long x, long y, long w, long h, unsigned long c, double alfa)
+void RA(long x, long y, long w, long h, unsigned long c, double alfa)
 {
 	long x1 = x + w, y1 = y + h, i, j;
 	unsigned short p = pk(c);
@@ -90,20 +91,20 @@ static void RA(long x, long y, long w, long h, unsigned long c, double alfa)
 		else for (i = x; i < x1; i++) rad[i] = pk(blanda(upk(rad[i]), c, alfa));
 	}
 }
-static void R(long x, long y, long w, long h, unsigned long c) { RA(x, y, w, h, c, 1); }
+void R(long x, long y, long w, long h, unsigned long c) { RA(x, y, w, h, c, 1); }
 
-static void box(long x, long y, long w, long h, unsigned long fill)
+void box(long x, long y, long w, long h, unsigned long fill)
 {
 	R(x, y, w, h, INK);
 	R(x + 1, y + 1, w - 2, h - 2, fill);
 }
-static void pill(long x, long y, long w, long h, unsigned long fill)
+void pill(long x, long y, long w, long h, unsigned long fill)
 {
 	R(x + 1, y, w - 2, h, INK);
 	R(x, y + 1, w, h - 2, INK);
 	R(x + 1, y + 1, w - 2, h - 2, fill);
 }
-static void lineA(long x0, long y0, long x1, long y1, unsigned long c, double alfa)
+void lineA(long x0, long y0, long x1, long y1, unsigned long c, double alfa)
 {
 	long dx = labs(x1 - x0), dy = -labs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, e2;
 	int n;
@@ -116,13 +117,13 @@ static void lineA(long x0, long y0, long x1, long y1, unsigned long c, double al
 		if (e2 <= dx) { err += dx; y0 += sy; }
 	}
 }
-static void line(long x0, long y0, long x1, long y1, unsigned long c) { lineA(x0, y0, x1, y1, c, 1); }
+void line(long x0, long y0, long x1, long y1, unsigned long c) { lineA(x0, y0, x1, y1, c, 1); }
 
 /* ------------------------------------------------------------------ */
 /* text i typsnittet 3x5 (Mac Roman)                                   */
 /* ------------------------------------------------------------------ */
 
-static int text_w(const char *s)
+int text_w(const char *s)
 {
 	int w = 0, n = 0;
 	const unsigned char *p;
@@ -150,10 +151,9 @@ static void text_pixlar(long x, long y, const char *s, unsigned long c, int dx, 
 	}
 }
 
-enum { VANSTER, MITTEN, HOGER };
 
 /* text(g, str, x, y, color, align, 1, outline); y = överkanten (accentraden). kontur < 0 = ingen */
-static int text(double x, double y, const char *s, unsigned long c, int just, long kontur)
+int text(double x, double y, const char *s, unsigned long c, int just, long kontur)
 {
 	static const int runt[8][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } };
 	int pad = kontur >= 0 ? 1 : 0, sw = text_w(s), k;
@@ -168,7 +168,7 @@ static int text(double x, double y, const char *s, unsigned long c, int just, lo
 }
 
 /* plain() i pixart.js: tecken utan glyf tas bort och mellanslag slås ihop */
-static void plain(const char *s, char *ut, int max)
+void plain(const char *s, char *ut, int max)
 {
 	int n = 0, mell = 0;
 	const unsigned char *p;
@@ -188,7 +188,7 @@ static void plain(const char *s, char *ut, int max)
 /* ------------------------------------------------------------------ */
 
 /* starSprite(c): en femuddig stjärna 19x19 med kontur */
-static void stjarna(long px, long py, unsigned long c)
+void stjarna(long px, long py, unsigned long c)
 {
 	enum { N = 19 };
 	static unsigned char inne[N][N];
@@ -849,6 +849,7 @@ void rita_huset(Rityta *y, float timme)
 	double n = nightness(timme);
 	int f;
 	yta = y;
+	yta->h = BILD_H; yta->cy = 0;
 	klipp_av();
 	rakna_kolumner();
 	himlen(timme);

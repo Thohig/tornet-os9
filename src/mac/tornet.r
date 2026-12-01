@@ -20,7 +20,7 @@ resource 'MENU' (130) {
 	  "Stor (2x)", noIcon, "2", noMark, plain }
 };
 
-/* bilden i 16 bitar (552x1164) tar ungefär 1,3 MB */
+/* två bilder i 16 bitar (552x1164) tar ungefär 2,6 MB, simuleringen drygt 1 MB */
 resource 'SIZE' (-1) {
 	reserved,
 	acceptSuspendResumeEvents,
@@ -38,6 +38,6 @@ resource 'SIZE' (-1) {
 	reserved,
 	reserved,
 	reserved,
-	6144 * 1024,
-	3072 * 1024
+	8192 * 1024,
+	6144 * 1024
 };
