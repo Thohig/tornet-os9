@@ -1,0 +1,184 @@
+/*
+ * Texterna (sv.js och lang.js): mallarna översätts med tabellen som tools/sprak.mjs gör ur lang-en.js. Ingen
+ * Toolbox här – samma kod körs på macOS i verktygen.
+ */
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+
+#include "karna.h"
+#include "text.h"
+#include "../sprak_en.h"
+
+int sprak_en;
+
+static char buf[8][256];
+static int nb;
+static char *nasta(void) { nb = (nb + 1) & 7; return buf[nb]; }
+
+static int jamfor(const char *a, const char *b) { return strcmp(a, b); }
+
+const char *oversatt(const char *sv)
+{
+	int lo = 0, hi = SPRAK_EN - 1;
+	if (!sprak_en || !sv) return sv;
+	while (lo <= hi)
+	{
+		int m = (lo + hi) / 2, c = jamfor(sprak_tabell[m][0], sv);
+		if (!c) return sprak_tabell[m][1];
+		if (c < 0) lo = m + 1; else hi = m - 1;
+	}
+	return sv;
+}
+
+/* hur många värden mallen har: det högsta {n} + 1 */
+static int antal(const char *m)
+{
+	int n = 0;
+	for (; *m; m++) if (m[0] == '{' && m[1] >= '0' && m[1] <= '9' && m[2] == '}' && m[1] - '0' + 1 > n) n = m[1] - '0' + 1;
+	return n;
+}
+
+void T_vsatt(Text *t, const char *mall, va_list ap)
+{
+	int n = antal(mall), i;
+	t->mall = mall;
+	for (i = 0; i < TEXT_VARDEN; i++)
+	{
+		const char *v = i < n ? va_arg(ap, const char *) : "";
+		strncpy(t->v[i], v ? v : "", TEXT_VARDE - 1);
+		t->v[i][TEXT_VARDE - 1] = 0;
+	}
+}
+void T_satt(Text *t, const char *mall, ...)
+{
+	va_list ap;
+	va_start(ap, mall);
+	T_vsatt(t, mall, ap);
+	va_end(ap);
+}
+
+/* ---------- loggen (log i state.js): husets händelser, och driftradion (chefens beslut och husets larm) ---------- */
+Logg loggen[LOGG_MAX];
+int nlogg, logg_forsta;    /* (en ring: den senaste på logg_forsta, n stycken bakåt) */
+long logg_nr;              /* räknas upp för varje rad (panelen ser när något nytt kommit) */
+void logg(int sort, int hiss, long pid, const char *mall, ...)
+{
+	va_list ap;
+	Logg *L;
+	logg_forsta = (logg_forsta + LOGG_MAX - 1) % LOGG_MAX;
+	if (nlogg < LOGG_MAX) nlogg++;
+	L = &loggen[logg_forsta];
+	L->t = S.t; L->h = hour(); L->sort = sort; L->hiss = hiss; L->pid = pid; L->nr = ++logg_nr;
+	L->skal.mall = 0; L->vem[0] = 0;
+	va_start(ap, mall);
+	T_vsatt(&L->text, mall, ap);
+	va_end(ap);
+}
+void logg_beslut(const char *vem, int hiss, const Text *text, const Text *skal)
+{
+	Logg *L;
+	logg(LOGG_CHIEF, hiss, -1, "{0}", "");
+	L = &loggen[logg_forsta];
+	L->text = *text;
+	if (skal) L->skal = *skal;
+	strncpy(L->vem, vem, sizeof(L->vem) - 1); L->vem[sizeof(L->vem) - 1] = 0;
+}
+const Logg *logg_rad(int i) { return i < nlogg ? &loggen[(logg_forsta + i) % LOGG_MAX] : 0; }
+int logg_radio(const Logg *L) { return L->sort == LOGG_CHIEF || (L->sort == LOGG_ALERT && L->pid < 0); }
+void logg_tom(void) { nlogg = 0; }
+
+const char *T_str(const Text *t)
+{
+	char *ut = nasta();
+	const char *m;
+	int k = 0;
+	if (!t->mall) { ut[0] = 0; return ut; }
+	for (m = oversatt(t->mall); *m && k < 255; m++)
+	{
+		if (m[0] == '{' && m[1] >= '0' && m[1] <= '9' && m[2] == '}' && m[1] - '0' < TEXT_VARDEN)
+		{
+			const char *v = oversatt(t->v[m[1] - '0']);
+			while (*v && k < 255) ut[k++] = *v++;
+			m += 2;
+			continue;
+		}
+		ut[k++] = *m;
+	}
+	ut[k] = 0;
+	return ut;
+}
+
+const char *taltext(long n) { char *ut = nasta(); sprintf(ut, "%ld", n); return ut; }
+const char *vaning_et(int f) { return f >= 0 && f < V_FLOORS ? vaningsdata[f].etikett : "?"; }
+const char *klocka(double h)
+{
+	char *ut = nasta();
+	long m = (long)floor(h * 60);
+	sprintf(ut, "%02ld:%02ld", (m / 60) % 24, m % 60);
+	return ut;
+}
+
+Text Tx(const char *mall, ...)
+{
+	Text t;
+	va_list ap;
+	va_start(ap, mall);
+	T_vsatt(&t, mall, ap);
+	va_end(ap);
+	return t;
+}
+
+/* ---------- driftchefens beslut ---------- */
+static Beslut blogg[BESLUT_MAX];
+static int nbeslut, bforsta;
+static struct { char nyckel[12]; int rad; long nr; } gallande[24];   /* rad = beslutets nummer (bnr) */
+static int ngallande;
+static long bnr;
+static long radnr[BESLUT_MAX];
+ChefSay chef_say;
+
+const char *chef_namn(double h)
+{
+	int k, forsta = -1, andra = -1;
+	for (k = 0; k < PERSONAL; k++) if (personal[k].post == POST_CHIEF) { if (forsta < 0) forsta = k; else if (andra < 0) andra = k; }
+	if (forsta < 0) return "";
+	return andra >= 0 && h >= personal[andra].from ? personal[andra].namn : personal[forsta].namn;
+}
+static void spara(const char *nyckel, int inc, int hiss, int info, Text *text, Text *skal, Text *say)
+{
+	Beslut *b;
+	int i;
+	bforsta = (bforsta + BESLUT_MAX - 1) % BESLUT_MAX;
+	if (nbeslut < BESLUT_MAX) nbeslut++;
+	b = &blogg[bforsta]; radnr[bforsta] = ++bnr;
+	strncpy(b->nyckel, nyckel, sizeof(b->nyckel) - 1); b->nyckel[sizeof(b->nyckel) - 1] = 0;
+	b->inc = inc; b->hiss = hiss; b->info = info; b->t = S.t; b->h = hour(); b->text = *text; b->skal = *skal;
+	strcpy(b->vem, chef_namn(hour()));
+	if (!info)
+	{
+		for (i = 0; i < ngallande && strcmp(gallande[i].nyckel, nyckel); i++) ;
+		if (i == ngallande && ngallande < 24) { ngallande++; strcpy(gallande[i].nyckel, b->nyckel); }
+		if (i < 24) gallande[i].nr = bnr;
+	}
+	chef_say.text = say->mall ? *say : *text; chef_say.t0 = S.t; chef_say.until = S.t + 10; chef_say.dec = !info;
+	logg_beslut(b->vem, hiss, text, skal);
+}
+void beslut(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say) { spara(nyckel, inc, hiss, 0, &text, &skal, &say); }
+void beslut_info(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say) { spara(nyckel, inc, hiss, 1, &text, &skal, &say); }
+const Beslut *beslut_rad(int i) { return i < nbeslut ? &blogg[(bforsta + i) % BESLUT_MAX] : 0; }
+const Beslut *beslut_nu(const char *nyckel)
+{
+	int i, k;
+	for (i = 0; i < ngallande; i++)
+		if (!strcmp(gallande[i].nyckel, nyckel) && gallande[i].nr)
+			for (k = 0; k < nbeslut; k++) if (radnr[(bforsta + k) % BESLUT_MAX] == gallande[i].nr) return &blogg[(bforsta + k) % BESLUT_MAX];
+	return 0;
+}
+void beslut_slut(const char *nyckel)
+{
+	int i;
+	for (i = 0; i < ngallande; i++) if (!strcmp(gallande[i].nyckel, nyckel)) gallande[i].nr = 0;
+}
+void beslut_tom(void) { nbeslut = 0; ngallande = 0; chef_say.until = 0; }

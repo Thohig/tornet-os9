@@ -367,8 +367,8 @@ void rita_inc_korg(Hiss *e, long x, long cw, long chh, long yt, long yb)
 		if (e->hot) sTop("\205VERHETTAD!", 0xff5d52, 0xffffff, sin(anim * 5) > -0.3);
 		else if (e->windLock) sTop("ST\200NGD \320 STORM", 0x5b8fb9, 0xffffff, 1);
 		else if (e->ffCar) sTop("BRANDHISS", 0xffffff, 0xc81e3a, 1);
-		else if (e->indep) sTop("FLYTT \245 NYCKEL", 0xd4a017, INK, 1);
-		else if (e->medicHold) sTop("AMBULANS \245 V\200NTAR", 0x2ec4b6, INK, 1);
+		else if (e->indep) sTop("FLYTT \341 NYCKEL", 0xd4a017, INK, 1);
+		else if (e->medicHold) sTop("AMBULANS \341 V\200NTAR", 0x2ec4b6, INK, 1);
 		else if (e->hijack) sTop("KAPAD", 0xff2d55, 0xffffff, 1);
 		else if (e->vipLock) sTop("RESERVERAD", 0xd4a017, INK, 1);
 	}

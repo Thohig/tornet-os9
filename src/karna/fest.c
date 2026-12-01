@@ -186,9 +186,18 @@ void partyChiefTick(int on)
 {
 	Hiss *V = 0;
 	int k;
-	if (!S.party.finns) decParty = 0;
+	if (!S.party.finns) { decParty = 0; beslut_slut("party"); }
 	if (!on || !S.party.finns || S.party.ph != PF_ON || S.t - S.party.t0 < 2 || decParty) return;
 	for (k = 0; k < HISSAR; k++) if (S.elevators[k].freight) { V = &S.elevators[k]; break; }
-	if (V && V->mode == M_NORMAL && !V->indep && !V->medicHold && !moveExists() && setPartyMode(PF_VARU)) decParty = 1;
-	else if (setPartyMode(PF_ALLA)) decParty = 1;
+	if (V && V->mode == M_NORMAL && !V->indep && !V->medicHold && !moveExists() && setPartyMode(PF_VARU))
+	{
+		decParty = 1;
+		beslut("party", INC_PARTY, -1, Tx("Ballongerna tar varuhissen"), Tx("de fastnar i de vanliga hissd\232rrarna \320 varuhissen har breda d\232rrar"), Tx("Ballongerna i varuhissen, tack!"));
+	}
+	else if (setPartyMode(PF_ALLA))
+	{
+		decParty = 1;
+		beslut("party", INC_PARTY, -1, Tx("G\212sterna \214ker vilken hiss som helst"), V ? Tx("{0} \212r upptagen", V->name) : Tx("det finns ingen varuhiss"),
+			Tx("Akta d\232rrarna med ballongerna!"));
+	}
 }

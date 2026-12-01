@@ -140,14 +140,23 @@ static char decPanic;
 void panicChiefTick(int on)
 {
 	Hiss *e;
-	if (!S.panic.finns || S.panic.ph != PN_ON) decPanic = 0;
+	if (!S.panic.finns || S.panic.ph != PN_ON) { decPanic = 0; beslut_slut("panic"); }
 	if (!on || !S.panic.finns || S.panic.ph != PN_ON || S.t - S.panic.t0 < 2) return;
 	e = &S.elevators[S.panic.car];
 	if (!decPanic)
 	{
-		if (e->npass >= PANIC_MANY && setPanicMode(PN_CRANK)) decPanic = 1;
-		else if (setPanicMode(PN_TALK)) decPanic = 1;
+		if (e->npass >= PANIC_MANY && setPanicMode(PN_CRANK))
+		{
+			decPanic = 1;
+			beslut("panic", INC_PANIC, e->id, Tx("Teknikern vevar ner korgen direkt"), Tx("{0} sitter fast i {1} och en har panik \320 lagningen f\214r v\212nta tills de \212r ute", taltext(e->npass), e->name), Tx("Veva ner dem \320 nu!"));
+		}
+		else if (setPanicMode(PN_TALK))
+		{
+			decPanic = 1;
+			beslut("panic", INC_PANIC, e->id, Tx("Vi pratar med dem i n\232dtelefonen"), Tx("{0} i {1} \320 en lugn r\232st hj\212lper mest tills teknikern har lagat hissen", taltext(e->npass), e->name), Tx("Hall\214 d\212r inne \320 andas lugnt, hj\212lpen \212r p\214 v\212g."));
+		}
 		return;
 	}
-	if (S.panic.mode == PN_TALK && S.panic.level > 0.85) setPanicMode(PN_CRANK);
+	if (S.panic.mode == PN_TALK && S.panic.level > 0.85 && setPanicMode(PN_CRANK))
+		beslut("panic", INC_PANIC, e->id, Tx("Nu vevar teknikern ner korgen"), Tx("paniken sprider sig i korgen \320 de m\214ste ut"), Tx("Det g\214r inte \320 veva ner dem!"));
 }

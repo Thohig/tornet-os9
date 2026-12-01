@@ -177,7 +177,7 @@ typedef struct {
 	/* tåget står i tunneln (S.tunnel); give = när var och en på perrongen tröttnar */
 	struct { char finns; int ph, mode, ngive; double t0, until; struct { long id; double at; } give[128]; } tunnel;
 	/* hunden som är lös (S.dog): f = våningen den är på; outTrip = hissresan som räknats */
-	struct { char finns, lock, kennel, tired; int ph, f, stops, rides; long dog, owner, jan, outTrip; double t0, catchT; } dog;
+	struct { char finns, lock, kennel, tired; int ph, f, stops, rides, namn; long dog, owner, jan, outTrip; double t0, catchT; } dog;
 	/* fönsterputsaren som sitter fast i gondolen (S.gondola); ropeY NaN = inte i repet */
 	struct { char finns, crew, rigged; int ph, how, f, hatchF; long jan; double t0, t1, y0, crewAt, t, ropeY; } gondola;
 	/* kuppen på 5:an (S.heist): in → hold → flee → done; gänget, hjälten, borren, polisen och flyktvägen */
@@ -371,5 +371,6 @@ long jsround(double x);
 void log_(void);   /* (loggen kommer i steg 5) */
 
 #include "incidenter.h"
+#include "text.h"
 
 #endif

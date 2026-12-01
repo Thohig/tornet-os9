@@ -235,16 +235,26 @@ void tunnelChiefTick(int on)
 {
 	double h;
 	int n, rush;
-	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) decTunnel = 0;
+	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) { decTunnel = 0; beslut_slut("tunnel"); }
 	if (!on || !S.tunnel.finns || S.tunnel.ph != TU_STUCK || S.t - S.tunnel.t0 < 4) return;
 	n = tunnelOnPlatform(); h = hour(); rush = (h >= 15.5 && h < 18.5) || (h >= 7 && h < 9.5);
 	if (!decTunnel)
 	{
-		if ((n >= 10 || rush) && setTunnelMode(TU_BUS)) decTunnel = 1;
-		else if (setTunnelMode(TU_WAIT)) decTunnel = 1;
+		if ((n >= 10 || rush) && setTunnelMode(TU_BUS))
+		{
+			decTunnel = 1;
+			beslut("tunnel", INC_TUNNEL, -1, Tx("Ers\212ttningsbussar p\214 gatan"), rush ? Tx("det \212r rusning \320 perrongen blir full p\214 nolltid") : Tx("{0} v\212ntar redan p\214 perrongen", taltext(n)),
+				Tx("Best\212ll ers\212ttningsbussar!"));
+		}
+		else if (setTunnelMode(TU_WAIT))
+		{
+			decTunnel = 1;
+			beslut("tunnel", INC_TUNNEL, -1, Tx("Vi v\212ntar p\214 t\214get"), Tx("bara {0} p\214 perrongen \320 signalfel brukar g\214 fort att laga", taltext(n)), Tx("Vi v\212ntar ut det."));
+		}
 		return;
 	}
-	if (S.tunnel.mode == TU_WAIT && n >= 18) setTunnelMode(TU_BUS);
+	if (S.tunnel.mode == TU_WAIT && n >= 18 && setTunnelMode(TU_BUS))
+		beslut("tunnel", INC_TUNNEL, -1, Tx("Nu kommer ers\212ttningsbussarna"), Tx("perrongen \212r proppfull \320 {0} v\212ntar", taltext(n)), Tx("Bussar! Nu!"));
 }
 
 /* för grafiken (pixhall.js): tåget, dörrarna och minuter till nästa tåg (-1 = inga fler i dag) */

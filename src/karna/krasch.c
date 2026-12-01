@@ -109,14 +109,23 @@ static char decCrash;
 void crashChiefTick(int on)
 {
 	int waiting = 0, i;
-	if (!S.crash.finns) decCrash = 0;
+	if (!S.crash.finns) { decCrash = 0; beslut_slut("crash"); }
 	if (!on || !S.crash.finns || S.crash.ph != KR_NOD || S.t - S.crash.t0 < 3) return;
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) waiting++;
 	if (!decCrash)
 	{
-		if (waiting >= CRASH_BUSY && setCrashMode(KR_BOOTMODE)) decCrash = 1;
-		else if (setCrashMode(KR_NODMODE)) decCrash = 1;
+		if (waiting >= CRASH_BUSY && setCrashMode(KR_BOOTMODE))
+		{
+			decCrash = 1;
+			beslut("crash", INC_CRASH, -1, Tx("Hiss-O-Matic startas om"), Tx("{0} v\212ntar p\214 hiss \320 n\232dl\212get \212r f\232r l\214ngsamt, vi chansar p\214 en omstart", taltext(waiting)), Tx("Har vi testat att starta om? Nu g\232r vi det."));
+		}
+		else if (setCrashMode(KR_NODMODE))
+		{
+			decCrash = 1;
+			beslut("crash", INC_CRASH, -1, Tx("Hissarna g\214r i n\232dl\212ge tills supporten hittat felet"), Tx("det \212r lugnt i huset \320 en omstart stoppar alla hissar en stund och lyckas inte alltid"), Tx("L\214t dem g\214 i n\232dl\212ge."));
+		}
 		return;
 	}
-	if (S.crash.failed && S.crash.mode == KR_INGEN) setCrashMode(KR_NODMODE);
+	if (S.crash.failed && S.crash.mode == KR_INGEN && setCrashMode(KR_NODMODE))
+		beslut("crash", INC_CRASH, -1, Tx("N\232dl\212ge tills supporten hittat felet"), Tx("omstarten gav bl\214 sk\212rm \320 vi provar inte igen"), Tx("Bl\214 sk\212rm\311 N\232dl\212ge, d\214."));
 }

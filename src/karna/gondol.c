@@ -183,14 +183,31 @@ static char decGondola;
 void gondolaChiefTick(int on)
 {
 	int windy;
-	if (!S.gondola.finns || S.gondola.ph == GO_DONE) decGondola = 0;
+	Text where;
+	if (!S.gondola.finns || S.gondola.ph == GO_DONE) { decGondola = 0; beslut_slut("gondola"); }
 	if (!on || !S.gondola.finns || S.gondola.ph != GO_STUCK || S.t - S.gondola.t0 < 2) return;
 	windy = gondolaWindy();
 	if (!decGondola)
 	{
-		if (S.gondola.hatchF >= 0 && !windy && setGondolaHow(GO_HATCH)) decGondola = 1;
-		else if (setGondolaHow(GO_CRANK)) decGondola = 1;
+		if (S.gondola.hatchF >= 0 && !windy && setGondolaHow(GO_HATCH))
+		{
+			decGondola = 1;
+			beslut("gondola", INC_GONDOLA, -1, Tx("In genom lastluckan"), Tx("gondolen h\212nger vid lastluckan p\214 {0} \320 vaktm\212staren \232ppnar och Hasse kliver in", vaning_et(S.gondola.hatchF)), Tx("\205ppna lastluckan \214t Hasse!"));
+		}
+		else if (setGondolaHow(GO_CRANK))
+		{
+			decGondola = 1;
+			{
+				char vind[64];
+				strcpy(vind, windy ? oversatt("det bl\214ser f\232r mycket f\232r rep och lucka \320") : "");
+				if (windy) strcat(vind, " ");
+				beslut("gondola", INC_GONDOLA, -1, Tx("Vaktm\212staren vevar upp gondolen"), Tx("{0}vinschen g\214r att veva f\232r hand fr\214n taket, en v\214ning i taget", vind),
+					Tx("Upp p\214 taket och veva!"));
+			}
+		}
 		return;
 	}
-	if (S.gondola.how == GO_CRANK && !windy && S.t - S.gondola.t0 > GONDOLA_SLOW_S) setGondolaHow(GO_ROPE);
+	where = Tx("utanf\232r {0}", vaning_et(S.gondola.f));
+	if (S.gondola.how == GO_CRANK && !windy && S.t - S.gondola.t0 > GONDOLA_SLOW_S && setGondolaHow(GO_ROPE))
+		beslut("gondola", INC_GONDOLA, -1, Tx("R\212ddningstj\212nsten firar ner honom"), Tx("vevandet g\214r f\232r l\214ngsamt \320 Hasse h\212nger fortfarande {0}", T_str(&where)), Tx("Ring r\212ddningstj\212nsten \320 det g\214r f\232r sakta!"));
 }

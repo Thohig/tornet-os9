@@ -26,6 +26,7 @@ static struct {
 	int pivots, stuck, broken, scratches, hoisted, viaV; double indepSec, dockWait, budWait;
 	int state; double t0, t1;
 	int windChoice;   /* 0 = null, WIND_VARU, WIND_WAIT */
+	int planSedd;     /* driftchefen har berättat planen */
 } M;
 enum { WIND_VARU = 1, WIND_WAIT = 2 };
 int hoistHalt(void);
@@ -46,11 +47,22 @@ void moveWindChief(void)
 {
 	int k, atHatch = 0;
 	Hiss *V;
-	if (!moveOn() || M.windChoice || hoistHalt() != 3) return;
+	if (!moveOn()) return;
+	if (!M.planSedd)
+	{
+		M.planSedd = 1;
+		beslut_info("move", -1, -1, Tx("Flytten: v\212gen planeras m\232bel f\232r m\232bel"),
+			M.hoist ? Tx("XL-m\232blerna tar hissbalken utanp\214, de stora n\212r det \212r k\232 till varuhissen \320 resten i {0}",
+				oversatt(M.smart ? "varuhissen, som bara l\214ses f\232r de tunga lassen" : "varuhissen")) : Tx("allt g\214r i varuhissen"),
+			Tx("Flyttdag \320 jag h\214ller koll p\214 varuhissen."));
+	}
+	if (M.windChoice || hoistHalt() != 3) return;
 	for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) atHatch = 1;
 	if (!atHatch) return;
 	V = freightCar();
 	M.windChoice = V && V->mode == M_NORMAL ? WIND_VARU : WIND_WAIT;
+	if (M.windChoice == WIND_VARU) beslut("move", -1, -1, Tx("Lasset vid luckan g\214r i varuhissen"), Tx("bl\214sten stoppar hissbalken, men varuhissen g\214r"), Tx("Balken st\214r still \320 ta varuhissen!"));
+	else beslut("move", -1, -1, Tx("Lasset vid luckan f\214r v\212nta"), Tx("bl\214sten stoppar balken och varuhissen g\214r inte"), Tx("Balken st\214r still \320 ta varuhissen!"));
 }
 /* en flyttgubbe som går (utrymd vid brand) lämnar det hen packade eller bar i lägenheten (leaveBuilding i life.js) */
 void moverLeaves(Person *p)
@@ -157,7 +169,7 @@ static void planMove(int smart, double at)
 	}
 	M.finns = 1; M.floor = homesF[h]; M.apt = homesA[h];
 	M.nfamily = nm; for (i = 0; i < nm; i++) M.family[i] = mem[i]->id;
-	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0; M.windChoice = 0;
+	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0; M.windChoice = 0; M.planSedd = 0;
 	M.crew = M.nitems > 9 ? 3 : 2; M.hoist = hoistServes(M.floor);
 	M.blankets = 1; M.crewAt = 0; M.crewOut = 0;
 	M.pivots = M.stuck = M.broken = M.scratches = M.hoisted = M.viaV = 0; M.indepSec = M.dockWait = M.budWait = 0;

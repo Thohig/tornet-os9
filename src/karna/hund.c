@@ -10,6 +10,8 @@
 static Strom *HU_;                        /* stream('hunden') */
 void hund_init(void) { if (!HU_) HU_ = strom("hunden"); }
 
+static const char *const DOG_NAMES[7] = { "Fifi", "Pompe", "Trissan", "Sixten", "Bella", "Kajsa", "Lord Bubbel" };
+const char *dogName(void) { return DOG_NAMES[S.dog.namn]; }
 #define CATCH_T 2.5
 #define DOG_TIRED_S 200.0
 #define DOG_LOCK_S 60.0
@@ -74,7 +76,7 @@ void dogArrived(Person *p) { (void)p; if (S.dog.finns) S.dog.stops++; }
 int startDog(void)
 {
 	Person *owner = 0, *chaser, *dog;
-	int i, f;
+	int i, f, namn;
 	Nasta first;
 	if (!dogPossible()) return 0;
 	for (i = 0; i < S.npeople; i++)
@@ -84,9 +86,9 @@ int startDog(void)
 			&& !p->role && !inFireZone(p->floor)) { owner = p; break; }
 	}
 	f = owner ? owner->floor : SPA;
-	(void)s_pick(HU_, 7);   /* (hundens namn: DOG_NAMES) */
+	namn = (int)s_pick(HU_, 7);   /* (hundens namn: DOG_NAMES) */
 	dog = makePersonBlank(SORT_VIS, f, owner ? owner->x + 14 : 300);
-	dog->name = "Pudeln";
+	dog->name = DOG_NAMES[namn];
 	memset(&dog->look, 0, sizeof(dog->look));
 	dog->look.skin = dog->look.shirt = dog->look.pants = dog->look.hairC = 0xf2f2f2; dog->look.tieC = 0xff4fa3;
 	dog->kg = owner && owner->cargo.kind ? owner->cargo.kg : 8;
@@ -111,7 +113,7 @@ int startDog(void)
 	folk_add(dog);
 	memset(&S.dog, 0, sizeof(S.dog));
 	S.dog.finns = 1; S.dog.t0 = S.t; S.dog.ph = DG_LOOSE; S.dog.dog = dog->id; S.dog.owner = chaser ? chaser->id : -1; S.dog.jan = -1;
-	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1;
+	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1; S.dog.namn = namn;
 	dogNext(dog, &first);
 	setTrip(dog, first.ok ? first.f : V_LOBBY, 0, 0);
 	incidentStarted();
@@ -219,9 +221,15 @@ static char decDog;
 void dogChiefTick(int on)
 {
 	Person *dog;
-	if (!S.dog.finns || S.dog.ph == DG_DONE) decDog = 0;
+	if (!S.dog.finns || S.dog.ph == DG_DONE) { decDog = 0; beslut_slut("dog"); }
 	if (!on || !S.dog.finns || S.dog.ph != DG_LOOSE || S.t - S.dog.t0 < 2) return;
-	if (!decDog) { decDog = 1; return; }
+	if (!decDog)
+	{
+		decDog = 1;
+		beslut("dog", INC_DOG, -1, Tx("L\214ter hunden springa"), Tx("vaktm\212staren hj\212lper till att jaga {0} \320 hissarna g\214r som vanligt s\214 l\212nge", dogName()), Tx("F\214nga {0}, n\214gon!", dogName()));
+		return;
+	}
 	dog = personById(S.dog.dog);
-	if (!S.dog.lock && S.t - S.dog.t0 > DOG_LOCK_S && dog && dogStill(dog)) setDogLock(1);
+	if (!S.dog.lock && S.t - S.dog.t0 > DOG_LOCK_S && dog && dogStill(dog) && setDogLock(1))
+		beslut("dog", INC_DOG, -1, Tx("Sp\212rrar hissarna p\214 {0}", vaning_et(S.dog.f)), Tx("{0} har sprungit runt i \232ver en minut \320 p\214 en v\214ning \212r hon l\212tt att f\214nga, och den som v\212ntar d\212r f\214r ta trappan", dogName()), Tx("St\212ng hissarna p\214 {0}!", vaning_et(S.dog.f)));
 }

@@ -158,15 +158,30 @@ static char decLeak;
 void leakChiefTick(int on)
 {
 	int waiting = 0, i;
-	if (!S.leak.finns) decLeak = 0;
+	if (!S.leak.finns) { decLeak = 0; beslut_slut("leak"); }
 	if (!on || !S.leak.finns || S.leak.ph != LK_LEAK || S.leak.shut) return;
 	if (S.t - S.leak.t0 < 2) return;
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) waiting++;
 	if (!decLeak)
 	{
-		if (S.leak.nwet <= 1 && waiting >= LEAK_BUSY && setLeakMode(LK_RUN)) decLeak = 1;
-		else if (setLeakMode(LK_STOP)) decLeak = 1;
+		if (S.leak.nwet <= 1 && waiting >= LEAK_BUSY && setLeakMode(LK_RUN))
+		{
+			decLeak = 1;
+			beslut("leak", INC_LEAK, -1, Tx("Hissarna k\232r vidare tills kranen \212r st\212ngd"), Tx("bara {0} \212r bl\232t och {1} v\212ntar p\214 hiss \320 vi chansar en stund", vaning_et(S.leak.src), taltext(waiting)), Tx("K\232r p\214 \320 Bosse, kranen!"));
+		}
+		else if (setLeakMode(LK_STOP))
+		{
+			char cars[40];
+			cars[0] = 0;
+			for (i = 0; i < S.leak.ncars; i++) { if (i) strcat(cars, ", "); strcat(cars, S.elevators[S.leak.cars[i]].name); }
+			decLeak = 1;
+			beslut("leak", INC_LEAK, -1, Tx("Hissarna i de bl\232ta schakten st\214r still"), Tx("vatten i schaktet kan kortsluta styrningen ({0}) \320 folk f\214r ta trappan en stund", cars[0] ? cars : "inga"), Tx("Stoppa de bl\232ta hissarna!"));
+		}
 		return;
 	}
-	if (S.leak.mode == LK_RUN && (S.leak.nwet >= 3 || S.leak.nshorts)) setLeakMode(LK_STOP);
+	if (S.leak.mode == LK_RUN && (S.leak.nwet >= 3 || S.leak.nshorts) && setLeakMode(LK_STOP))
+	{
+		Text skal = S.leak.nshorts ? Tx("{0} har redan kortslutits", S.elevators[S.leak.shorts[0]].name) : Tx("vattnet har n\214tt {0} v\214ningar", taltext(S.leak.nwet));
+		beslut("leak", INC_LEAK, -1, Tx("Nu stoppas de bl\232ta hissarna"), skal, Tx("Stopp! Det rinner f\232r mycket."));
+	}
 }

@@ -205,6 +205,9 @@ void panoChiefTick(void)
 	how = windy && reach ? PH_LADDER : PH_ROPE;
 	if (!setPanoHow(how, 1)) return;
 	decPano = 1;
+	if (how == PH_LADDER) beslut("pano", INC_PANO, e->id, Tx("Stegbilen fr\214n gatan"), Tx("{0} m/s \212r f\232r bl\214sigt f\232r repet, och stegen n\214r upp till {1}", taltext((long)windMs()), e->name), Tx("Stegbilen \320 det bl\214ser f\232r mycket f\232r rep!"));
+	else if (windy) beslut("pano", INC_PANO, e->id, Tx("Firas ner \320 n\212r vinden mojnar"), Tx("stegbilen n\214r inte upp till {0}, och i {1} m/s kan r\212ddarna inte fira n\214gon \320 de v\212ntar p\214 taket", e->name, taltext((long)windMs())), Tx("Vi f\214r v\212nta ut vinden\311"));
+	else beslut("pano", INC_PANO, e->id, Tx("Firas ner med rep fr\214n taket"), Tx("hydrauliken g\214r inte att veva \320 r\212ddningstj\212nsten firar ner dem en i taget {0}", oversatt(S.pano.toF == V_LOBBY ? "ner till gatan" : "in p\214 takterrassen")), Tx("Fira ner dem fr\214n taket!"));
 }
 /* beslutet gäller inte längre när alla är ute (chief.done i registret) */
-void panoChiefDone(void) { if (!S.pano.finns || S.pano.ph == PA_DONE) decPano = 0; }
+void panoChiefDone(void) { if (!S.pano.finns || S.pano.ph == PA_DONE) { decPano = 0; beslut_slut("pano"); } }

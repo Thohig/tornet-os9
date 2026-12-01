@@ -274,7 +274,7 @@ static void resetDay(void)
 	slump_seed(daySeed());
 	learnBlend(); emptyLearn();
 	S.t = 0; S.clock = 0; makeSchedule(); S.summaryShown = 0; S.nextId = 1; S.reoptT = 0;
-	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats));
+	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats)); logg_tom();
 	S.fire.finns = 0; S.power = 1; S.outage.finns = 0; S.foreman.finns = 0; S.pano.finns = 0; S.brigade.finns = 0; S.powerBack = UNDEF;
 	S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF; S.extraAt = UNDEF; S.techCall.finns = 0;
 	memset(S.occ, 0, sizeof(S.occ));
