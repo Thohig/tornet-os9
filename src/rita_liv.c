@@ -37,6 +37,9 @@ static void rect(Figur *f, int x0, int y0, int x1, int y1, long c)
 }
 
 /* build() i pixpeople.js: en människa ur utseendet; front = framifrån, frame = gångsteg 0-3 */
+/* rånarnas luvor under kuppen (masked i pixpeople.js): satt inför bygg() */
+static int maskNu;
+static int masked(Person *p) { return p->robber && S.heist.finns && (S.heist.ph == KU_HOLD || S.heist.ph == KU_FLEE); }
 static void bygg(Figur *f, const Utseende *look, int front, int frame, int mood, int blink, int child)
 {
 	long S_ = (long)look->skin, s_ = (long)dark(look->skin, 0.18), H_ = (long)look->hairC, h_ = (long)dark(look->hairC, 0.3);
@@ -100,6 +103,13 @@ static void bygg(Figur *f, const Utseende *look, int front, int frame, int mood,
 	if (mood == 0) { set(f, mx[0], hy + 4, M_); set(f, mx[1], hy + 4, M_); set(f, mx[0] - 1, hy + 3, s_); set(f, mx[1] + 1, hy + 3, s_); }
 	else if (mood == 1) { set(f, mx[0], hy + 4, E_); set(f, mx[1], hy + 4, E_); }
 	else { rect(f, mx[0], hy + 3, mx[1], hy + 4, E_); set(f, mx[0], hy + 3, W_); }
+	/* rånarnas luvor: svart över hela huvudet, bara ögonen syns */
+	if (maskNu)
+	{
+		rect(f, 2, hy - 1, 7, hy + 5, 0x1b1b22); rect(f, ex[0] - 1, hy + 2, ex[1] + 1, hy + 2, S_);
+		set(f, ex[0], hy + 2, E_); set(f, ex[1], hy + 2, E_);
+		return;
+	}
 	switch (look->hair)
 	{
 	case 0: set(f, 3, hy, (long)light(look->skin, 0.5)); break;
@@ -173,7 +183,7 @@ static int blinkOf(Person *p) { return sin(anim * 0.9 + p->id * 1.7) > 0.985; }
 void rita_person(Person *p, long px, long py, int front, int frame, int dir, int mood, int blink)
 {
 	Figur f;
-	bygg(&f, &p->look, front, frame, mood, blink, 0);
+	maskNu = masked(p); bygg(&f, &p->look, front, frame, mood, blink, 0);
 	rita_figur(px, py, &f, dir, 1, 1);
 }
 
@@ -182,7 +192,7 @@ void rita_utseende(const void *lk, long px, long py, int front, int frame, int d
 {
 	Figur f;
 	const Utseende *look = (const Utseende *)lk;
-	bygg(&f, look, front, frame, mood, 0, child);
+	maskNu = 0; bygg(&f, look, front, frame, mood, 0, child);
 	rita_figur(px, py, &f, dir, 1, 1);
 }
 
@@ -350,7 +360,7 @@ static void hyttfigur(Person *p, long px, long py, long ix, long iw, int back)
 	int ldir = cx > ix + iw / 2 ? -1 : 1, resvaska = p->cargo.kind == LAST_RESVASKA;
 	Figur f;
 	if (L && resvaska) rita_last(L, cx, cy, ldir, 1);
-	bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
+	maskNu = masked(p); bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
 	rita_figur(px, py, &f, 1, 1, back ? 0.82 : 1);
 	if (L && !resvaska) rita_last(L, cx, cy, ldir, 1);
 }
@@ -411,7 +421,7 @@ static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int hea
 			Person *p = S.people[i];
 			Figur f;
 			if (p->id != e->techId || p->state != P_OFFICE || p->floor != e->floor) continue;
-			bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
+			maskNu = masked(p); bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
 			rita_figur(x + jr(cw / 2.0) - PERSON_W / 2 + (sin(anim * 3) > 0 ? 1 : 0), yb - 1 - PERSON_H, &f, 1, 1, 1);
 		}
 	}
@@ -600,7 +610,7 @@ static void rita_hallfolk(void)
 			continue;
 		}
 		if (L && p->cargo.kind == LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
-		bygg(&f, &p->look, 0, frame, p->mood, blinkOf(p), p->child);
+		maskNu = masked(p); bygg(&f, &p->look, 0, frame, p->mood, blinkOf(p), p->child);
 		rita_figur(fx - PERSON_W / 2, fy - PERSON_H + 1, &f, dir, lp->a, 1);
 		if (L && p->cargo.kind != LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
 		if (p->id == folj_p) ants(fx - PERSON_W / 2 - 2, fy - PERSON_H - 1, PERSON_W + 4, PERSON_H + 3, 0xffe14d);

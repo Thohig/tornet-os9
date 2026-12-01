@@ -62,7 +62,7 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 1 | Huset står: stillbild av alla 19 våningar från `BUILDING`, rullning ✓ |
 | 2 | Kärnan: ett lugnt dygn i C, exakt som JS för samma frö (plan och läge i `docs/steg2.md`) ✓ |
 | 3 | Kärnan och skalet tillsammans: huset lever, följa, paus och hastighet ✓ |
-| 4 | Incidenterna, en i taget |
+| 4 | Incidenterna: 100 normala och 30 kaosdygn exakt som JS, och i bilden (plan och läge i `docs/steg4.md`) ✓ |
 | 5 | Driftchefen, regissören, HUD:en, svenska och engelska |
 | 6 | Ljud, musik och tal |
 | 7 | Prov på G4:an, fart, en färdig version |

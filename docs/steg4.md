@@ -73,5 +73,5 @@ som pudel. Programmet kör nu spelets vanliga dygn (slumpen normal).
 
 `tools/ogonblick.c` ritar ett ögonblick ur vilket dygn som helst (`build-host/ogonblick 1 16.3 normal`), och ett
 provbygge börjar i ett bestämt dygn och klockslag (`cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.75`). I UTM: 29,9
-bilder/s under strömavbrottet (ritningen 4,4 ms per bild). Rånarnas luvor saknas än (personernas figurer).
+bilder/s under strömavbrottet (ritningen 4,4 ms per bild).
 
