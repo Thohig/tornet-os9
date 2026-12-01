@@ -39,7 +39,8 @@ extern const char *const h_lagen[3];
 
 /* last som personen bär (Cargo) */
 enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, LAST_VERKTYGSLADA, LAST_PIZZA,
-	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET };
+	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET,
+	LAST_VASKA, LAST_BAR, LAST_BARP };
 typedef struct { int kind; double kg; } Last;
 
 /* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
@@ -116,7 +117,7 @@ typedef struct {
 	long stairs, transfers, overloads, carsIn, deliveries, vips, wrongPress, ghostStops;
 	long crowdSkips, closePresses, stumbles, doorFights, upperDeck, escalator, stairsChoice, learnedParks;
 	long trains, trainIn, trainOut, moves, moveLoads, relevels, heatStops, gripes, cups, holds, chats, serviced;
-	double energy, energyRun, regen, downSec;
+	double energy, energyRun, regen, downSec, medicSec; long medical, moveBroken;
 	double etaErr, etaAbs; long etaN;
 } Siffror;
 
@@ -233,6 +234,14 @@ int carCallsHas(Hiss *e, int f);
 void carCallsAdd(Hiss *e, int f);
 void carCallsDelete(Hiss *e, int f);
 void kickOff(Hiss *e, Person *p);
+void unloadPublic(Hiss *e, int f);
+int canBrakeToPublic(Hiss *e, int f);
+int deckFloorPublic(Hiss *e, Person *p, int f);
+void setMode(Hiss *e, int m);
+void restoreElevator(Hiss *e);
+int moveTo(Hiss *e, int target, double vmax, double dt);
+double vmaxOfPublic(Hiss *e);
+void liftStep(Hiss *e, double dt);
 double shaftCX(int i);
 
 /* ---------- styrning.c ---------- */

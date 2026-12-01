@@ -29,9 +29,9 @@ Spåren är exakt lika steg för steg (`spar.mjs <frö> 1`) så här långt in i
 
 | Frö | Lika till | Där det skiljer |
 |---|---|---|
-| 101 | rad 10 261 av 26 403, kl 12.38 | flyttgubbarna kliver ur flyttbilen (visits.js) |
-| 7 | rad 12 927, kl 15.36 | ambulansen (visits.js) |
-| 2026 | rad 12 620, kl 15.19 | ambulansen (visits.js) |
+| 101 | **hela dygnet**, alla 26 403 steg (med flyttdag) | – |
+| 7 | rad 12 927, kl 15.36 | hisstekniker som driftchefen beställt (chief.js, service.js) |
+| 2026 | rad 18 858, kl 19.57 | hisstekniker som driftchefen beställt (chief.js, service.js) |
 
 Ett helt dygn tar 0,4 s i C på macOS (JS: 1,4 s i Node).
 
@@ -79,7 +79,7 @@ slumptal, fast utseendet inte syns förrän i steg 3.
 | d | Smart-styrningen (`styrning.c`) | klar |
 | e | Personerna (`folk.c`) och steget (`sim.c`) | klar |
 | f1 | Tåget (`tag.c`), personalen (`personal.c`), stamgästerna (`stamgaster.c`), bilarna, de boende och VIP-besöken (`liv.c`), gondolen (`takskena.c`), driften och vädret (`drift.c`) | klar |
-| f2 | Flyttdagen och ambulansen (visits.js), hissbalken och panoramahissens lastläge (hoist.js) | stubbar i `stubbar.c` |
+| f2 | Flyttdagen och ambulansen (`besok.c`), hissbalken och panoramahissens lastläge (`takskena.c`) | klar |
 | g | Driftchefen, slitaget och energin, nattläget: hela dygnet lika | |
 | h | Fart: mät kärnan på macOS och i UTM | |
 

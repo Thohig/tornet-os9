@@ -129,6 +129,8 @@ int fireReturn(Person *p) { (void)p; return 0; /* brand: STEG 4 */ }
 /* ---------- leveransbilen ---------- */
 static struct { int finns; double x; int state; int sent; } truck;
 
+int truckAtDock(void) { return truck.finns && truck.state != BIL_OUT; }
+
 static void spawnCourier(void)
 {
 	int open[V_FLOORS + 1], no = openFloors(hour(), open), goals[V_FLOORS + 1], ng = 0, i, g;

@@ -372,7 +372,8 @@ void updateElevator(Hiss *e, double dt)
 	int out;
 	e->fullFlash = e->fullFlash - dt > 0 ? e->fullFlash - dt : 0;
 	e->overloadFlash = e->overloadFlash - dt > 0 ? e->overloadFlash - dt : 0;
-	/* STEG 4: linbrott, strömavbrott, återkallning, nödsänkning, flyttlass */
+	/* STEG 4: linbrott, strömavbrott, återkallning, nödsänkning */
+	if (e->mode == M_LIFT) { liftStep(e, dt); return; }   /* flyttlass från terrassen (takskena.c) */
 	if (e->mode != M_NORMAL) return;
 	out = outReason(e);
 	if (out && out != e->outWas) releaseCalls(e);
@@ -404,7 +405,57 @@ void kickOff(Hiss *e, Person *p)
 	rebuildPicks();
 }
 
-/* (bara grafiken och STEG 4 använder canBrakeTo och deckFloor än) */
-void hissar_oanvanda(void) { (void)canBrakeTo; (void)deckFloor; }
 
 void releaseCallsKeepPublic(Hiss *e, int (*keep)(Person *)) { releaseCallsKeep(e, keep); }
+
+void unloadPublic(Hiss *e, int f) { unload(e, f); }
+int canBrakeToPublic(Hiss *e, int f) { return canBrakeTo(e, f); }
+int deckFloorPublic(Hiss *e, Person *p, int f) { return deckFloor(e, p, f); }
+double vmaxOfPublic(Hiss *e) { return vmaxOf(e); }
+
+/* Byter hissens läge; lämnar den normal drift släpps väntande hämtningar */
+void setMode(Hiss *e, int m)
+{
+	int was = e->mode;
+	e->mode = m;
+	if (m != M_NORMAL && was == M_NORMAL) releaseCalls(e);
+}
+
+int moveTo(Hiss *e, int target, double vmax, double dt)
+{
+	int d = sgn(target - e->pos);
+	double dist, st, v;
+	if (e->v > 0 && e->dir && e->dir != d)
+	{
+		double np;
+		e->v = e->v - K_ACC * dt > 0 ? e->v - K_ACC * dt : 0;
+		st = e->v * dt;
+		np = e->pos + e->dir * st;
+		if (np > e->maxF) np = e->maxF;
+		if (np < e->minF) np = e->minF;
+		e->distance += fabs(np - e->pos); e->pos = np;
+		return 0;
+	}
+	if (!d) { e->v = 0; return 1; }
+	e->dir = d;
+	dist = fabs(target - e->pos);
+	v = e->v + K_ACC * dt;
+	if (vmax < v) v = vmax;
+	if (sqrt(2 * K_ACC * dist) < v) v = sqrt(2 * K_ACC * dist);
+	e->v = v;
+	st = e->v * dt;
+	if (st >= dist || dist < 0.002) { e->distance += dist; e->pos = target; e->v = 0; return 1; }
+	e->pos += d * st; e->distance += st;
+	return 0;
+}
+
+void restoreElevator(Hiss *e)
+{
+	int d = e->dir, i;
+	setMode(e, M_NORMAL); e->rs = 0; e->target = SAKNAS; e->targetKind = T_INGEN; e->dir = 0;
+	for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
+	if (e->door > 0) { e->state = H_DOORS; e->doorPhase = D_CLOSING; }
+	else if (fabs(e->pos - jsround(e->pos)) > 1e-6) { e->dir = d ? d : -1; e->state = H_MOVING; }
+	else e->state = H_IDLE;
+	/* (brandåterkallning: STEG 4) */
+}

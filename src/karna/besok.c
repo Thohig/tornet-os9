@@ -1,0 +1,619 @@
+/*
+ * Besöken (visits.js): flyttdagen och ambulansen. Ungefär vartannat dygn flyttar ett hushåll ut, med bärare,
+ * en lastare vid flyttbilen, varuhissen i oberoende drift och hissbalken för de stora möblerna. Ungefär
+ * vartannat dygn svimmar någon och ambulanspersonalen kommer med båren och får hissen med förtur.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "karna.h"
+#include "drift.h"
+
+int truckAtDock(void);     /* liv.c: leveransbilen står vid lastkajen */
+
+static Strom *HA_;                        /* stream('händelser') */
+void besok_init(void) { if (!HA_) HA_ = strom("h\344ndelser"); }
+
+/* ---------- flyttdagen ---------- */
+enum { ST_HOME, ST_PACKING, ST_CARRIED, ST_DOCK, ST_HATCH, ST_HOIST, ST_TERRACE, ST_LIFT, ST_TRUCK };
+enum { MV_PLANNED, MV_ON, MV_DONE };
+typedef struct { int key, size; double kg; char lang, pivoted, forceV; int st; } Lass;
+
+static struct {
+	int finns, floor, apt; long family[8]; int nfamily; double at; int smart;
+	Lass items[32]; int nitems; int loads, done, truck; double loadT; int crew, hoist;
+	int blankets; double crewAt; int crewOut;
+	int pivots, stuck, broken, scratches, hoisted, viaV; double indepSec, dockWait, budWait;
+	int state; double t0, t1;
+} M;
+
+static int big(const Lass *it) { return it->size >= 2; }   /* L eller XL */
+
+static Hiss *freightCar(void)
+{
+	int k;
+	for (k = 0; k < HISSAR; k++) if (S.elevators[k].freight) return &S.elevators[k];
+	return 0;
+}
+
+int moveOn(void) { return M.finns && M.state == MV_ON; }
+int moveHoistDone(void) { return !M.finns || M.state == MV_DONE || !M.hoist; }
+int visningDone(void) { return 1; /* rundvisningen: STEG 4 */ }
+
+static int leftInFlat(void)
+{
+	int i;
+	for (i = 0; i < M.nitems; i++) if (M.items[i].st == ST_HOME || M.items[i].st == ST_PACKING) return 1;
+	return 0;
+}
+int moveNeedsRail(void)
+{
+	int i;
+	if (!moveOn()) return 0;
+	for (i = 0; i < M.nitems; i++) if (M.items[i].st == ST_HATCH || M.items[i].st == ST_HOIST) return 1;
+	return 0;
+}
+
+static int hoistServes(int f) { return HAS_TOWER && (vaningsdata[f].tags & TAG_HATCH); }
+
+static int bohagIndex(const char *id)
+{
+	int i;
+	for (i = 0; i < BOHAG_ANTAL; i++) if (strcmp(bohag[i].id, id) == 0) return i;
+	return -1;
+}
+
+static void addLass(int key)
+{
+	Lass *it = &M.items[M.nitems++];
+	memset(it, 0, sizeof(*it));
+	it->key = key; it->size = bohag[key].storlek; it->lang = bohag[key].lang; it->st = ST_HOME;
+	it->kg = (double)jsround(s_rand(HA_, bohag[key].kg0, bohag[key].kg1));
+}
+
+static int familyHas(long id) { int i; for (i = 0; i < M.nfamily; i++) if (M.family[i] == id) return 1; return 0; }
+
+static void planMove(int smart, double at)
+{
+	int homesF[8], homesA[8], nh = 0, f, apt, i, k, h, sang = bohagIndex("sang");
+	int once[BOHAG_ANTAL];
+	Person *mem[8];
+	int nm = 0;
+	for (f = 0; f < V_FLOORS; f++)
+	{
+		if (!(vaningsdata[f].tags & TAG_HOME)) continue;
+		for (apt = 0; apt < 2; apt++)
+		{
+			int n = 0, cast = 0;
+			for (i = 0; i < S.npeople; i++)
+			{
+				Person *p = S.people[i];
+				if (p->kind == SORT_RES && p->home == f && p->apt == apt) { n++; if (p->cast >= 0) cast = 1; }
+			}
+			if (n && !cast) { homesF[nh] = f; homesA[nh] = apt; nh++; }
+		}
+	}
+	M.finns = 0;
+	if (!nh) return;
+	h = (int)s_pick(HA_, nh);
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->kind == SORT_RES && p->home == homesF[h] && p->apt == homesA[h]) mem[nm++] = p;
+	}
+	M.nitems = 0;
+	memset(once, 0, sizeof(once));
+	for (i = 0; i < nm; i++)
+	{
+		for (k = 0; k < BOENDETYPER; k++)
+		{
+			int j;
+			if (!mem[i]->rtype || strcmp(boendetyper[k].typ, mem[i]->rtype) != 0) continue;
+			for (j = 0; boendetyper[k].mobler[j] >= 0; j++)
+			{
+				int key = boendetyper[k].mobler[j];
+				if (key != sang && once[key]) continue;
+				once[key] = 1; addLass(key);
+			}
+		}
+	}
+	for (i = 0; i < nm + 1; i++) addLass(bohagIndex("kartonger"));
+	addLass(bohagIndex("lampor"));
+	{
+		Lass sm[32], st[32];
+		long idx[32];
+		int ns = 0, nb = 0;
+		for (i = 0; i < M.nitems; i++) if (M.items[i].size == 0) sm[ns++] = M.items[i]; else { st[nb] = M.items[i]; idx[nb] = nb; nb++; }
+		s_shuffle(HA_, idx, nb);
+		M.nitems = 0;
+		for (i = 0; i < ns; i++) M.items[M.nitems++] = sm[i];
+		for (i = 0; i < nb; i++) M.items[M.nitems++] = st[idx[i]];
+	}
+	M.finns = 1; M.floor = homesF[h]; M.apt = homesA[h];
+	M.nfamily = nm; for (i = 0; i < nm; i++) M.family[i] = mem[i]->id;
+	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0;
+	M.crew = M.nitems > 9 ? 3 : 2; M.hoist = hoistServes(M.floor);
+	M.blankets = 1; M.crewAt = 0; M.crewOut = 0;
+	M.pivots = M.stuck = M.broken = M.scratches = M.hoisted = M.viaV = 0; M.indepSec = M.dockWait = M.budWait = 0;
+	M.state = MV_PLANNED; M.t0 = M.t1 = 0;
+}
+
+/* (ett lass i hissbalken och panoramahissen, takskena.c) */
+int moveItemAt(int st) { int i; if (!moveOn()) return -1; for (i = 0; i < M.nitems; i++) if (M.items[i].st == st) return i; return -1; }
+int moveFloor(void) { return M.floor; }
+void moveSetSt(int i, int st) { M.items[i].st = st; }
+void moveHoisted(int i) { M.items[i].st = ST_TRUCK; M.truck++; M.done++; M.hoisted++; S.stats.moveLoads++; }
+int moveStHatch(void) { return ST_HATCH; }
+int moveStHoist(void) { return ST_HOIST; }
+int moveStTerrace(void) { return ST_TERRACE; }
+int moveStLift(void) { return ST_LIFT; }
+
+static int freightQueue(void)
+{
+	int i, n = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->state == P_WAIT && !p->mover && !p->medic && p->cargo.kind && p->cargo.kg >= 22) n++;
+	}
+	return n;
+}
+static int vDown(Hiss *V) { return !V || V->mode != M_NORMAL || (outReason(V) && !V->indep && !V->liftWant); }
+
+static int viaHoist(Lass *it)
+{
+	if (!M.hoist || it->forceV) return 0;
+	if (vDown(freightCar())) return 1;
+	/* (spelarens vägval: auto) */
+	if (it->size == 3) return 1;
+	return M.smart && it->size == 2 && (freightQueue() >= 2 || hour() < 11.5);   /* (blåsten: STEG 4) */
+}
+
+static void filtar(Person *p) { p->cargo.kind = LAST_FILTAR; p->cargo.kg = 8; }
+
+static void spawnMover(int i, int loader)
+{
+	Person *p = makePerson(SORT_STAFF, V_DOCK, 120 + i * 24, 0);
+	p->role = ROLL_FLYTTGUBBE; p->mover = 1; p->exitFloor = V_DOCK; p->loader = (char)loader; p->item = SAKNAS;
+	filtar(p);
+	p->look.shirt = 0xff8c42; p->look.tie = 0; p->look.acc = 0;
+	if (loader) { p->goal = V_DOCK; p->dest = V_DOCK; p->state = P_OFFICE; p->timer = 1e9; }
+	else setTripDefault(p, M.floor, 0);
+	S.people[S.npeople++] = p;
+}
+
+static int heavyOnWay(Hiss *V)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->mover && p->item != SAKNAS && big(&M.items[p->item])
+			&& ((p->state == P_WAIT && p->floor != V_DOCK) || ((p->state == P_BOARDING || p->state == P_RIDE) && p->car == V))) return 1;
+	}
+	return 0;
+}
+
+static const double LOAD_T[4] = { 2, 3.5, 5.5, 7 };
+static const double PACK_T[4][2] = { { 2, 4 }, { 4, 7 }, { 8, 14 }, { 10, 16 } };
+
+static void moveTick(double dt)
+{
+	Hiss *V = freightCar();
+	int i, k, n;
+	Person *loader = 0;
+	if (!M.finns) return;
+	if (M.state == MV_PLANNED)
+	{
+		if (hour() < M.at) return;   /* (brand: STEG 4) */
+		if (!V || V->mode != M_NORMAL || V->hold) { M.at += 0.25; return; }
+		if (truckAtDock()) { M.dockWait += dt; return; }
+		M.state = MV_ON; M.t0 = S.t;
+		M.crewAt = S.t + (M.blankets ? 10 : 0);
+		spawnMover(M.crew, 1);
+		if (M.hoist)
+		{
+			for (k = 0; k < PERSONAL; k++) if (strcmp(personal[k].id, "mona") == 0) spawnCrew(k, 0, V_DOCK);
+		}
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *p = S.people[i];
+			if (!familyHas(p->id) || p->dead) continue;
+			p->moving = 1;
+			if (p->state == P_AWAY && hour() + 0.3 < p->returnAt) p->returnAt = hour() + 0.3;
+		}
+		if (!M.smart || M.blankets) { V->indep = 1; V->parkTarget = SAKNAS; V->sleep = 0; releaseCalls(V); }
+		return;
+	}
+	if (M.state != MV_ON) return;
+	if (!M.crewOut && S.t >= M.crewAt)
+	{
+		M.crewOut = 1;
+		for (i = 0; i < M.crew; i++) spawnMover(i, 0);
+	}
+	for (k = 0; k < M.nitems; k++)
+	{
+		Lass *it = &M.items[k];
+		int har = 0;
+		if (it->st != ST_PACKING && it->st != ST_CARRIED) continue;
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->mover && S.people[i]->item == k) har = 1;
+		if (!har) it->st = ST_HOME;
+	}
+	if (M.crewOut)   /* (och ingen brand) */
+	{
+		int carriers = 0, loaders = 0, need = leftInFlat(), kvar = 0;
+		for (k = 0; k < M.nitems; k++) { if (M.items[k].st == ST_CARRIED) need = 1; if (M.items[k].st != ST_TRUCK) kvar = 1; }
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->mover) { if (S.people[i]->loader) loaders++; else carriers++; }
+		if (need && !carriers) for (i = 0; i < M.crew; i++) spawnMover(i, 0);
+		if (!loaders && kvar) spawnMover(M.crew, 1);
+	}
+	/* (blåsten vid lastluckan: STEG 4) */
+	if (V && !V->ffCar)
+	{
+		int want;
+		if (!M.crewOut) want = M.blankets;
+		else if (M.smart) want = heavyOnWay(V);
+		else { want = 0; for (i = 0; i < S.npeople; i++) if (S.people[i]->mover && !S.people[i]->loader) want = 1; }
+		if (want != V->indep)
+		{
+			V->indep = (char)want;
+			if (want) { V->parkTarget = SAKNAS; V->sleep = 0; releaseCalls(V); }
+		}
+	}
+	if (V && V->indep) M.indepSec += dt;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->role == ROLL_BUD && p->state == P_WAIT && S.t - p->waitStart > M.budWait) M.budWait = S.t - p->waitStart;
+	}
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->mover && S.people[i]->loader) { loader = S.people[i]; break; }
+	{
+		int pile = -1;
+		for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_DOCK) { pile = k; break; }
+		if (loader && loader->state == P_OFFICE && loader->floor == V_DOCK && pile >= 0)
+		{
+			M.loadT += dt;
+			if (M.loadT >= LOAD_T[M.items[pile].size]) { M.loadT = 0; M.items[pile].st = ST_TRUCK; M.truck++; }
+		}
+	}
+	if (loader && M.truck >= M.loads && loader->state == P_OFFICE && loader->timer > 1) loader->timer = 0.2;
+	for (i = 0, n = 0; i < S.npeople; i++) if (S.people[i]->mover) n++;
+	if (!n && M.crewOut)
+	{
+		M.state = MV_DONE; M.t1 = S.t;
+		if (V) V->indep = 0;
+		S.stats.moves++;
+	}
+}
+
+double moverTimer(Person *p)
+{
+	Lass *it = 0;
+	int k;
+	double t;
+	if (p->loader) return 1e9;
+	if (!M.finns || p->floor != M.floor) return s_rand(HA_, 1.5, 3);
+	for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HOME) { it = &M.items[k]; break; }
+	if (!it) return 0.5;
+	it->st = ST_PACKING; p->item = k;
+	t = s_rand(HA_, PACK_T[it->size][0], PACK_T[it->size][1]);
+	if (M.smart && it->size == 0 && freightQueue() >= 2) t += 6;
+	return t;
+}
+
+static void satt(Nasta *n, int f, int leaving) { n->ok = 1; n->f = f; n->why = 0; n->leaving = leaving; }
+
+static void moverNext(Person *p, Nasta *n)
+{
+	int i;
+	if (!M.finns || M.state != MV_ON) { satt(n, p->exitFloor, -1); return; }
+	if (p->loader)
+	{
+		int carriers = 0;
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->mover && !S.people[i]->loader) carriers = 1;
+		if (M.truck >= M.loads && !carriers) satt(n, p->exitFloor, -1); else satt(n, V_DOCK, 0);
+		return;
+	}
+	if (p->floor == V_DOCK)
+	{
+		if (p->item != SAKNAS)
+		{
+			Lass *it = &M.items[p->item];
+			it->st = ST_DOCK; M.done++; M.viaV++; S.stats.moveLoads++; p->item = SAKNAS;
+			filtar(p);
+			if (it->size <= 1 && s_rng(HA_) < 0.06) M.broken++;
+		}
+		if (!leftInFlat()) { satt(n, p->exitFloor, -1); return; }
+		satt(n, M.floor, -1);
+		return;
+	}
+	if (p->floor == M.floor && p->item != SAKNAS)
+	{
+		Lass *it = &M.items[p->item];
+		if (viaHoist(it)) { it->st = ST_HATCH; p->item = SAKNAS; satt(n, M.floor, 0); return; }
+		it->st = ST_CARRIED;
+		p->cargo.kind = LAST_MOBEL; p->cargo.kg = it->kg;
+		satt(n, V_DOCK, 0);
+		return;
+	}
+	satt(n, V_DOCK, 0);
+}
+
+int moveBoard(Hiss *e, Person *p)
+{
+	Lass *it;
+	if (!M.finns || !p->mover || p->item == SAKNAS || !e->freight) return 0;
+	it = &M.items[p->item];
+	if (big(it) && !M.blankets && s_rng(HA_) < 0.35) { M.scratches++; e->wear += 0.03; }
+	if (!it->lang || it->pivoted || s_rng(HA_) >= 0.45) return 0;
+	it->pivoted = 1; M.pivots++;
+	if (p->floor == M.floor && s_rng(HA_) < 0.3)
+	{
+		M.stuck++;
+		if (M.hoist && !it->forceV)
+		{
+			int i, k = 0, kvar = 0;
+			for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) e->passengers[k++] = e->passengers[i];
+			e->npass = k;
+			for (i = 0; i < e->npass; i++) if (posOf(e, e->passengers[i]->dest) == posOf(e, p->dest)) kvar = 1;
+			if (!kvar) carCallsDelete(e, posOf(e, p->dest));
+			p->car = 0; p->state = P_OFFICE; p->goal = M.floor; p->dest = M.floor; p->item = SAKNAS; filtar(p);
+			it->st = ST_HATCH;
+			p->timer = moverTimer(p);
+			return 1;
+		}
+		{
+			double x = e->dwell + s_rand(HA_, 10, 14);
+			if (x > e->dwellNeed) e->dwellNeed = x;
+		}
+		if (!M.blankets) { M.scratches++; e->wear += 0.04; }
+		return 0;
+	}
+	{
+		double x = e->dwell + s_rand(HA_, 4, 7);
+		if (x > e->dwellNeed) e->dwellNeed = x;
+	}
+	return 0;
+}
+
+int movingResNext(Person *p, Nasta *n)
+{
+	if (!M.finns || M.state == MV_PLANNED) return 0;
+	if (M.state == MV_ON && leftInFlat())
+	{
+		if (p->floor != p->home) { satt(n, p->home, -1); return 1; }
+		if (s_rng(HA_) < 0.3) (void)s_pick(HA_, 4);
+		n->ok = 0;
+		return 1;
+	}
+	p->movedOut = 1; p->sleeping = 0;
+	satt(n, p->exitFloor, -1);
+	return 1;
+}
+
+/* ---------- ambulansen ---------- */
+enum { AM_CALLED, AM_ONWAY, AM_TRANSPORT, AM_DONE };
+static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; } A;
+static double medicAt;
+static int harMedicAt;
+
+static void spawnMedic(int i)
+{
+	Person *p = makePerson(SORT_STAFF, V_LOBBY, -30 - i * 22, 0);
+	p->role = ROLL_AMBULANS; p->medic = 1; p->nearX = A.spotX + (i ? 22 : -22);
+	if (i) { p->cargo.kind = LAST_VASKA; p->cargo.kg = 10; } else { p->cargo.kind = LAST_BAR; p->cargo.kg = 30; }
+	p->look.shirt = 0x2ec4b6; p->look.pants = 0x2ec4b6; p->look.tie = 0; p->look.acc = 0;
+	setTripDefault(p, A.floor, 0);
+	S.people[S.npeople++] = p;
+}
+
+static int startMedical(void)
+{
+	Person *ok[MAXFOLK], *gym[MAXFOLK], *p;
+	int nok = 0, ng = 0, i, aerobic = -1, f;
+	if (A.finns && A.state != AM_DONE) return 0;
+	for (f = 0; f < V_FLOORS; f++) if (vaningsdata[f].tags & TAG_AEROBIC) { aerobic = f; break; }
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *q = S.people[i];
+		if (q->state == P_OFFICE && (q->kind == SORT_EMP || q->kind == SORT_VIS) && q->cast < 0 && !q->vip && !q->role && q->floor != V_LOBBY && !q->collapsed)
+		{
+			ok[nok++] = q;
+			if (q->floor == aerobic) gym[ng++] = q;
+		}
+	}
+	if (!nok) return 0;
+	p = ng && s_rng(HA_) < 0.6 ? gym[s_pick(HA_, ng)] : ok[s_pick(HA_, nok)];
+	p->collapsed = 1; p->timer = 1e9; p->mood = 1;
+	A.finns = 1; A.pid = p->id; A.floor = p->floor; A.t0 = S.t; A.crewAt = S.t + s_rand(HA_, 6, 10); A.state = AM_CALLED;
+	A.taken = 0; A.t1 = 0; A.car = SAKNAS; A.held = 0; A.spotX = p->spot ? p->spot->x : 300;
+	S.stats.medical++;
+	return 1;
+}
+
+static int upstairs(Person *p)
+{
+	return p->floor == A.floor && p->state != P_RIDE && p->state != P_BOARDING && p->state != P_STAIRS && p->state != P_INSTAIRS;
+}
+
+static void holdClear(Hiss *e)
+{
+	int f = (int)jsround(e->pos), i, n = 0;
+	for (i = 0; i < e->npass; i++)
+	{
+		Person *p = e->passengers[i];
+		int pf;
+		if (prio(p)) continue;
+		n++;
+		pf = deckFloorPublic(e, p, f);
+		if (p->dest != pf) p->dest = pf;
+	}
+	if (!n) return;
+	e->ncarCalls = 0;
+	for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
+	if (e->state == H_DOORS && e->doorPhase == D_OPEN) unloadPublic(e, f);
+}
+
+static void holdTick(Person **crew, int nc)
+{
+	int i;
+	Hiss *e;
+	int gone = 1, out;
+	if (A.car == SAKNAS && !A.held && (A.state == AM_ONWAY || A.state == AM_TRANSPORT))
+	{
+		for (i = 0; i < nc; i++)
+		{
+			Person *p = crew[i];
+			if (upstairs(p) && p->offAt == A.floor && p->offCar != SAKNAS)
+			{
+				e = &S.elevators[p->offCar];
+				if (e->mode == M_NORMAL && !outReason(e))
+				{
+					A.car = e->id; A.held = 1; e->medicHold = 1; e->parkTarget = SAKNAS;
+					holdClear(e);
+				}
+				break;
+			}
+		}
+	}
+	if (A.car == SAKNAS) return;
+	e = &S.elevators[A.car];
+	for (i = 0; i < nc; i++) if (upstairs(crew[i])) gone = 0;
+	out = !gone && outReason(e);
+	if (!gone && !out) return;
+	e->medicHold = 0; A.car = SAKNAS;
+}
+
+static void medicTick(void)
+{
+	Person *crew[8];
+	int nc = 0, i;
+	if (harMedicAt && !A.finns && hour() >= medicAt)
+	{
+		harMedicAt = 0;
+		startMedical();   /* (brand: STEG 4) */
+	}
+	if (!A.finns) return;
+	if (A.state == AM_CALLED && S.t >= A.crewAt)
+	{
+		A.state = AM_ONWAY;
+		for (i = 0; i < 2; i++) spawnMedic(i);
+	}
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->medic && nc < 8) crew[nc++] = S.people[i];
+	holdTick(crew, nc);
+	if ((A.state == AM_ONWAY || A.state == AM_TRANSPORT) && !nc)
+	{
+		A.state = AM_DONE; A.t1 = S.t;
+		if (!A.taken)
+			for (i = 0; i < S.npeople; i++)
+			{
+				Person *pat = S.people[i];
+				if (pat->id == A.pid && !pat->dead && pat->collapsed)
+				{
+					pat->collapsed = 0;
+					if (pat->state == P_OFFICE && 2 < pat->timer) pat->timer = 2;
+					break;
+				}
+			}
+		S.stats.medicSec += S.t - A.t0;
+	}
+}
+
+static void medicNext(Person *p, Nasta *n)
+{
+	int i;
+	if (!A.finns || p->floor != A.floor) { satt(n, p->exitFloor, -1); return; }
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *pat = S.people[i];
+		if (pat->id == A.pid && !pat->dead && pat->collapsed && pat->floor == A.floor && pat->state == P_OFFICE
+			&& p->cargo.kind == LAST_BAR && !A.taken)
+		{
+			A.taken = 1; A.state = AM_TRANSPORT;
+			releaseSpot(pat);
+			pat->dead = 1; pat->collapsed = 0;
+			p->cargo.kind = LAST_BARP; p->cargo.kg = 30 + pat->kg;
+			satt(n, p->exitFloor, -1);
+			return;
+		}
+		if (pat->id == A.pid) break;
+	}
+	satt(n, p->exitFloor, -1);
+}
+
+static int onTheWay(Hiss *e, int dest, int target)
+{
+	int d = sgn(target - e->pos);
+	return d != 0 && (dest - e->pos) * d >= 0 && (target - dest) * d >= 0;
+}
+
+void medicClear(Hiss *e)
+{
+	Person *crew = 0, *out[64];
+	int i, nout = 0, target = SAKNAS, smart = costBased(), at;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->medic && p->state == P_WAIT && p->assigned == e->id) { crew = p; break; }
+	}
+	if (crew) target = crew->floor;
+	for (i = 0; i < e->npass; i++)
+	{
+		Person *p = e->passengers[i];
+		if (!prio(p) && !(smart && target != SAKNAS && onTheWay(e, posOf(e, p->dest), posOf(e, target)))) out[nout++] = p;
+	}
+	if (!nout) return;
+	if (e->state == H_DOORS) at = e->floor;
+	else
+	{
+		int d = e->dir ? e->dir : sgn((target != SAKNAS ? target : e->pos) - e->pos) ? sgn((target != SAKNAS ? target : e->pos) - e->pos) : 1, g;
+		at = SAKNAS;
+		for (g = d > 0 ? (int)ceil(e->pos - 1e-6) : (int)floor(e->pos + 1e-6); g >= e->minF && g <= e->maxF; g += d)
+			if (((e->stops >> g) & 1) && allowedPos(e, g) && canBrakeToPublic(e, g) && (g - e->pos) * d >= 0) { at = g; break; }
+		if (at == SAKNAS) return;
+	}
+	for (i = 0; i < nout; i++)
+	{
+		int pf = deckFloorPublic(e, out[i], at);
+		if (out[i]->dest != pf) out[i]->dest = pf;
+	}
+	e->ncarCalls = 0;
+	for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
+	if (e->state == H_DOORS && e->doorPhase == D_OPEN) unloadPublic(e, at);
+}
+
+/* ---------- registret ---------- */
+void techNextPublic(Person *p, Nasta *n);
+void foremanNextPublic(Person *p, Nasta *n);
+
+int sysRole(Person *p, double h, Nasta *n)
+{
+	(void)h;
+	switch (p->role)
+	{
+	case ROLL_FLYTTGUBBE: moverNext(p, n); return 1;
+	case ROLL_AMBULANS: medicNext(p, n); return 1;
+	case ROLL_HISSTEKNIKER: techNextPublic(p, n); return 1;
+	case ROLL_ARBETSLEDARE: foremanNextPublic(p, n); return 1;
+	}
+	return 0;
+}
+
+void visitsReset(void)
+{
+	M.finns = 0; A.finns = 0;
+	if (V_DOCK >= 0 && s_rng(HA_) < 0.45)
+	{
+		int smart = costBased();
+		double at = smart ? s_rand(HA_, 12.4, 13.2) : s_rand(HA_, 9.2, 10);
+		planMove(smart, at);
+	}
+	harMedicAt = s_rng(HA_) < 0.5;
+	if (harMedicAt) medicAt = s_rand(HA_, 9, 17.5);
+}
+
+void visitsTick(double dt)
+{
+	moveTick(dt);
+	medicTick();
+}

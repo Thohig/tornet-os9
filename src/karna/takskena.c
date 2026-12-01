@@ -19,6 +19,7 @@ static int balkFas;                 /* hissbalken: 0 = idle (besok.c sätter den
 int moveNeedsRail(void);            /* besok.c: ett lass står vid lastluckan eller i balken */
 void balkTick(double dt, int work, int parked);
 void liftTick(void);
+void hissbalk_reset(void);
 
 #define PARK_Y (K_FLOOR_Y(V_TOP) + 34)
 
@@ -54,6 +55,7 @@ void hoistReset(void)
 {
 	C.y = PARK_Y; C.scrub = 0; C.crew = 0; C.parked = 1; C.waiting = 0; C.recall = 0;
 	balkFas = 0;
+	hissbalk_reset();
 }
 
 int cleanerParked(void) { return C.parked; }
@@ -89,4 +91,150 @@ void hoistTick(double dt)
 	if (!needRail && C.waiting) C.waiting = 0;
 	balkTick(dt, work, C.parked);
 	liftTick();
+}
+
+/* ---------- hissbalken ---------- */
+enum { BA_IDLE, BA_RIG, BA_FETCH, BA_HOOK, BA_LOWER, BA_UNRIG };
+#define RIG_T 4.0
+#define HOOK_T 3.0
+#define LOAD_TT 4.0
+#define UNLOAD_T 3.0
+#define HOOK_V 90.0
+#define HOIST_V 38.0
+
+int moveItemAt(int st);
+int moveFloor(void);
+void moveSetSt(int i, int st);
+void moveHoisted(int i);
+int moveStHatch(void);
+int moveStHoist(void);
+int moveStTerrace(void);
+int moveStLift(void);
+int moveOn(void);
+
+static struct { double y, t; int item; } B = { 0, 0, -1 };
+static int liftLage, liftItem = -1;
+static double liftT;
+enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPENE, LI_UNLOAD };
+
+void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_INGEN; liftItem = -1; liftT = 0; }
+
+void balkTick(double dt, int work, int parked)
+{
+	/* (balken stannar vid strömavbrott, brand och blåst: STEG 4) */
+	if (balkFas == BA_IDLE)
+	{
+		if (work && parked) { balkFas = BA_RIG; B.t = 0; }
+		return;
+	}
+	if (balkFas == BA_RIG) { B.t += dt; if (B.t >= RIG_T) balkFas = BA_FETCH; return; }
+	if (balkFas == BA_FETCH)
+	{
+		double y;
+		if (moveItemAt(moveStHatch()) < 0) { balkFas = BA_UNRIG; B.t = 0; return; }
+		y = K_FLOOR_Y(moveFloor()) - 22;
+		B.y = approach(B.y, y, HOOK_V * dt);
+		if (B.y == y) { balkFas = BA_HOOK; B.t = 0; }
+		return;
+	}
+	if (balkFas == BA_HOOK)
+	{
+		int next;
+		B.t += dt;
+		if (B.t < HOOK_T) return;
+		next = moveItemAt(moveStHatch());
+		if (next < 0) { balkFas = BA_FETCH; return; }
+		moveSetSt(next, moveStHoist()); B.item = next; balkFas = BA_LOWER;
+		return;
+	}
+	if (balkFas == BA_LOWER)
+	{
+		double ty = K_FLOOR_Y(V_SEAM_F);
+		B.y = approach(B.y, ty, HOIST_V * dt);
+		if (B.y == ty) { moveSetSt(B.item, moveStTerrace()); B.item = -1; balkFas = BA_FETCH; }
+		return;
+	}
+	if (balkFas == BA_UNRIG)
+	{
+		B.y = approach(B.y, PARK_Y, HOOK_V * dt);
+		if (B.y != PARK_Y) return;
+		B.t += dt;
+		if (B.t >= RIG_T) balkFas = BA_IDLE;
+	}
+}
+
+/* ---------- panoramahissen i lastläge ---------- */
+static Hiss *liftCar(void)
+{
+	int k;
+	for (k = 0; k < HISSAR; k++) if (hissdata[k].terraceF >= 0) return &S.elevators[k];
+	return 0;
+}
+
+void liftTick(void)
+{
+	Hiss *P = liftCar();
+	int waiting;
+	if (!P) return;
+	waiting = moveItemAt(moveStTerrace()) >= 0;
+	if (P->mode == M_LIFT) return;   /* (brand: lasset väntar – STEG 4) */
+	P->liftWant = waiting && P->mode == M_NORMAL;
+	if (!P->liftWant || P->npass || P->reserved || P->state == H_MOVING) return;
+	if (P->state == H_DOORS && P->doorPhase != D_OPEN && P->doorPhase != D_CLOSING) return;
+	setMode(P, M_LIFT);
+	P->liftWant = 0; P->parkTarget = SAKNAS; P->sleep = 0; P->target = SAKNAS;
+	liftLage = P->door > 0 ? LI_CLOSEE : LI_UP; liftT = 0;
+}
+
+static int oppna(Hiss *e, double dt)
+{
+	e->state = H_DOORS; e->doorPhase = D_OPENING;
+	e->door = e->door + dt / K_DOOR_T < 1 ? e->door + dt / K_DOOR_T : 1;
+	if (e->door >= 1) e->doorPhase = D_OPEN;
+	return e->door >= 1;
+}
+static int stang(Hiss *e, double dt)
+{
+	e->state = H_DOORS; e->doorPhase = D_CLOSING;
+	e->door = e->door - dt / K_DOOR_T > 0 ? e->door - dt / K_DOOR_T : 0;
+	return e->door <= 0;
+}
+
+void liftStep(Hiss *e, double dt)
+{
+	switch (liftLage)
+	{
+	case LI_CLOSEE: if (stang(e, dt)) liftLage = LI_UP; return;
+	case LI_UP:
+		e->state = H_MOVING; e->target = e->terraceF; e->targetKind = T_INGEN;
+		if (moveTo(e, e->terraceF, vmaxOfPublic(e), dt)) { e->floor = e->terraceF; liftLage = LI_OPENT; }
+		return;
+	case LI_OPENT: if (oppna(e, dt)) { liftLage = LI_LOAD; liftT = 0; } return;
+	case LI_LOAD:
+	{
+		int x;
+		liftT += dt;
+		if (liftT < LOAD_TT) return;
+		x = moveItemAt(moveStTerrace());
+		if (x >= 0) { moveSetSt(x, moveStLift()); liftItem = x; liftLage = LI_CLOSET; return; }
+		if ((moveItemAt(moveStHoist()) >= 0 || moveItemAt(moveStHatch()) >= 0) && liftT < 40) return;
+		liftLage = LI_CLOSET;
+		return;
+	}
+	case LI_CLOSET: if (stang(e, dt)) liftLage = LI_DOWN; return;
+	case LI_DOWN:
+		e->state = H_MOVING; e->target = V_LOBBY; e->targetKind = T_INGEN;
+		if (moveTo(e, V_LOBBY, vmaxOfPublic(e), dt)) { e->floor = V_LOBBY; liftLage = LI_OPENE; liftT = 0; }
+		return;
+	case LI_OPENE: if (oppna(e, dt)) { liftLage = LI_UNLOAD; liftT = 0; } return;
+	case LI_UNLOAD:
+		liftT += dt;
+		if (liftT < UNLOAD_T) return;
+		if (liftItem >= 0) moveHoisted(liftItem);
+		liftItem = -1;
+		if (moveItemAt(moveStTerrace()) >= 0 || moveItemAt(moveStHoist()) >= 0) { liftLage = LI_CLOSEE; return; }
+		liftLage = LI_INGEN;
+		restoreElevator(e);
+		return;
+	}
 }
