@@ -11,6 +11,8 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
   Generera om i stället för att rätta en genererad fil för hand.
 - Prova i UTM med `mac9 --utm`, men kolla först att UTM är igång
   (`ssh -F ~/code/system9ssh/ssh_config -o ConnectTimeout=5 utm 'sshd status'`).
+- Klicka och skriv i UTM över ssh: `mac9 --utm --keep`, sedan `ssh -F ~/code/system9ssh/ssh_config utm 'click x y'`
+  (skärmbildens koordinater; `key`, `drag`, `screenshot -` – se *Mus och tangentbord på distans* i system9ssh:s README).
 - **Fråga alltid innan du ansluter till G4:an** (`g4`, `g4-relay`, `mac9` utan `--utm`).
 - Fråga innan du pushar: repot är tänkt att bli publikt.
 - Testbänkens kommandon och kodregler för Mac OS 9 står i `~/code/system9ssh/CLAUDE.md`: läs dem i stället

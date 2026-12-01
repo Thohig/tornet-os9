@@ -50,4 +50,5 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
   Korten har JS-versionens knappar och "Låt driftchefen bestämma"; Framkalla, styrlogik (Smart och Rusning – de andra
   är inte porterade), slumpen och driftchefen på/av visas när det är lugnt. `tools/kortprov.c` provar korten och
   valen på macOS (branden: spelaren väljer normal drift, lämnar tillbaka, chefen väljer brandzon igen; engelska).
-  Klicken i UTM är inte provade (det går inte att klicka via ssh).
+  I UTM (`click x y` över ssh): Normal drift i branden, Låt driftchefen bestämma, 2x, EN och Framkalla Storm
+  fungerar.
