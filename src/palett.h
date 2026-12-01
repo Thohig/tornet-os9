@@ -65,6 +65,62 @@ static const NamnFarg kontor95[KONTOR95_ANTAL] = {
 	{ "green", 0x008000, 100 },
 };
 
+/* samma färger som konstanter: PAL_ink = PAL.ink */
+#define PAL_ink 0x1a1a1a
+#define PAL_shell 0x9e9a8f
+#define PAL_brick 0xa8a395
+#define PAL_mortar 0x8f8a7e
+#define PAL_basement 0x7d786d
+#define PAL_glass 0xa8d0e6
+#define PAL_glassNight 0x2c3440
+#define PAL_lit 0xfff3b0
+#define PAL_shaftOuter 0x2f3a48
+#define PAL_shaft 0x3c4a5c
+#define PAL_rail 0x5b6b80
+#define PAL_railDot 0x71839c
+#define PAL_express 0x8a98ab
+#define PAL_steel 0xc0c0c0
+#define PAL_slab 0x6d675a
+#define PAL_slabHi 0x8a8475
+#define PAL_frame 0xd4d0c8
+#define PAL_lantern 0x101418
+#define PAL_led 0xffb000
+#define PAL_dim 0x3a3f48
+#define PAL_wall 0xe8e2d0
+#define PAL_wain 0xc9c1a8
+#define PAL_wainLine 0x8f876e
+#define PAL_panel 0xbdb59a
+#define PAL_floor 0x6d675a
+#define PAL_corridor 0x2b2f36
+#define PAL_corrA 0x3a3f48
+#define PAL_corrB 0x42474f
+#define PAL_corrEdge 0x555b66
+#define PAL_carOff 0xa0a0a0
+#define PAL_cabin 0xefe9d8
+#define PAL_cabinFreight 0xd8d4cc
+#define PAL_cabinGlass 0xd6ecf5
+#define PAL_doorTop 0xdcdcdc
+#define PAL_doorEdge 0x606878
+#define PAL_note 0xffffe1
+#define PAL_noteText 0x404040
+#define PAL_city 0x8d97a5
+#define PAL_cityNight 0x2c3440
+#define PAL_dirt 0x7c6a52
+#define PAL_dirtStripe 0x6b5a44
+#define PAL_pebble 0x8f7c62
+#define PAL_walk 0xc0c0c0
+#define PAL_walkLine 0xa0a0a0
+#define PAL_machine 0xd4d0c8
+#define PAL_machineHi 0xffffff
+#define PAL_wheelRim 0xd4d0c8
+#define PAL_wheelIn 0xb8b4ac
+#define PAL_sign 0x000080
+#define PAL_signHi 0x1084d0
+#define PAL_signLo 0x000050
+#define PAL_bulbOn 0xffff80
+#define PAL_bulbOff 0x404070
+#define PAL_green 0x008000
+
 /* De andra färgerna i src (alla .js-filer), de vanligaste först. */
 #define OVRIGA_ANTAL 222
 static const unsigned long ovriga_farger[OVRIGA_ANTAL] = {

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tornet-js",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd tornet && exec python3 serve.py 8123"],
+      "port": 8123
+    }
+  ]
+}

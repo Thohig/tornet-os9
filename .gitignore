@@ -2,3 +2,5 @@
 build/
 out/
 .DS_Store
+build-host/
+tornet/

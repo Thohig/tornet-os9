@@ -1,7 +1,7 @@
 #include "Menus.r"
 #include "Processes.r"
 
-resource 'MBAR' (128) { { 128, 129 } };
+resource 'MBAR' (128) { { 128, 129, 130 } };
 
 resource 'MENU' (128) {
 	128, textMenuProc, allEnabled, enabled, apple,
@@ -14,7 +14,13 @@ resource 'MENU' (129) {
 	{ "Avsluta", noIcon, "Q", noMark, plain }
 };
 
-/* bilden i 16 bitar (800x540) tar ungefär 850 kB */
+resource 'MENU' (130) {
+	130, textMenuProc, allEnabled, enabled, "Visa",
+	{ "Liten (1x)", noIcon, "1", noMark, plain;
+	  "Stor (2x)", noIcon, "2", noMark, plain }
+};
+
+/* bilden i 16 bitar (552x1164) tar ungefär 1,3 MB */
 resource 'SIZE' (-1) {
 	reserved,
 	acceptSuspendResumeEvents,
@@ -32,6 +38,6 @@ resource 'SIZE' (-1) {
 	reserved,
 	reserved,
 	reserved,
-	4096 * 1024,
-	2048 * 1024
+	6144 * 1024,
+	3072 * 1024
 };

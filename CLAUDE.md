@@ -1,6 +1,6 @@
 # Tornet för Mac OS 9
 
-Porten av Tornet (JS, `~/code/tornet`, Thohig/tornet) till Mac OS 9.2.1/9.2.2 på PowerPC. README.md
+Porten av Tornet (JS i `tornet/`, Thohig/tornet, ignoreras av git) till Mac OS 9.2.1/9.2.2 på PowerPC. README.md
 beskriver bygget och planen. Upprepa inte README, hänvisa dit.
 
 ## Arbetssätt
@@ -20,6 +20,8 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
 
 - C89 (`-std=gnu89` för `snprintf`): inga `//`-kommentarer, deklarationer först i blocket.
 - `WaitNextEvent` varje varv i huvudslingan, annars får sshd ingen tid.
+- `src/rita.c` och annat som inte rör Mac OS hålls fritt från Toolbox, så att det går att bygga på macOS.
+- Namn som krockar med Toolbox (till exempel `blend`, ett överföringsläge i QuickDraw) får svenska namn.
 - Rita i offscreen-GWorlden `bild` och kopiera till fönstret med `CopyBits`. Före `CopyBits` ska förgrunden
   vara svart och bakgrunden vit.
 - Färg med `RGBForeColor`. Text som visas på Macen är Mac Roman: skriv å, ä och ö som `\x8C`, `\x8A` och `\x9A`.

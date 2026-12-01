@@ -2,13 +2,13 @@
 // sedan de andra färgerna som står som '#rrggbb' eller '#rgb' i src/*.js, de vanligaste först.
 // Färger med genomskinlighet (rgba) räknas bara: hur de ska ritas på OS 9 är inte bestämt än.
 //
-//   node tools/palett.mjs [sökväg till tornet]      (standard: ../tornet)
+//   node tools/palett.mjs [sökväg till tornet]      (standard: tornet)
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const tornet = resolve(process.argv[2] ?? '../tornet');
+const tornet = resolve(process.argv[2] ?? fileURLToPath(new URL('../tornet', import.meta.url)));
 const ut = new URL('../src/palett.h', import.meta.url);
 const { PAL } = await import(pathToFileURL(join(tornet, 'src/pixpal.js')).href);
 
@@ -55,6 +55,9 @@ const rader = [
   'static const NamnFarg kontor95[KONTOR95_ANTAL] = {',
   ...namngivna.map(f => `\t{ "${f.namn}", ${hex(f.rgb)}, ${Math.round(f.alfa * 100)} },`),
   '};',
+  '',
+  '/* samma färger som konstanter: PAL_ink = PAL.ink */',
+  ...namngivna.filter(f => f.alfa === 1).map(f => `#define PAL_${f.namn} ${hex(f.rgb)}`),
   '',
   '/* De andra färgerna i src (alla .js-filer), de vanligaste först. */',
   '#define OVRIGA_ANTAL ' + ovriga.length,
