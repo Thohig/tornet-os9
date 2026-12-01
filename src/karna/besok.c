@@ -147,6 +147,7 @@ int moveStHatch(void) { return ST_HATCH; }
 int moveStHoist(void) { return ST_HOIST; }
 int moveStTerrace(void) { return ST_TERRACE; }
 int moveStLift(void) { return ST_LIFT; }
+double moveItemKg(int i) { return M.finns ? M.items[i].kg : 0; }
 
 static int freightQueue(void)
 {

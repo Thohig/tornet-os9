@@ -117,7 +117,7 @@ typedef struct {
 	long stairs, transfers, overloads, carsIn, deliveries, vips, wrongPress, ghostStops;
 	long crowdSkips, closePresses, stumbles, doorFights, upperDeck, escalator, stairsChoice, learnedParks;
 	long trains, trainIn, trainOut, moves, moveLoads, relevels, heatStops, gripes, cups, holds, chats, serviced;
-	double energy, energyRun, regen, downSec, medicSec; long medical, moveBroken;
+	double energy, energyRun, regen, downSec, medicSec; long medical, moveBroken, serviceOrdered;
 	double etaErr, etaAbs; long etaN;
 } Siffror;
 
@@ -137,6 +137,7 @@ typedef struct {
 	double learnToday[24][V_FLOORS], learnMem[24][V_FLOORS]; char hasLearnToday, hasLearnMem;
 	int occ[V_FLOORS][32];                        /* S.occ: personens id per plats (0 = ledig) */
 	double weatherTemp, weatherCold;
+	double techCallAt;                            /* NaN = null */
 } Tillstand;
 
 extern Tillstand S;

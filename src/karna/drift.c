@@ -6,6 +6,10 @@
 
 #include "drift.h"
 
+void techNextPublic(Person *p, Nasta *n);
+double liftLoadKg(void);
+static void techTick(double dt);
+
 static Strom *DR_, *VA_;                  /* stream('drift'), stream('väder') */
 
 void drift_init(void)
@@ -38,7 +42,8 @@ double cabinKg(Hiss *e)
 	double kg = 0;
 	int i;
 	for (i = 0; i < e->npass; i++) kg += personKg(e->passengers[i]);
-	/* (panoramahissen i lastläge: flyttlasset – STEG 4) */
+	/* (panoramahissen i lastläge: flyttlasset väger också) */
+	if (e->mode == M_LIFT) kg += liftLoadKg();
 	return kg;
 }
 
@@ -111,6 +116,110 @@ static void heatTick(Hiss *e, double dt)
 	if (e->fan && !e->hot && e->heat < 0.25) e->fan = 0;
 }
 
+/* ---------- teknikern ---------- */
+static int onDuty(Person *p) { return p->role == ROLL_HISSTEKNIKER && !p->dead && !p->offDuty; /* (instängd själv: STEG 4) */ }
+static int jobFloor(Hiss *e) { return e->home; /* (trasig eller linbrott: STEG 4) */ }
+
+void startFan(Hiss *e) { if (!e || e->fan) return; e->fan = 1; }
+void orderService(Hiss *e) { if (!e || e->serviceAsap || e->mode != M_NORMAL) return; e->serviceAsap = 1; }
+
+/* nästa jobb för teknikern p (0 = vem som helst): beställd service, eller (med nattservice) den mest slitna */
+static Hiss *chooseJob(Person *p)
+{
+	int k;
+	/* (linbrott och trasiga hissar först: STEG 4) */
+	if (p && p->extra) return 0;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		if (e->serviceAsap && e->mode == M_NORMAL && (e->techId == SAKNAS || (p && e->techId == p->id)) && !inFireZone(jobFloor(e)))
+			return S.power ? e : 0;
+	}
+	/* (nattservice: S.maint = natt – av en lugn dag) */
+	return 0;
+}
+
+static void callTech(void) { S.techCallAt = S.t + s_rand(DR_, 8, 15); }
+
+void techNextPublic(Person *p, Nasta *n)
+{
+	Hiss *e;
+	int k;
+	if (p->offDuty) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	if (p->job != SAKNAS)
+	{
+		e = &S.elevators[p->job];
+		if (e->mode == M_BROKEN || e->mode == M_SNAPPED || e->hold) { n->ok = 1; n->f = jobFloor(e); n->why = p->task; n->leaving = 0; return; }
+		p->job = SAKNAS;
+	}
+	e = chooseJob(p);
+	if (!e) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	p->job = e->id; e->techId = p->id; p->workT = 0;
+	e->hold = 1;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *twin = &S.elevators[k];
+		if (twin != e && twin->group == e->group && twin->sleep) { twin->sleep = 0; twin->sleepT = 0; break; }
+	}
+	p->task = "Service";
+	rerouteStranded();
+	n->ok = 1; n->f = jobFloor(e); n->why = p->task; n->leaving = 0;
+}
+
+static void workTick(Person *t, double dt)
+{
+	Hiss *e;
+	if (t->job == SAKNAS) return;
+	e = &S.elevators[t->job];
+	if (t->state == P_OFFICE && t->floor != jobFloor(e) && 1 < t->timer) t->timer = 1;
+	if (t->state != P_OFFICE || t->floor != jobFloor(e)) return;
+	if (e->mode == M_NORMAL && e->hold)
+	{
+		if (e->homeT < 0.5 || e->npass || e->reserved) return;
+		setMode(e, M_SERVICE); e->sleep = 0; e->floor = e->home; e->state = H_DOORS; e->doorPhase = D_OPEN; e->dir = 0;
+		e->serviceNeed = s_rand(DR_, 0.3, 0.5) * 3600 / time_scale(hour());
+		return;
+	}
+	if (e->mode != M_BROKEN && e->mode != M_SERVICE) return;
+	t->workT += dt;
+	if (t->workT < e->serviceNeed) return;   /* (lagning av fel: STEG 4) */
+	S.stats.serviced++; if (e->serviceAsap) S.stats.serviceOrdered++;
+	e->wear = 0.05; e->serviceAsap = 0;
+	e->hold = 0; e->techId = SAKNAS;
+	restoreElevator(e);
+	t->job = SAKNAS; t->workT = 0; t->timer = s_rand(DR_, 1, 3);
+}
+
+static void techTick(double dt)
+{
+	Person *crew[16];
+	int nc = 0, i, k;
+	/* (arbetsledaren, instängda tekniker, linbrott: STEG 4) */
+	for (i = 0; i < S.npeople; i++) if (onDuty(S.people[i]) && nc < 16) crew[nc++] = S.people[i];
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		Person *owner = 0;
+		if (e->techId == SAKNAS) continue;
+		for (i = 0; i < nc; i++) if (crew[i]->id == e->techId) { owner = crew[i]; break; }
+		if (!owner || owner->job != e->id)
+		{
+			e->techId = SAKNAS;
+			if (e->hold && e->mode == M_NORMAL) e->hold = 0;
+			else if (e->mode == M_SERVICE) { e->hold = 0; restoreElevator(e); }
+		}
+	}
+	if (!nc && !DEF(S.techCallAt))
+	{
+		int asap = 0;
+		for (k = 0; k < HISSAR; k++) if (S.elevators[k].serviceAsap) asap = 1;
+		if (asap && chooseJob(0)) callTech();
+		else if (chooseJob(0)) callTech();
+	}
+	if (!nc && DEF(S.techCallAt) && S.t >= S.techCallAt) { S.techCallAt = UNDEF; if (chooseJob(0)) spawnStaff(ROLL_HISSTEKNIKER, 0); }
+	for (i = 0; i < S.npeople; i++) if (onDuty(S.people[i])) workTick(S.people[i], dt);
+}
+
 void serviceTick(double dt)
 {
 	int k;
@@ -121,10 +230,12 @@ void serviceTick(double dt)
 		energyTick(e, dt);
 		heatTick(e, dt);
 		if (e->state == H_DOORS && e->doorPhase == D_OPEN) levelTick(e); else if (e->state != H_DOORS) e->level = 0;
-		/* STEG 4: linbrott, trasiga hissar, nattservice */
+		/* STEG 4: linbrott och trasiga hissar */
+		if ((e->mode == M_BROKEN || e->mode == M_SERVICE) && e->door < 1) e->door = e->door + dt / K_DOOR_T < 1 ? e->door + dt / K_DOOR_T : 1;
+		if (e->hold && e->mode == M_NORMAL && e->state == H_IDLE && !e->npass && !e->ncarCalls && jsround(e->pos) != e->home) e->parkTarget = e->home;
 		e->homeT = e->hold && e->mode == M_NORMAL && e->state == H_IDLE && fabs(e->pos - e->home) < 1e-6 ? e->homeT + dt : 0;
 	}
-	/* STEG 4: techTick (inga tekniker en lugn dag) */
+	techTick(dt);
 }
 
 /* ---------- vädret ---------- */

@@ -111,11 +111,14 @@ int moveStHoist(void);
 int moveStTerrace(void);
 int moveStLift(void);
 int moveOn(void);
+double moveItemKg(int i);
 
 static struct { double y, t; int item; } B = { 0, 0, -1 };
 static int liftLage, liftItem = -1;
 static double liftT;
 enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPENE, LI_UNLOAD };
+
+double liftLoadKg(void) { return liftItem >= 0 ? moveItemKg(liftItem) : 0; }
 
 void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_INGEN; liftItem = -1; liftT = 0; }
 

@@ -39,8 +39,12 @@ static int floorWithTag(unsigned long tag)
 #define EMP_K 0.3
 static double baseRate(double h)
 {
-	if (h < 6.5) return 0.02; if (h < 7) return 0.08; if (h < 7.3) return 0.21;
-	if (h < 9.3) return 0.56; if (h < 10.2) return 0.18; if (h < 15) return 0.03;
+	if (h < 6.5) return 0.02;
+	if (h < 7) return 0.08;
+	if (h < 7.3) return 0.21;
+	if (h < 9.3) return 0.56;
+	if (h < 10.2) return 0.18;
+	if (h < 15) return 0.03;
 	return 0;
 }
 double arrivalRate(double h) { return ARRIVAL_MUL * baseRate(h) * pow(pace(h), EMP_K); }
@@ -260,7 +264,7 @@ static void resetDay(void)
 	learnBlend(); emptyLearn();
 	S.t = 0; S.clock = 0; makeSchedule(); S.summaryShown = 0; S.nextId = 1; S.reoptT = 0;
 	S.npeople = 0; memset(&S.stats, 0, sizeof(S.stats));
-	S.power = 1; S.peakMode = RUSH_INGEN; S.wakeAt = 0;
+	S.power = 1; S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF;
 	memset(S.occ, 0, sizeof(S.occ));
 	for (k = 0; k < HISSAR; k++) makeElevator(&S.elevators[k], k);
 	for (k = 0; k < HISSAR; k++) S.elevators[k].wear = s_rand(WEAR_, 0.1, 0.5);

@@ -49,7 +49,9 @@ static const Plats *postSpot(int post)
 	return 0;
 }
 
-static int alarm(void)
+int crewAlarm(void);
+static int alarm(void) { return crewAlarm(); }
+int crewAlarm(void)
 {
 	int k;
 	/* (brand, strömavbrott, storm, förvarning, gondolen, läckan, linbrott, instängda: STEG 4) */

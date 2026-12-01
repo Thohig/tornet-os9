@@ -29,9 +29,10 @@ Spåren är exakt lika steg för steg (`spar.mjs <frö> 1`) så här långt in i
 
 | Frö | Lika till | Där det skiljer |
 |---|---|---|
-| 101 | **hela dygnet**, alla 26 403 steg (med flyttdag) | – |
-| 7 | rad 12 927, kl 15.36 | hisstekniker som driftchefen beställt (chief.js, service.js) |
-| 2026 | rad 18 858, kl 19.57 | hisstekniker som driftchefen beställt (chief.js, service.js) |
+| 1–100 | **hela dygnet**, alla 26 403 steg | – |
+| 2026 | **hela dygnet** | – |
+
+`./tools/provfron.sh 1 100` jämför en rad frön och skriver de som skiljer sig (tar ett par minuter).
 
 Ett helt dygn tar 0,4 s i C på macOS (JS: 1,4 s i Node).
 
@@ -80,8 +81,8 @@ slumptal, fast utseendet inte syns förrän i steg 3.
 | e | Personerna (`folk.c`) och steget (`sim.c`) | klar |
 | f1 | Tåget (`tag.c`), personalen (`personal.c`), stamgästerna (`stamgaster.c`), bilarna, de boende och VIP-besöken (`liv.c`), gondolen (`takskena.c`), driften och vädret (`drift.c`) | klar |
 | f2 | Flyttdagen och ambulansen (`besok.c`), hissbalken och panoramahissens lastläge (`takskena.c`) | klar |
-| g | Driftchefen, slitaget och energin, nattläget: hela dygnet lika | |
-| h | Fart: mät kärnan på macOS och i UTM | |
+| g | Driftchefen (`chef.c`), teknikern och den beställda servicen, slitaget och energin, nattläget | klar: 100 frön lika hela dygnet |
+| h | Fart: kärnan i C på Mac OS 9 (UTM och G4:an) | kompilerar med Retro68; inte uppmätt än |
 
 Flyttal: JS räknar med double, som C. `+ - * / sqrt` ger samma resultat; `Math.exp`, `Math.sin` och `Math.pow` kan
 skilja i sista biten mellan V8 och C-biblioteket. Gör de det och spåren glider isär, får båda sidor samma egna
