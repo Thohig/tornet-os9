@@ -56,7 +56,7 @@ static short rulla;        /* översta synliga raden i bilden */
 /* simuleringen */
 static const double FARTER[4] = { 0.25, 0.5, 1, 2 };
 static int fart = 2, paus;
-static double acc, anim;
+static double acc, anim, ram_dt;   /* ram_dt: simuleringstid sedan förra bildrutan */
 static int ljus = -1;      /* nattsteget som bakgrunden ritades för */
 static int folj_hiss = -1, folj_vaning = -1;
 static long folj_person = -1;
@@ -195,7 +195,8 @@ static void visa(void)
 	yta_av(ram, &ry, rulla, h);
 	for (r = 0; r < h; r++)
 		memcpy((char *)ry.pix + (long)r * ry.radbyte, (char *)rb.pix + (long)r * rb.radbyte, BILD_B * 2);
-	rita_liv(&ry, anim, folj_hiss, folj_person);
+	rita_liv(&ry, anim, ram_dt, folj_hiss, folj_person);
+	ram_dt = 0;
 
 	SetRect(&src, 0, rulla, b, rulla + h);
 	SetRect(&dst, 0, 0, b * skala, h * skala);
@@ -555,7 +556,7 @@ int main(void)
 		{
 			double dt = nu - forra;
 			forra = nu;
-			if (!paus) { framat(dt); anim += dt * FARTER[fart]; }
+			if (!paus) { framat(dt); anim += dt * FARTER[fart]; ram_dt += dt * FARTER[fart]; }
 			if (nattsteg(hour()) != ljus) rita_bakgrunden();
 			kameran();
 			titel();

@@ -9,7 +9,9 @@ och hisskorgarna med passagerarna, linorna och folket i hallarna ritas ovanpå s
 1 / - och 2 / + = fart (1/4x till 2x), ett klick följer en hiss, en person eller en våning, Esc slutar följa. Klockan
 och farten står i fönstrets titel. Hallarna ritas varje bildruta som i JS: inredningen, entrén med karuselldörr och
 reception, rulltrappan, driftcentralen, personalrummet, perrongen med tåget, gallren när det har stängt,
-kvällsljuset och våningsdisplayerna. Incidenterna, bubblorna, sol och moln, gatan, gondolen, ljud och panelen
+kvällsljuset och våningsdisplayerna. Himlen (sol, måne, stjärnor och moln bakom huset), taket med skylten,
+maskinrummet och masten, terrassen, gondolen, hissbalken, VIP-helikoptern, snön en kall dag, gatan med
+fotgängare, bilarna på rampen och bilarna vid lastkajen finns också. Incidenterna, bubblorna, ljud och panelen
 saknas än.
 
 ## Bygga och prova

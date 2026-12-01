@@ -242,3 +242,7 @@ void liftStep(Hiss *e, double dt)
 		return;
 	}
 }
+
+/* för grafiken: gondolen och hissbalken */
+void gondol_info(double *y, int *crew, int *scrub) { *y = C.y; *crew = C.crew; *scrub = C.scrub; }
+int balk_info(double *y, double *t, int *item) { *y = B.y; *t = B.t; *item = B.item; return balkFas; }

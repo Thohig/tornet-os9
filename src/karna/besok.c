@@ -620,3 +620,19 @@ void visitsTick(double dt)
 	moveTick(dt);
 	medicTick();
 }
+
+/* för grafiken (pixbuilding.js, pixroof.js): flyttdagens läge och lassen vid lastluckan och på terrassen */
+int flytt_info(int *state, double *t0, double *t1, double *dockWait, int *floor)
+{
+	if (!M.finns) return 0;
+	*state = M.state; *t0 = M.t0; *t1 = M.t1; *dockWait = M.dockWait; *floor = M.floor;
+	return 1;
+}
+/* figuren för det i:te lasset i läget st (i ordning), eller 0 */
+const char *flytt_lass(int st, int nr)
+{
+	int i, n = 0;
+	if (!M.finns) return 0;
+	for (i = 0; i < M.nitems; i++) if (M.items[i].st == st && n++ == nr) return bohag[M.items[i].key].sprite;
+	return 0;
+}

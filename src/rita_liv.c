@@ -177,6 +177,15 @@ void rita_person(Person *p, long px, long py, int front, int frame, int dir, int
 	rita_figur(px, py, &f, dir, 1, 1);
 }
 
+/* en figur ur ett utseende (fotgängarna på gatan har inget Person) */
+void rita_utseende(const void *lk, long px, long py, int front, int frame, int dir, int mood, int child)
+{
+	Figur f;
+	const Utseende *look = (const Utseende *)lk;
+	bygg(&f, look, front, frame, mood, 0, child);
+	rita_figur(px, py, &f, dir, 1, 1);
+}
+
 /* ---------- lasten ---------- */
 static const char *lastNamn(Person *p)
 {
@@ -232,6 +241,21 @@ static void rita_last(const Lastfigur *L, long cx, long cy, int dir, double alfa
 		if (c < 0) continue;
 		punkt(x0 + (dir < 0 ? w - 1 - sx : sx), y0 + 1 + y, (unsigned long)c, alfa, 1);
 	}
+}
+
+/* en lastfigur med övre vänstra hörnet i (x, y), som drawImage(cargoSprite(...).c, x, y) */
+int lastfigur_storlek(const char *namn, int *w, int *h)
+{
+	const Lastfigur *L = lastfigur(namn);
+	if (!L) return 0;
+	*w = L->w + 2; *h = L->h + 2;
+	return 1;
+}
+void rita_lastfigur(const char *namn, long x, long y, int dir)
+{
+	const Lastfigur *L = lastfigur(namn);
+	if (!L) return;
+	rita_last(L, x - (dir < 0 ? -L->dx - (L->w + 2) : L->dx), y + (L->h + 2) - 1 + L->lift, dir, 1);
 }
 
 /* ---------- LED-siffrorna ---------- */
@@ -573,19 +597,26 @@ static void rita_hallfolk(void)
 }
 
 /* ---------- allt som rör sig ---------- */
-void rita_liv(Rityta *y, double a, int follow, long folj_person)
+void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 {
 	int k;
+	double h = hour();
 	yta = y;
 	anim = a;
 	folj_p = folj_person;
 	klipp_av();
-	rita_hallar(hour(), anim);
+	/* i samma ordning som renderPixel i pixel.js */
+	rita_himmel(h, anim, dt);
+	rita_gatan_och_rampen(h, anim, dt);
+	rita_hallar(h, anim);
 	rita_rulltrappa(anim);
+	rita_terrassen(h);
 	for (k = 0; k < HISSAR; k++) rita_linor(&S.elevators[k]);
 	rita_displayer();
 	for (k = 0; k < HISSAR; k++) rita_korg(&S.elevators[k], follow);
+	rita_gatan(h, anim, dt);
 	rita_hallfolk();
+	rita_taket_och_skenan(h, anim, dt);
 }
 
 /* ---------- klick och kameran ---------- */

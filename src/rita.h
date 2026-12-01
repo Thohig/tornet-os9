@@ -16,9 +16,10 @@ typedef struct { unsigned short *pix; long radbyte; int h, cy; } Rityta;
 /* rita hela huset som det ser ut klockan timme (6-30, dygnet börjar kl 06) */
 void rita_huset(Rityta *yta, float timme);
 
-/* rita det som rör sig (korgarna, linorna och folket i hallarna) ovanpå ytan; anim = grafikens klocka i sekunder,
+/* rita det som rör sig (himlen, hallarna, korgarna, folket, taket och gatan) ovanpå ytan; anim = grafikens klocka
+ * i sekunder, dt = hur långt simuleringen gick sedan förra bildrutan (moln, fotgängare och snö),
  * follow_hiss / follow_person = det som följs (-1 = inget), markeras med en streckad ram */
-void rita_liv(Rityta *yta, double anim, int follow_hiss, long follow_person);
+void rita_liv(Rityta *yta, double anim, double dt, int follow_hiss, long follow_person);
 
 /* vad som finns i punkten (wx, wy) i världen: 1 = en hiss (*hiss), 2 = en person (*person), 3 = en våning (*vaning), 0 = inget */
 int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning);

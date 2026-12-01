@@ -13,7 +13,7 @@ static Strom *LI_, *BUD_;                 /* stream('liv'), stream('bud') */
 void liv_init(void) { if (!LI_) { LI_ = strom("liv"); BUD_ = strom("bud"); } }
 
 /* ---------- garaget ---------- */
-typedef struct { int id, floor; double slot, x; int state; long owner; } Bil;
+typedef struct { int id, floor; double slot, x; int state; long owner; int farg; } Bil;
 enum { BIL_IN, BIL_PARKED, BIL_OUT };
 static Bil bilar[64];
 static int nbilar, nextAutoId;
@@ -70,7 +70,7 @@ int arriveByCar(Person *p, int parked)
 	a = &bilar[nbilar++];
 	a->id = nextAutoId++; a->floor = fl[val]; a->slot = xs[val]; a->x = parked ? xs[val] : -140;
 	a->state = parked ? BIL_PARKED : BIL_IN; a->owner = p->id;
-	(void)s_pick(LI_, 8);    /* färgen (CAR_COLORS) */
+	a->farg = (int)s_pick(LI_, 8);    /* färgen (CAR_COLORS) */
 	p->autoId = a->id; p->exitFloor = a->floor; p->floor = a->floor;
 	if (!parked)
 	{
@@ -128,6 +128,15 @@ int fireReturn(Person *p) { (void)p; return 0; /* brand: STEG 4 */ }
 
 /* ---------- leveransbilen ---------- */
 static struct { int finns; double x; int state; int sent; } truck;
+
+/* för grafiken: bilarna på väg in och ut, leveransbilen och helikoptern */
+int liv_bil(int i, double *x, double *slot, int *state, int *farg)
+{
+	if (i >= nbilar) return 0;
+	*x = bilar[i].x; *slot = bilar[i].slot; *state = bilar[i].state; *farg = bilar[i].farg;
+	return 1;
+}
+int liv_truck(double *x, int *state) { if (!truck.finns) return 0; *x = truck.x; *state = truck.state; return 1; }
 
 int truckAtDock(void) { return truck.finns && truck.state != BIL_OUT; }
 
@@ -411,3 +420,5 @@ void lifeTick(double dt)
 	if (V_ROOF >= 0) heliTick(dt);
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_AWAY) awayTick(S.people[i]);
 }
+
+int liv_heli(double *y, int *state) { if (!heli.finns) return 0; *y = heli.y; *state = heli.state; return 1; }

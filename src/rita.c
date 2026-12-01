@@ -75,6 +75,34 @@ void klipp(int x, int y, int w, int h)
 void klipp_av(void) { klipp(0, 0, BILD_B, yta->h); }
 
 /* fylld rektangel, alfa 1 = täckande (fillRect med globalAlpha eller en rgba-färg) */
+/* Himmelsmasken: varje pixel i stillbilden är himmel (2), stadssiluett (1) eller hus och mark (0). Den märks när
+ * stillbilden ritas (markera = värdet som R skriver in) och läses av det som ska ligga bakom huset: solen och
+ * stjärnorna ritas bara på himlen och molnen även framför siluetten (maskkrav = lägsta värdet som får ritas på). */
+unsigned char rita_maske[BILD_H][BILD_B];
+static int markera = -1;
+int maskkrav;
+
+static void RA_maskad(long x, long y, long x1, long y1, unsigned long c, double alfa)
+{
+	long i, j, a = (long)(alfa * 256 + 0.5), cr = (c >> 19) & 31, cg = (c >> 11) & 31, cb = (c >> 3) & 31;
+	unsigned short p = pk(c);
+	for (j = y; j < y1; j++)
+	{
+		unsigned short *rad = (unsigned short *)((char *)yta->pix + j * yta->radbyte);
+		const unsigned char *m = rita_maske[j + yta->cy];
+		for (i = x; i < x1; i++)
+		{
+			unsigned short q;
+			long r, g, b;
+			if (m[i] < maskkrav) continue;
+			if (a >= 256) { rad[i] = p; continue; }
+			q = rad[i]; r = (q >> 10) & 31; g = (q >> 5) & 31; b = q & 31;
+			r += ((cr - r) * a) >> 8; g += ((cg - g) * a) >> 8; b += ((cb - b) * a) >> 8;
+			rad[i] = (unsigned short)((r << 10) | (g << 5) | b);
+		}
+	}
+}
+
 void RA(long x, long y, long w, long h, unsigned long c, double alfa)
 {
 	long x1 = x + w, y1 = y + h, i, j;
@@ -84,6 +112,9 @@ void RA(long x, long y, long w, long h, unsigned long c, double alfa)
 	if (x1 > klipp_x1) x1 = klipp_x1;
 	if (y1 > klipp_y1) y1 = klipp_y1;
 	if (x >= x1 || y >= y1) return;
+	if (markera >= 0)
+		for (j = y; j < y1; j++) memset(&rita_maske[j + yta->cy][x], markera, (size_t)(x1 - x));
+	if (maskkrav) { if (alfa > 0) RA_maskad(x, y, x1, y1, c, alfa); return; }
 	if (alfa >= 1)
 	{
 		for (j = y; j < y1; j++)
@@ -185,6 +216,45 @@ int rtext(double x, double y, const char *s, unsigned long c, int just, long kon
 	if (kontur >= 0) for (k = 0; k < 8; k++) text_pixlar(ox, oy, s, (unsigned long)kontur, runt[k][0], runt[k][1]);
 	text_pixlar(ox, oy, s, c, 0, 0);
 	return sw;
+}
+
+/* textSprite(str, color, scale, outline): texten (med en pixels kontur) förstorad scale gånger */
+int rtext_skala(double x, double y, const char *s, unsigned long c, int just, long kontur, int scale)
+{
+	static signed char cell[16][256];
+	int pad = kontur >= 0 ? 1 : 0, w = text_w(s), h = 6, W_ = w + pad * 2, H_ = h + pad * 2, cx = pad, i, r, k;
+	long ox, oy, dx;
+	const unsigned char *p;
+	if (!w || W_ > 256) return 0;
+	memset(cell, 0, sizeof(cell));
+	for (p = (const unsigned char *)s; *p; p++)
+	{
+		const Glyf *g = &glyfer[*p];
+		if (!g->w) continue;
+		for (i = 0; i < g->w; i++)
+		{
+			int bit = 1 << (g->w - 1 - i);
+			if (g->acc & bit) cell[pad][cx + i] = 2;
+			for (r = 0; r < 5; r++) if (g->rad[r] & bit) cell[pad + 1 + r][cx + i] = 2;
+		}
+		cx += g->w + 1;
+	}
+	if (pad)
+		for (r = 0; r < H_; r++) for (i = 0; i < W_; i++)
+		{
+			if (cell[r][i] != 2) continue;
+			for (k = 0; k < 8; k++)
+			{
+				static const int d[8][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } };
+				int rr = r + d[k][1], ii = i + d[k][0];
+				if (rr >= 0 && ii >= 0 && rr < H_ && ii < W_ && cell[rr][ii] == 0) cell[rr][ii] = 1;
+			}
+		}
+	dx = just == MITTEN ? jr(W_ * scale / 2.0) : just == HOGER ? W_ * scale : 0;
+	ox = jr(x - dx); oy = jr(y);
+	for (r = 0; r < H_; r++) for (i = 0; i < W_; i++)
+		if (cell[r][i]) R(ox + i * scale, oy + r * scale, scale, scale, cell[r][i] == 2 ? c : (unsigned long)kontur);
+	return W_ * scale;
 }
 
 /* plain() i pixart.js: tecken utan glyf tas bort och mellanslag slås ihop */
@@ -775,17 +845,6 @@ static void dorrarna(void)
 	}
 }
 
-/* terrassen där tornet blir smalt: trall och räcke (växterna och parasollen kommer med taket) */
-static void terrassen(void)
-{
-	long x0 = X(UX1 + 7), x1 = X(BX1 + 7), y = Y(SEAM_Y) - 2, x;
-	if (UX1 >= BX1) return;
-	R(x0, y - 2, x1 - x0, 2, 0x94a3b8);
-	for (x = x0; x < x1; x += 6) R(x, y - 2, 1, 2, 0x7a889e);
-	R(x0 + 1, y - 16, x1 - x0 - 2, 1, INK);
-	for (x = x0 + 3; x < x1 - 1; x += 10) R(x, y - 16, 1, 14, INK);
-}
-
 /* ------------------------------------------------------------------ */
 /* hela bilden                                                         */
 /* ------------------------------------------------------------------ */
@@ -798,10 +857,13 @@ void rita_huset(Rityta *y, float timme)
 	klipp_av();
 	rakna_kolumner();
 	himlen(timme);
+	memset(rita_maske, 2, sizeof(rita_maske));
+	markera = 1;
 	stadssiluetten(n);
+	markera = 0;
 	marken();
 	fasaden(floor(n * 32 + 0.5) / 32);
 	bjalklagen();
-	terrassen();
 	dorrarna();
+	markera = -1;
 }
