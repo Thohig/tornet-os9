@@ -1,10 +1,15 @@
 // Jämför två spår (tools/spar.mjs och C-versionens spår) och visar första raden där de skiljer sig:
 // klockan, vilka hissar som skiljer och vilka personer som skiljer, fält för fält.
 //
-//   node tools/jamfor.mjs build-host/spar-js.txt build-host/spar-c.txt
+//   node tools/jamfor.mjs [--klocka] build-host/spar-js.txt build-host/spar-c.txt
 import { readFileSync } from 'node:fs';
 
-const [a, b] = process.argv.slice(2).map(f => readFileSync(f, 'utf8').trimEnd().split('\n'));
+// --klocka jämför bara stegnumret och klockan (det första som porterades)
+const args = process.argv.slice(2);
+const klocka = args[0] === '--klocka';
+if (klocka) args.shift();
+const [a, b] = args.map(f => readFileSync(f, 'utf8').trimEnd().split('\n')
+  .map(r => (klocka ? r.split(' p=')[0] : r)));
 if (!a || !b) { console.error('användning: node tools/jamfor.mjs <spår A> <spår B>'); process.exit(2); }
 
 /** en rad → { huvud, hissar: Map(namn → fält), folk: Map(id → fält) } */

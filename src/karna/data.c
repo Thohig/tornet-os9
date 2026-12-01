@@ -1,0 +1,262 @@
+/* Genererad av tools/data.mjs ur Thohig/tornet f58dc9c. Ändra inte för hand. */
+#include "data.h"
+
+const Tempo tempon[TEMPON] = {
+	{ "lang", 0.5, 9, { { 6.0, 7.0, 120.0 }, { 7.0, 9.5, 56.25 }, { 9.5, 11.0, 120.0 }, { 11.0, 13.0, 55.38461538461539 }, { 13.0, 15.5, 150.0 }, { 15.5, 18.5, 67.5 }, { 18.5, 20.0, 120.0 }, { 20.0, 22.0, 102.85714285714286 }, { 22.0, 30.0, 160.0 } } },
+	{ "kort", 1.0, 3, { { 6.0, 20.0, 210.0 }, { 20.0, 22.0, 240.0 }, { 22.0, 30.0, 320.0 } } },
+};
+
+const char *const tema_namn[18] = { "", "station", "garage", "dock", "lobby", "dentist", "game", "ad", "law", "bank", "sky", "radio", "aerobic", "server", "spa", "lab", "apartments", "roof" };
+const Vaningsdata vaningsdata[V_FLOORS] = {
+	{ "TB", "Tornplan T-bana", TEMA_STATION, 0x3UL, -1.0, -1.0, 0, 0, -1 },
+	{ "P2", "Garage", TEMA_GARAGE, 0xeUL, -1.0, -1.0, 0, 0, -1 },
+	{ "P1", "Garage & lastkaj", TEMA_DOCK, 0x36UL, -1.0, -1.0, 0, 0, -1 },
+	{ "E", "Entr\216", TEMA_LOBBY, 0x40UL, -1.0, -1.0, 0, 0, -1 },
+	{ "1", "Glada Tanden Tandv\214rd", TEMA_DENTIST, 0x180UL, 8.0, 17.0, 0, 0, -1 },
+	{ "2", "Pixel & Planka Spelstudio", TEMA_GAME, 0x80UL, 7.0, 19.0, 0, 0, -1 },
+	{ "3", "Rymdkakan Reklambyr\214", TEMA_AD, 0x80UL, 7.0, 19.0, 0, 0, -1 },
+	{ "4", "Kvarnstr\232m Advokater", TEMA_LAW, 0x280UL, 7.0, 19.0, 0, 0, -1 },
+	{ "5", "Guldbanken", TEMA_BANK, 0x480UL, 9.0, 16.0, 0, 0, -1 },
+	{ "6", "Sky Lobby & Sky Caf\216", TEMA_SKY, 0x1800UL, 7.5, 18.0, 1, 0, -1 },
+	{ "7", "Kanal 97 FM", TEMA_RADIO, 0x2080UL, -1.0, -1.0, 0, 0, -1 },
+	{ "8", "Svettis Aerobic", TEMA_AEROBIC, 0x4080UL, 6.0, 21.0, 0, 0, -1 },
+	{ "9", "Modemkungen ISP", TEMA_SERVER, 0x8080UL, -1.0, -1.0, 0, 0, -1 },
+	{ "10", "Vovve Spa", TEMA_SPA, 0x10080UL, 8.0, 18.0, 0, 0, -1 },
+	{ "11", "Quasar Laboratorium", TEMA_LAB, 0x80UL, 7.0, 19.0, 0, 0, -1 },
+	{ "12", "Bost\212der", TEMA_APARTMENTS, 0x60000UL, -1.0, -1.0, 0, 0, 0 },
+	{ "13", "Bost\212der", TEMA_APARTMENTS, 0x60000UL, -1.0, -1.0, 0, 0, 1 },
+	{ "14", "Bost\212der", TEMA_APARTMENTS, 0x60000UL, -1.0, -1.0, 0, 0, 2 },
+	{ "T", "Takterrassen", TEMA_ROOF, 0x180000UL, 9.0, 20.0, 0, 1, -1 },
+};
+
+const char *const grupp_namn[7] = { "", "l\214g", "tbana", "express", "h\232g", "varu", "panorama" };
+const Hissdata hissdata[HISSAR] = {
+	{ "L1", 0xc0392bUL, GRUPP_LAG, { 0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 9, 9, 0, 0, 8, 8, 3, 3, -1, 0, 0, 0, 0, 800.0, { 3, 8, 7 }, 624.0 },
+	{ "L2", 0xd35400UL, GRUPP_LAG, { 0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 9, 9, 0, 0, 8, 8, 2, 3, -1, 0, 0, 0, 0, 800.0, { 6, 3, 3 }, 740.0 },
+	{ "X1", 0xd4a017UL, GRUPP_TBANA, { 0, 3, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 0, 1, 3, 4, 9, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 1, 4, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 3, 6, 3, 0, 9, 10, 3, 3, -1, 1, 0, 1, 0, 1600.0, { -1, -1, -1 }, 972.0 },
+	{ "X2", 0xb8860bUL, GRUPP_EXPRESS, { 3, 9, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 3, 4, 9, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 4, 10, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 2, 4, 2, 3, 9, 10, 9, 3, -1, 1, 0, 1, 0, 1600.0, { -1, -1, -1 }, 1088.0 },
+	{ "H1", 0x008080UL, GRUPP_HOG, { 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 10, 10, 0, 9, 18, 18, 9, 9, -1, 0, 0, 0, 0, 800.0, { 9, 9, 14 }, 624.0 },
+	{ "H2", 0x2a5db0UL, GRUPP_HOG, { 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 10, 10, 0, 9, 18, 18, 13, 9, -1, 0, 0, 0, 0, 800.0, { 13, 9, 16 }, 740.0 },
+	{ "V", 0x808080UL, GRUPP_VARU, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, -1 }, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 19, 19, 0, 0, 18, 18, 2, 2, -1, 0, 1, 0, 0, 1600.0, { -1, -1, -1 }, 856.0 },
+	{ "P", 0x93379eUL, GRUPP_PANORAMA, { 0, 3, 9, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 0, 3, 9, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 4, 4, 0, 0, 18, 18, 3, 3, 11, 0, 0, 0, 1, 800.0, { -1, -1, -1 }, 1220.0 },
+};
+
+const char *const plats_namn[5] = { "", "stand", "chair", "door", "desk" };
+const char *const syns_namn[7] = { "", "hall", "break", "control", "reception", "terrace", "gondola" };
+const char *const post_namn[7] = { "", "chief", "producer", "boiler", "reception", "terrace", "gondola" };
+const char *const mal_namn[9] = { "", "platform", "kiosk", "dock", "vending", "roof", "break", "cafe", "job" };
+const char *const roll_namn[19] = { "", "vaktm\212stare", "nattdj", "nattekniker", "driftchef", "bildproducent", "receptionist", "f\232nsterputsare", "lastare", "vikarie", "kv\212llsv\212rd", "v\212ktare", "st\212dare", "bud", "hisstekniker", "flyttgubbe", "ambulans", "arbetsledare", "r\214nare" };
+const char *const sak_namn[4] = { "", "crt", "mixer", "paper" };
+static const Plats platser_0[6] = {
+	{ 412.0, PLATS_STAND, 1, 0.0, SYNS_HALL, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 464.0, PLATS_STAND, 1, 0.0, SYNS_HALL, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 371.0, PLATS_CHAIR, 1, 0.0, SYNS_HALL, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 389.0, PLATS_CHAIR, -1, 0.0, SYNS_HALL, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 490.0, PLATS_STAND, 1, 0.0, SYNS_HALL, POST_INGEN, MAL_PLATFORM, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 434.0, PLATS_STAND, -1, 0.0, SYNS_HALL, POST_INGEN, MAL_KIOSK, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_1[6] = {
+	{ 414.0, PLATS_CHAIR, 1, 0.0, SYNS_BREAK, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 1, 0, 0, -1 },
+	{ 438.0, PLATS_CHAIR, 1, 0.0, SYNS_BREAK, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 1, 0, 0, -1 },
+	{ 462.0, PLATS_CHAIR, -1, 0.0, SYNS_BREAK, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 1, 0, 0, -1 },
+	{ 498.0, PLATS_CHAIR, 1, 0.0, SYNS_BREAK, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 1, 0, 0, -1 },
+	{ 542.0, PLATS_CHAIR, -1, 0.0, SYNS_BREAK, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 1, 0, 0, -1 },
+	{ 570.0, PLATS_STAND, 1, 0.0, SYNS_BREAK, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 1, 0, 0, -1 },
+};
+static const Plats platser_2[5] = {
+	{ 262.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 452.0, PLATS_DESK, 1, 0.0, SYNS_CONTROL, POST_CHIEF, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 540.0, PLATS_DESK, -1, 0.0, SYNS_CONTROL, POST_PRODUCER, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 366.0, PLATS_STAND, 1, 0.0, SYNS_HALL, POST_BOILER, MAL_INGEN, ROLL_VAKTMASTARE, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 200.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_DOCK, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_3[2] = {
+	{ 386.0, PLATS_DESK, 1, 0.0, SYNS_RECEPTION, POST_RECEPTION, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 450.0, PLATS_STAND, -1, 0.0, SYNS_HALL, POST_INGEN, MAL_VENDING, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_4[5] = {
+	{ 132.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 240.0, PLATS_CHAIR, -1, 14.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 354.0, PLATS_CHAIR, 1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 396.0, PLATS_CHAIR, 1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 438.0, PLATS_CHAIR, 1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_5[5] = {
+	{ 122.0, PLATS_CHAIR, 1, -4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 196.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_CRT, 1, 0, 0, 0, 0, 0, -1 },
+	{ 290.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_CRT, 1, 0, 0, 0, 0, 0, -1 },
+	{ 384.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_CRT, 1, 0, 0, 0, 0, 0, -1 },
+	{ 470.0, PLATS_STAND, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_6[5] = {
+	{ 212.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 0, 0, 0, 0, -1 },
+	{ 262.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 0, 0, 0, 0, -1 },
+	{ 326.0, PLATS_STAND, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 410.0, PLATS_STAND, -1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 482.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_7[4] = {
+	{ 196.0, PLATS_STAND, -1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 266.0, PLATS_CHAIR, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 340.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 456.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_8[4] = {
+	{ 140.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 280.0, PLATS_DESK, 0, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 0, 0, 0, 0, -1 },
+	{ 372.0, PLATS_DESK, 0, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 0, 0, 0, 0, -1 },
+	{ 482.0, PLATS_STAND, -1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_9[4] = {
+	{ 250.0, PLATS_CHAIR, 1, 12.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 294.0, PLATS_CHAIR, -1, 12.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 360.0, PLATS_CHAIR, 1, 12.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 404.0, PLATS_CHAIR, -1, 12.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_10[4] = {
+	{ 140.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 236.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_NATTDJ, SAK_MIXER, 1, 0, 0, 0, 0, 0, -1 },
+	{ 330.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_MIXER, 1, 0, 0, 0, 0, 0, -1 },
+	{ 452.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_11[7] = {
+	{ 150.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 1, 0, 0, 0, -1 },
+	{ 214.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 1, 0, 0, 0, -1 },
+	{ 268.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 1, 0, 0, 0, -1 },
+	{ 322.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 1, 0, 0, 0, -1 },
+	{ 376.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 1, 0, 0, 0, -1 },
+	{ 430.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 1, 0, 0, 0, -1 },
+	{ 607.0, PLATS_STAND, 1, 0.0, SYNS_TERRACE, POST_TERRACE, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_12[4] = {
+	{ 146.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_NATTEKNIKER, SAK_CRT, 1, 0, 0, 0, 0, 0, -1 },
+	{ 262.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 0, 0, 0, 0, -1 },
+	{ 372.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 0, 0, 0, 0, -1 },
+	{ 486.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_13[3] = {
+	{ 140.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 344.0, PLATS_STAND, -1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 452.0, PLATS_CHAIR, 1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_14[4] = {
+	{ 140.0, PLATS_DOOR, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 0, 0, 0, 0, 0, -1 },
+	{ 236.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 1, 1, 0, 0, 0, 0, -1 },
+	{ 330.0, PLATS_STAND, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 430.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_PAPER, 1, 0, 0, 0, 0, 0, -1 },
+};
+static const Plats platser_15[6] = {
+	{ 122.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 0 },
+	{ 186.0, PLATS_STAND, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 0 },
+	{ 266.0, PLATS_CHAIR, -1, 4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 1, 0, 0 },
+	{ 358.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 1 },
+	{ 404.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_CRT, 0, 0, 0, 0, 0, 0, 1 },
+	{ 486.0, PLATS_CHAIR, -1, 4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 1, 0, 1 },
+};
+static const Plats platser_16[6] = {
+	{ 122.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 0 },
+	{ 186.0, PLATS_STAND, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 0 },
+	{ 266.0, PLATS_CHAIR, -1, 4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 1, 0, 0 },
+	{ 358.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 1 },
+	{ 404.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_CRT, 0, 0, 0, 0, 0, 0, 1 },
+	{ 486.0, PLATS_CHAIR, -1, 4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 1, 0, 1 },
+};
+static const Plats platser_17[6] = {
+	{ 122.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 0 },
+	{ 186.0, PLATS_STAND, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 0 },
+	{ 266.0, PLATS_CHAIR, -1, 4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 1, 0, 0 },
+	{ 358.0, PLATS_CHAIR, -1, 6.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, 1 },
+	{ 404.0, PLATS_DESK, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_CRT, 0, 0, 0, 0, 0, 0, 1 },
+	{ 486.0, PLATS_CHAIR, -1, 4.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 1, 0, 1 },
+};
+static const Plats platser_18[7] = {
+	{ 150.0, PLATS_CHAIR, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 210.0, PLATS_CHAIR, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 270.0, PLATS_CHAIR, 1, 8.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 330.0, PLATS_STAND, -1, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 380.0, PLATS_STAND, 0, 0.0, SYNS_INGEN, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 1, 0, 0, 0, 0, -1 },
+	{ 607.0, PLATS_STAND, 1, 0.0, SYNS_GONDOLA, POST_GONDOLA, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+	{ 300.0, PLATS_CHAIR, 1, 0.0, SYNS_INGEN, POST_INGEN, MAL_ROOF, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },
+};
+const Platslista platser[V_FLOORS] = {
+	{ 6, platser_0 },
+	{ 6, platser_1 },
+	{ 5, platser_2 },
+	{ 2, platser_3 },
+	{ 5, platser_4 },
+	{ 5, platser_5 },
+	{ 5, platser_6 },
+	{ 4, platser_7 },
+	{ 4, platser_8 },
+	{ 4, platser_9 },
+	{ 4, platser_10 },
+	{ 7, platser_11 },
+	{ 4, platser_12 },
+	{ 3, platser_13 },
+	{ 4, platser_14 },
+	{ 6, platser_15 },
+	{ 6, platser_16 },
+	{ 6, platser_17 },
+	{ 7, platser_18 }
+};
+
+const char *const namnlista[NAMN_ANTAL] = {
+	"Lisa", "Omar", "Kim", "Sara", "Johan", "Fatima", "Erik", "Maja", "Ali", "Elsa",
+	"Nils", "Amira", "Oskar", "Linnea", "Ahmed", "Ida", "Viktor", "Leila", "Hugo", "Tove",
+	"Mehmet", "Agnes", "Gustav", "Noor", "Emil", "Saga", "Pelle", "Yasmin", "Kalle", "Frida",
+	"Anton", "Zainab", "Lars", "Moa", "Jonas", "Hanna", "Dani", "Sven", "Ebba", "Ivan",
+	"M\212rta", "Robin", "Klara", "Bosse", "Wilma", "Sami", "Greta", "Ludvig", "Selma", "Arvid",
+	"Nadia", "Olle", "Vera", "Theo", "Alva", "Kent", "Jenny", "Tobbe", "Sanna", "Micke",
+	"Astrid", "Bilal", "Cecilia", "David", "Elin", "Farah", "G\232sta", "Hassan", "Ingrid", "Jakob",
+	"Karin", "Leo", "Mira", "Nora", "Otto", "Pia", "Rasmus", "Sofia", "Tariq", "Ulla",
+	"Vilhelm", "Yusuf", "\201sa", "\205rjan", "Liam", "Hedda", "Isak", "Juni", "Malte", "Stina",
+	"Felix", "Lova", "Samir", "Tilda", "Vincent", "Ellen", "Kasper", "Rut", "Aron", "Dalia",
+};
+
+const Personal personal[PERSONAL] = {
+	{ "gunbritt", "Gun-Britt", "Driftchef \341 dagskiftet 06\32022", ROLL_DRIFTCHEF, POST_CHIEF, 6.0, 22.0, -1.0, 68.0, 0.85, 1.1, 7, 1, 1, 0, POST_PRODUCER, -1, 3, { { 9.7, 25.0, MAL_BREAK, "F\232rmiddagsfika i personalrummet" }, { 12.3, 45.0, MAL_BREAK, "Lunch \320 matl\214dan i personalrummets mikro" }, { 14.7, 25.0, MAL_BREAK, "Eftermiddagsfika \320 lugnt p\214 sk\212rmarna" } }, { 0xf6c48fUL, 0x2a5db0UL, 0x2b2f45UL, 0xb0b0b8UL, 0xffe14dUL, 5, 4, 0, 0 } },
+	{ "rune", "Rune", "Driftchef \341 nattskiftet 22\32006", ROLL_DRIFTCHEF, POST_CHIEF, 22.0, -1.0, 21.6, 92.0, 0.2, 0.9, 9, 0, 1, 0, POST_PRODUCER, -1, 2, { { 25.4, 40.0, MAL_BREAK, "Nattfika \320 mackor och termoskaffe i personalrummet" }, { 28.3, 30.0, MAL_BREAK, "Sista koppen innan morgonen" } }, { 0xe0ac7aUL, 0x6b4a2bUL, 0x3a3a3aUL, 0x3a2a1aUL, 0xffe14dUL, 1, 4, 0, 1 } },
+	{ "ludde", "Ludde", "Bildproducent \341 dagskiftet 06\32022", ROLL_BILDPRODUCENT, POST_PRODUCER, 6.0, 22.0, -1.0, 74.0, 0.6, 1.15, 8, 0, 1, 0, POST_CHIEF, -1, 2, { { 11.0, 20.0, MAL_VENDING, "Godis ur automaten i entr\216n \320 kameran f\214r sk\232ta sig sj\212lv" }, { 13.8, 30.0, MAL_BREAK, "Kaffe i personalrummet" } }, { 0xffdbb8UL, 0x38d9a9UL, 0x1f6f8bUL, 0xd9a441UL, 0xffe14dUL, 3, 3, 0, 1 } },
+	{ "siv", "Siv", "Nattbevakare \341 nattskiftet 22\32006", ROLL_BILDPRODUCENT, POST_PRODUCER, 22.0, -1.0, 21.65, 61.0, 0.75, 1.0, 6, 1, 1, 0, POST_CHIEF, -1, 2, { { 23.9, 35.0, MAL_PLATFORM, "Ut p\214 perrongen \320 ser sista t\214get g\214" }, { 27.0, 35.0, MAL_BREAK, "Nattmacka i personalrummet" } }, { 0xa8693fUL, 0x5a2a6eUL, 0x2b2d6eUL, 0x1b1033UL, 0xffe14dUL, 4, 0, 0, 0 } },
+	{ "berit", "Berit", "Receptionist \341 07\32019", ROLL_RECEPTIONIST, POST_RECEPTION, 7.0, 19.0, 6.8, 64.0, 0.4, 1.0, 7, 1, 0, 1, POST_INGEN, -1, 3, { { 10.0, 30.0, MAL_CAFE, "F\232rmiddagsfika i Sky Caf\216" }, { 12.25, 45.0, MAL_BREAK, "Lunch i personalrummet" }, { 15.0, 25.0, MAL_CAFE, "En latte i Sky Caf\216" } }, { 0xffe4c8UL, 0xc0392bUL, 0x2b2f45UL, 0xd9a441UL, 0xffe14dUL, 5, 2, 0, 0 } },
+	{ "hasse", "Hasse", "F\232nsterputsare \341 Klart Glas", ROLL_FONSTERPUTSARE, POST_GONDOLA, 7.6, 17.6, 7.4, 84.0, 0.7, 1.0, 9, 0, 0, 0, POST_INGEN, -1, 3, { { 10.4, 25.0, MAL_ROOF, "Termoskaffe i taktr\212dg\214rden" }, { 12.6, 40.0, MAL_KIOSK, "Lunch \320 korv med br\232d i kiosken p\214 stationen" }, { 14.9, 20.0, MAL_ROOF, "En cigg och utsikten p\214 taket" } }, { 0xf6c48fUL, 0x2a5db0UL, 0x2a5db0UL, 0x5a3a1aUL, 0xffe14dUL, 4, 0, 0, 1 } },
+	{ "bosse", "Bosse", "Vaktm\212stare \341 07\32016", ROLL_VAKTMASTARE, POST_BOILER, 7.0, 16.0, 6.9, 88.0, 0.55, 0.95, 8, 1, 0, 0, POST_INGEN, -1, 6, { { 8.4, 30.0, MAL_JOB, "Byter ett lysr\232r" }, { 9.9, 20.0, MAL_BREAK, "Kaffe och wienerbr\232d i personalrummet" }, { 11.1, 30.0, MAL_JOB, "Lagar en knarrande d\232rr" }, { 12.2, 40.0, MAL_KIOSK, "Lunch \320 korv med mos i kiosken p\214 stationen" }, { 13.6, 30.0, MAL_JOB, "Kollar ventilationen" }, { 14.8, 25.0, MAL_JOB, "Sm\232rjer d\232rrg\214ngj\212rnen" } }, { 0xe0ac7aUL, 0x6b8e3aUL, 0x3a4a2aUL, 0x8a8a8aUL, 0xffe14dUL, 1, 4, 0, 0 } },
+	{ "mona", "Mona", "Lastare p\214 Lyft & B\212r \341 hissbalken", ROLL_LASTARE, POST_TERRACE, 0.0, -1.0, -2.0, 70.0, 0.6, 1.0, 8, 0, 0, 0, POST_INGEN, -1, 0, { { 0 } }, { 0xd9a066UL, 0xff8c42UL, 0x3a3a3aUL, 0x2a1d14UL, 0xffe14dUL, 1, 0, 0, 0 } },
+	{ "kicki", "Kicki", "Vikarie fr\214n Kontorsservice \341 receptionen", ROLL_VIKARIE, POST_RECEPTION, 0.0, -1.0, -2.0, 58.0, 0.7, 1.1, 6, 1, 0, 0, POST_INGEN, 4, 0, { { 0 } }, { 0xf6c48fUL, 0xff6fb5UL, 0x2b2d6eUL, 0x2a1a10UL, 0xffe14dUL, 2, 0, 0, 0 } },
+	{ "yvonne", "Yvonne", "Kv\212llsv\212rd \341 19\32007", ROLL_KVALLSVARD, POST_RECEPTION, 19.0, -1.0, 19.0, 66.0, 0.65, 1.0, 7, 1, 0, 1, POST_INGEN, -1, 3, { { 21.6, 20.0, MAL_VENDING, "Kv\212llsgodis ur automaten i entr\216n" }, { 25.0, 35.0, MAL_BREAK, "Nattfika i personalrummet \320 te och kn\212ckebr\232d" }, { 28.0, 20.0, MAL_PLATFORM, "Ut p\214 perrongen \320 lyssnar efter f\232rsta t\214get" } }, { 0xc68a5aUL, 0x2a3f8fUL, 0x2b2d6eUL, 0x1b1033UL, 0xffe14dUL, 2, 0, 0, 0 } },
+};
+
+const char *const sort_namn[5] = { "", "emp", "vis", "staff", "res" };
+const char *const egen_namn[8] = { "", "gn\212ll", "d\232rr", "kaffe", "trappa", "pratig", "bus", "pizza" };
+const Stamgast stamgaster[STAMGASTER] = {
+	{ "gunnar", "Gunnar", "Del\212gare p\214 Kvarnstr\232m Advokater \320 hatar att v\212nta", EGEN_GNALL, SORT_EMP, 7, 7.95, 17.55, 12.0, 1.0, "", { 0xffdbb8UL, 0xffffffUL, 0x3a3a3aUL, 0xe8e8e8UL, 0xff5d73UL, 2, 1, 1, 0 } },
+	{ "doris", "Doris", "AD p\214 Rymdkakan Reklambyr\214 \320 h\214ller alltid upp d\232rren", EGEN_DORR, SORT_EMP, 6, 8.15, 17.2, 11.6, 1.0, "", { 0xa8693fUL, 0xff6fb5UL, 0x5a2a6eUL, 0xff4fa3UL, 0xffd23fUL, 4, 0, 0, 1 } },
+	{ "kurt", "Kurt", "N\212tverkstekniker p\214 Modemkungen \320 lever p\214 kaffe", EGEN_KAFFE, SORT_EMP, 12, 7.6, 18.1, 99.0, 1.0, "", { 0xf6c48fUL, 0x4dd2ffUL, 0x1f6f8bUL, 0x5a3412UL, 0x4dd2ffUL, 0, 0, 0, 0 } },
+	{ "fia", "Fia", "Instrukt\232r p\214 Svettis Aerobic \320 tar ALLTID trappan", EGEN_TRAPPA, SORT_EMP, 11, 7.25, 20.8, 12.4, 1.0, "", { 0xd9a066UL, 0x7cf06bUL, 0xff5d73UL, 0xd9a441UL, 0x7cf06bUL, 3, 0, 0, 1 } },
+	{ "majken", "Majken", "87 \214r, bor p\214 13 \320 pratar med alla i hissen", EGEN_PRATIG, SORT_RES, -1, -1.0, -1.0, -1.0, 0.6, "pensioner", { 0xffe4c8UL, 0xb388ffUL, 0x6b4f2aUL, 0xe8e8e8UL, 0xb388ffUL, 5, 0, 0, 0 } },
+	{ "olle", "Lill-Olle", "8 \214r, bor p\214 12 \320 \212lskar hissknappar", EGEN_BUS, SORT_RES, -1, -1.0, -1.0, -1.0, 1.0, "child", { 0xffdbb8UL, 0xffd23fUL, 0x2b2d6eUL, 0xb8461fUL, 0xffd23fUL, 1, 5, 0, 1 } },
+	{ "pelle", "Pizza-Pelle", "Pizzabud \320 levererar till natts\212ndningen varje natt", EGEN_PIZZA, SORT_VIS, -1, -1.0, -1.0, -1.0, 1.0, "", { 0x7a4a2aUL, 0xff8c42UL, 0x3a3a3aUL, 0x2a1a10UL, 0xff8c42UL, 0, 0, 0, 1 } },
+};
+
+const Bohag bohag[BOHAG_ANTAL] = {
+	{ "kartonger", "flyttkartonger", 0, 30.0, 55.0, "kartonger", 0 },
+	{ "lampor", "lampor och tavlor", 0, 10.0, 18.0, "flyttl\214da", 0 },
+	{ "tvbank", "en tv-b\212nk", 1, 25.0, 40.0, "flyttl\214da", 0 },
+	{ "skrivbord", "ett skrivbord", 1, 30.0, 45.0, "flyttl\214da", 0 },
+	{ "byra", "en byr\214", 1, 35.0, 60.0, "flyttl\214da", 0 },
+	{ "kyl", "ett kylsk\214p", 1, 55.0, 75.0, "kyl", 0 },
+	{ "soffa", "en soffa", 2, 50.0, 85.0, "soffa", 1 },
+	{ "hylla", "en bokhylla", 2, 30.0, 50.0, "hylla", 1 },
+	{ "sang", "en s\212ng", 2, 40.0, 70.0, "madrass", 1 },
+	{ "piano", "ett piano(!)", 3, 200.0, 260.0, "piano", 0 },
+	{ "kassaskap", "ett kassask\214p", 3, 180.0, 300.0, "kassaskap", 0 },
+};
+
+const Boendetyp boendetyper[BOENDETYPER] = {
+	{ "worker", { 8, 6, 5, 2, -1 } },
+	{ "child", { 8, -1 } },
+	{ "student", { 8, 3, -1 } },
+	{ "pensioner", { 8, 6, 4, 9, -1 } },
+	{ "vd", { 8, 6, 10, 7, -1 } },
+	{ "artist", { 8, 7, 9, -1 } },
+};

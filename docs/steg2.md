@@ -9,10 +9,25 @@ Incidenterna kommer i steg 4, texterna och driftchefens skäl i steg 5.
 1. `node tools/spar.mjs 101 > build-host/spar-js.txt` skriver JS-versionens spår: en rad per simulerad sekund
    med klockan, varje hiss (läge, fart, tillstånd, dörr, passagerare) och varje person (läge, våning, delmål,
    tilldelad hiss).
-2. C-versionen skriver samma format till `build-host/spar-c.txt` (verktyget kommer med kärnan).
+2. C-versionen (`tools/spar.c`) skriver samma format till `build-host/spar-c.txt`. Än så länge går bara
+   klockan; `jamfor.mjs --klocka` jämför den. Decimaltal skrivs som JS `toFixed(6)` (`fix6`): `printf`
+   avrundar lika avstånd till jämn siffra, `toFixed` uppåt.
 3. `node tools/jamfor.mjs build-host/spar-js.txt build-host/spar-c.txt` visar första raden som skiljer sig och
    vad som skiljer. Det pekar ut nästa sak att porta eller rätta. Med `spar.mjs 101 1` blir det en rad per steg.
 4. Klart när spåren är lika för flera frön (101, 7, 2026 …), och kärnan går lika fort som behövs på G4:an.
+
+Bygga och köra C-spåret:
+
+```bash
+cc -std=gnu89 -Wall -Isrc -Isrc/karna -o build-host/spar tools/spar.c src/karna/*.c -lm
+build-host/spar 101 30 > build-host/spar-c.txt
+```
+
+## Fälten
+
+Simuleringen använder cirka 140 fält på personerna, 90 på hissarna och 85 i tillståndet `S` (många bara
+av incidenterna). Fält som kan saknas i JS (`undefined`, `p.retypeAt > S.t` blir falskt) behöver ett eget
+värde för "saknas" i C; varje sådant fält får en kommentar om hur det läses.
 
 ## Det som körs ett lugnt dygn
 
@@ -42,8 +57,9 @@ slumptal, fast utseendet inte syns förrän i steg 3.
 | Del | Innehåll | Läge |
 |---|---|---|
 | a | Slumpströmmarna (`src/karna/slump.c`), spåret och jämförelsen | klar: samma tal som rng.js för flera frön |
-| b | Data ur config.js genererad till C: våningar, hissar, platser (`SPOTS`), personalen (`CREW`), stamgästerna (`CAST`), tempot, namnlistor | |
-| c | Tillståndet (`S`), klockan och tempot, hissarnas rörelse och dörrar (elevators.js) | |
+| b | Data ur config.js genererad till C (`tools/data.mjs` → `src/karna/data.[ch]`): konstanter, tempot, våningar, hissar, platser, namn, personalen, stamgästerna, bohaget | klar |
+| c | Klockan och tempot (`src/karna/tid.c`) | klar: samma klocka som JS i alla 26 403 steg |
+| c2 | Tillståndet (`S`), personerna och hissarna som strukturer, hissarnas rörelse och dörrar (elevators.js) | |
 | d | Smart-styrningen (dispatch.js) | |
 | e | Personerna (people.js) och ankomsterna (sim.js): spåret ska stämma tills första tåget eller första personalen | |
 | f | Tåget, personalen, stamgästerna, bilarna och de boende, gondolen, flyttdagen | |
