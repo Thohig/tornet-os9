@@ -180,6 +180,8 @@ int keyed(Person *p);
 int prio(Person *p);
 
 void folk_init(void);
+void folk_tom(void);
+void folk_frigor(Person *p);
 void exitDone(Person *p);
 int platsIndex(const Plats *s, int *f, int *i);   /* platsens våning och index i SPOTS, 0 om den är tillfällig */
 long occOf(const Plats *s);                        /* personens id på platsen, 0 = ledig */

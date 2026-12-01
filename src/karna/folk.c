@@ -138,14 +138,23 @@ static const char *freeName(Strom *G, char *buf)
 	return buf;
 }
 
-static Person poolen[4096];
-static int npoolen;
+/* Personerna ligger i en pool med MAXFOLK platser; en plats blir ledig när personen har lämnat huset och tagits
+ * bort ur S.people (folk_frigor). Ingen pekar på en borttagen person: de som pekar på personer (hissarna, platserna)
+ * släpper dem innan personen lämnar huset, och delsystemen minns personer med id. */
+static Person poolen[MAXFOLK];
+static char upptagen[MAXFOLK];
+
+void folk_tom(void) { memset(upptagen, 0, sizeof(upptagen)); }
+void folk_frigor(Person *p) { if (p >= poolen && p < poolen + MAXFOLK) upptagen[p - poolen] = 0; }
 
 static Person *blankPerson(int kind, int floor, double x)
 {
 	Person *p;
-	if (npoolen == (int)(sizeof(poolen) / sizeof(poolen[0]))) npoolen = 0;   /* (gamla personer är borta sedan länge) */
-	p = &poolen[npoolen++];
+	int i;
+	for (i = 0; i < MAXFOLK && upptagen[i]; i++) ;
+	if (i == MAXFOLK) i = 0;   /* (fler än MAXFOLK samtidigt händer inte: MAXP är 240 för dem som kommer av sig själva) */
+	upptagen[i] = 1;
+	p = &poolen[i];
 	memset(p, 0, sizeof(*p));
 	p->id = S.nextId++; p->kind = kind; p->floor = floor; p->x = x; p->tx = x; p->dest = 0; p->dir = 0; p->state = P_TOQUEUE;
 	p->face = 1; p->speedMul = 1; p->depth = -3;

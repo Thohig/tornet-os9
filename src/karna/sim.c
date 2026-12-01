@@ -219,7 +219,7 @@ void step(double dt)
 	stormTick(dt);
 	nightModeTick(dt);
 	for (i = 0; i < S.npeople; i++) updatePerson(S.people[i], dt);
-	for (i = 0, k = 0; i < S.npeople; i++) if (!S.people[i]->dead) S.people[k++] = S.people[i];
+	for (i = 0, k = 0; i < S.npeople; i++) if (!S.people[i]->dead) S.people[k++] = S.people[i]; else folk_frigor(S.people[i]);
 	S.npeople = k;
 	/* (incidentTick, chaosTick, panoTick: STEG 4) */
 	chiefTick(dt);
@@ -263,7 +263,7 @@ static void resetDay(void)
 	slump_seed(daySeed());
 	learnBlend(); emptyLearn();
 	S.t = 0; S.clock = 0; makeSchedule(); S.summaryShown = 0; S.nextId = 1; S.reoptT = 0;
-	S.npeople = 0; memset(&S.stats, 0, sizeof(S.stats));
+	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats));
 	S.power = 1; S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF;
 	memset(S.occ, 0, sizeof(S.occ));
 	for (k = 0; k < HISSAR; k++) makeElevator(&S.elevators[k], k);

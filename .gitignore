@@ -4,3 +4,5 @@ out/
 .DS_Store
 build-host/
 tornet/
+test/*/build/
+test/*/out/

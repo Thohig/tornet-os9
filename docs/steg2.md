@@ -36,6 +36,18 @@ Spåren är exakt lika steg för steg (`spar.mjs <frö> 1`) så här långt in i
 
 Ett helt dygn tar 0,4 s i C på macOS (JS: 1,4 s i Node).
 
+**På Mac OS 9:** `test/karnprov` kör ett lugnt dygn (frö 101) och skriver farten och en kontrollsumma till
+`Karnprov log`. `build-host/karnsumma 101` (`tools/karnsumma.c`) ger samma kontrollsumma på macOS.
+
+| Dator | Steg/s | Dygnet | Längsta steget | Kontrollsumma |
+|---|---|---|---|---|
+| macOS (Apple Silicon) | 66 000 | 0,4 s | – | `88ad16a3` |
+| UTM, Mac OS 9.2.1 | 32 190 | 0,82 s | 1,5 ms | `88ad16a3` |
+| G4:an, Mac OS 9.2.2 | – | – | – | – |
+
+Spelet behöver 30 steg/s i 1× och 60 i 2×. Personerna ligger i en pool med 600 platser som återanvänds
+(med en statisk pool för hela dygnet blev programmet 6 MB och Mac OS vägrade starta det).
+
 **Flyttal och FMA:** kompilatorerna slår som standard ihop `a -= b * c` till en FMA-instruktion som avrundar en
 gång, där JS avrundar två. Det gav en skillnad på 2⁻⁶⁰ i en timer och ett annat beslut. Allt byggs därför med
 `-ffp-contract=off` (CMakeLists.txt och kommandot ovan); utan den glider spåren isär.
@@ -82,7 +94,7 @@ slumptal, fast utseendet inte syns förrän i steg 3.
 | f1 | Tåget (`tag.c`), personalen (`personal.c`), stamgästerna (`stamgaster.c`), bilarna, de boende och VIP-besöken (`liv.c`), gondolen (`takskena.c`), driften och vädret (`drift.c`) | klar |
 | f2 | Flyttdagen och ambulansen (`besok.c`), hissbalken och panoramahissens lastläge (`takskena.c`) | klar |
 | g | Driftchefen (`chef.c`), teknikern och den beställda servicen, slitaget och energin, nattläget | klar: 100 frön lika hela dygnet |
-| h | Fart: kärnan i C på Mac OS 9 (UTM och G4:an) | kompilerar med Retro68; inte uppmätt än |
+| h | Fart: kärnan i C på Mac OS 9 (`test/karnprov`) | UTM 9.2.1: 32 000 steg/s, samma kontrollsumma som macOS; G4:an inte provad |
 
 Flyttal: JS räknar med double, som C. `+ - * / sqrt` ger samma resultat; `Math.exp`, `Math.sin` och `Math.pow` kan
 skilja i sista biten mellan V8 och C-biblioteket. Gör de det och spåren glider isär, får båda sidor samma egna
