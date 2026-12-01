@@ -1,0 +1,411 @@
+/*
+ * Husets liv (life.js): bilarna i garaget, leveransbilen och buden vid lastkajen, de boendes dygnsrutiner
+ * och VIP-besöken med helikopter. Allt här händer även en lugn dag.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "karna.h"
+#include "drift.h"
+
+static Strom *LI_, *BUD_;                 /* stream('liv'), stream('bud') */
+
+void liv_init(void) { if (!LI_) { LI_ = strom("liv"); BUD_ = strom("bud"); } }
+
+/* ---------- garaget ---------- */
+typedef struct { int id, floor; double slot, x; int state; long owner; } Bil;
+enum { BIL_IN, BIL_PARKED, BIL_OUT };
+static Bil bilar[64];
+static int nbilar, nextAutoId;
+
+static int floorWithTag(unsigned long tag)
+{
+	int f;
+	for (f = 0; f < V_FLOORS; f++) if (vaningsdata[f].tags & tag) return f;
+	return -1;
+}
+
+/* SLOTS: P2 har sex platser, P1 (lastkajen till vänster) tre; i garagevåningarnas ordning */
+static int slotList(int *fl, double *xs)
+{
+	static const double P2[6] = { 130, 200, 270, 340, 410, 480 }, P1[3] = { 330, 400, 470 };
+	int f, n = 0, i;
+	for (f = 0; f < V_FLOORS; f++)
+	{
+		if (!(vaningsdata[f].tags & TAG_GARAGE)) continue;
+		if (strcmp(vaningsdata[f].etikett, "P2") == 0) for (i = 0; i < 6; i++) { fl[n] = f; xs[n++] = P2[i]; }
+		if (strcmp(vaningsdata[f].etikett, "P1") == 0) for (i = 0; i < 3; i++) { fl[n] = f; xs[n++] = P1[i]; }
+	}
+	return n;
+}
+
+int autoPlats(int id, int *floor, double *x)
+{
+	int i;
+	for (i = 0; i < nbilar; i++) if (bilar[i].id == id) { *floor = bilar[i].floor; *x = bilar[i].x; return 1; }
+	return 0;
+}
+static Bil *bil(int id)
+{
+	int i;
+	for (i = 0; i < nbilar; i++) if (bilar[i].id == id) return &bilar[i];
+	return 0;
+}
+
+int arriveByCar(Person *p, int parked)
+{
+	int fl[16], n, i, k, nf = 0, fria[16], val;
+	double xs[16];
+	Bil *a;
+	n = slotList(fl, xs);
+	for (i = 0; i < n; i++)
+	{
+		int upptagen = 0;
+		for (k = 0; k < nbilar; k++) if (bilar[k].floor == fl[i] && bilar[k].slot == xs[i]) upptagen = 1;
+		if (!upptagen) fria[nf++] = i;
+	}
+	if (!nf) return 0;
+	val = fria[s_pick(LI_, nf)];
+	if (nbilar == 64) return 0;
+	a = &bilar[nbilar++];
+	a->id = nextAutoId++; a->floor = fl[val]; a->slot = xs[val]; a->x = parked ? xs[val] : -140;
+	a->state = parked ? BIL_PARKED : BIL_IN; a->owner = p->id;
+	(void)s_pick(LI_, 8);    /* färgen (CAR_COLORS) */
+	p->autoId = a->id; p->exitFloor = a->floor; p->floor = a->floor;
+	if (!parked)
+	{
+		setTripDefault(p, p->goal, p->why);
+		p->state = P_INCAR; p->x = a->x;
+		S.stats.carsIn++;
+	}
+	return 1;
+}
+
+static void autoTick(double dt)
+{
+	int i, k = 0;
+	for (i = 0; i < nbilar; i++)
+	{
+		Bil *a = &bilar[i];
+		if (a->state == BIL_IN)
+		{
+			a->x = a->x + 170 * dt < a->slot ? a->x + 170 * dt : a->slot;
+			if (a->x >= a->slot)
+			{
+				int j;
+				a->state = BIL_PARKED;
+				for (j = 0; j < S.npeople; j++)
+				{
+					Person *q = S.people[j];
+					if (q->id == a->owner) { if (q->state == P_INCAR) { q->state = P_TOQUEUE; q->x = a->x + 22; } break; }
+				}
+			}
+		}
+		else if (a->state == BIL_OUT) a->x -= 170 * dt;
+	}
+	for (i = 0; i < nbilar; i++) if (bilar[i].x > -170) bilar[k++] = bilar[i];
+	nbilar = k;
+}
+
+void leaveBuilding(Person *p)
+{
+	/* (utrymd vid brand: återsamlingsplatsen – STEG 4) */
+	if (p->autoId) { Bil *a = bil(p->autoId); if (a) a->state = BIL_OUT; p->autoId = 0; }
+	if (p->kind == SORT_RES && !p->movedOut)
+	{
+		int i;
+		const Rutinsteg *ev = 0;
+		for (i = 0; i < p->nsched; i++) if (!p->sched[i].done && p->sched[i].go == -2) { ev = &p->sched[i]; break; }
+		p->state = P_AWAY; p->returnAt = ev ? ev->at : 99; p->spot = 0;
+		return;
+	}
+	/* (flyttgubbens lass: besok.c) */
+	p->dead = 1;
+}
+
+void backFromAssembly(Person *p) { (void)p; /* brand: STEG 4 */ }
+int fireReturn(Person *p) { (void)p; return 0; /* brand: STEG 4 */ }
+
+/* ---------- leveransbilen ---------- */
+static struct { int finns; double x; int state; int sent; } truck;
+
+static void spawnCourier(void)
+{
+	int open[V_FLOORS + 1], no = openFloors(hour(), open), goals[V_FLOORS + 1], ng = 0, i, g;
+	Person *p;
+	int sky = floorWithTag(TAG_SKY);
+	for (i = 0; i < no; i++) if (open[i] != sky) goals[ng++] = open[i];
+	if (!ng) return;
+	p = makePerson(SORT_STAFF, V_DOCK, truck.x + 150, 0);
+	p->role = ROLL_BUD; p->exitFloor = V_DOCK; p->cargo.kind = LAST_PAKET; p->cargo.kg = 40;
+	g = goals[s_pick(BUD_, ng)];
+	setTripDefault(p, g, 0);
+	S.people[S.npeople++] = p; truck.sent++;
+}
+
+static void truckTick(double dt)
+{
+	double h = hour();
+	if (!truck.finns && h >= 8 && h < 11.5)
+	{
+		if (moveOn()) return;
+		/* (kuppens skåpbil: STEG 4) */
+		truck.finns = 1; truck.x = -260; truck.state = BIL_IN; truck.sent = 0;
+		return;
+	}
+	if (!truck.finns) return;
+	if (truck.state == BIL_IN) { truck.x = truck.x + 150 * dt < 70 ? truck.x + 150 * dt : 70; if (truck.x >= 70) truck.state = BIL_PARKED; }
+	else if (truck.state == BIL_PARKED)
+	{
+		int busy = 0, i;
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->role == ROLL_BUD) busy++;
+		if (h < 11.5) { double r = s_rng(BUD_); if (busy < 3 && r < 0.03 * pace(h) * dt) spawnCourier(); }
+		if (h >= 12 && busy == 0) truck.state = BIL_OUT;
+	}
+	else if (truck.state == BIL_OUT) { truck.x -= 150 * dt; if (truck.x < -300) truck.finns = 0; }
+}
+
+/* ---------- de boende ---------- */
+/* go i rutinen: -1 = out, -2 = home, annars en våning (roof) */
+#define GO_OUT (-1)
+#define GO_HOME (-2)
+
+static void steg(Person *p, double at, int go, const char *why)
+{
+	Rutinsteg *r = &p->sched[p->nsched++];
+	r->at = at; r->go = go; r->why = why; r->done = 0;
+}
+
+static void routine(Person *p, const char *type)
+{
+	int roof = floorWithTag(TAG_ROOF);
+	Strom *L = LI_;
+	p->nsched = 0;
+	if (strcmp(type, "worker") == 0)
+	{
+		double a, b;
+		p->wake = s_rand(L, 6.2, 6.8); p->sleepAt = s_rand(L, 22.5, 23.5);
+		a = s_rand(L, 7, 8.3); b = s_rand(L, 16.5, 18.3);
+		steg(p, a, GO_OUT, "Till jobbet"); steg(p, b, GO_HOME, "Hem fr\214n jobbet");
+		if (s_rng(L) < 0.35)
+		{
+			double c = s_rand(L, 18.6, 19.2), d = s_rand(L, 19.4, 19.9);
+			steg(p, c, roof, "Kv\212llssol p\214 takterrassen"); steg(p, d, GO_HOME, "Hem fr\214n takterrassen");
+		}
+	}
+	else if (strcmp(type, "child") == 0)
+	{
+		double a, b, c, d;
+		p->wake = s_rand(L, 6.6, 7); p->sleepAt = s_rand(L, 19.8, 20.3);
+		a = s_rand(L, 7.4, 7.8); b = s_rand(L, 15, 15.5); c = s_rand(L, 16, 16.8); d = s_rand(L, 17.5, 18);
+		steg(p, a, GO_OUT, "Till skolan"); steg(p, b, GO_HOME, "Hem fr\214n skolan");
+		steg(p, c, roof, "Leker p\214 takterrassen"); steg(p, d, GO_HOME, "Middag!");
+	}
+	else if (strcmp(type, "student") == 0)
+	{
+		double a, b, c, d;
+		p->wake = s_rand(L, 8.3, 9); p->sleepAt = s_rand(L, 25.5, 27.5);
+		a = s_rand(L, 9.3, 10.5); b = s_rand(L, 15.5, 17); c = s_rand(L, 21, 22); d = s_rand(L, 24, 25.5);
+		steg(p, a, GO_OUT, "Till f\232rel\212sningen"); steg(p, b, GO_HOME, "Hem fr\214n skolan");
+		steg(p, c, GO_OUT, "Ut och festar"); steg(p, d, GO_HOME, "Hem fr\214n festen");
+	}
+	else if (strcmp(type, "pensioner") == 0)
+	{
+		double a, b, c, d;
+		p->wake = s_rand(L, 6.5, 7.2); p->sleepAt = s_rand(L, 21, 22);
+		a = s_rand(L, 10, 10.8); b = s_rand(L, 11.5, 12.2); c = s_rand(L, 14, 14.5); d = s_rand(L, 15, 15.6);
+		steg(p, a, GO_OUT, "Handlar p\214 torget"); steg(p, b, GO_HOME, "Hem med matkassarna");
+		steg(p, c, roof, "Vattnar tomaterna p\214 taket"); steg(p, d, GO_HOME, "Eftermiddagskaffe hemma");
+	}
+	else if (strcmp(type, "vd") == 0)
+	{
+		double a, b;
+		p->wake = s_rand(L, 5.9, 6.2); p->sleepAt = s_rand(L, 23.2, 24);
+		a = s_rand(L, 6.5, 7); b = s_rand(L, 20, 21);
+		steg(p, a, GO_OUT, "Tidigt frukostm\232te p\214 stan"); steg(p, b, GO_HOME, "Hem efter en l\214ng dag");
+	}
+	else if (strcmp(type, "artist") == 0)
+	{
+		double a, b, c, d;
+		p->wake = s_rand(L, 10.5, 11.5); p->sleepAt = s_rand(L, 26.5, 28);
+		a = s_rand(L, 12.5, 13); b = s_rand(L, 14, 14.5); c = s_rand(L, 21.5, 22.5); d = s_rand(L, 24.5, 26);
+		steg(p, a, roof, "Skissar utsikten fr\214n taket"); steg(p, b, GO_HOME, "Tillbaka till ateljén");
+		steg(p, c, GO_OUT, "Vernissage p\214 stan"); steg(p, d, GO_HOME, "Hem fr\214n vernissagen");
+	}
+	else { p->wake = 7; p->sleepAt = 23; }
+	/* ev.sort((a, b) => a.at - b.at): stabil insättningssortering */
+	{
+		int i, j;
+		for (i = 1; i < p->nsched; i++)
+		{
+			Rutinsteg x = p->sched[i];
+			for (j = i; j > 0 && p->sched[j - 1].at > x.at; j--) p->sched[j] = p->sched[j - 1];
+			p->sched[j] = x;
+		}
+	}
+}
+
+const Plats *homeSpot(Person *p)
+{
+	const Platslista *l = &platser[p->home];
+	const Plats *mine[16], *want[16];
+	int nm = 0, nw = 0, i;
+	for (i = 0; i < l->n; i++) if (l->p[i].apt == p->apt) mine[nm++] = &l->p[i];
+	for (i = 0; i < nm; i++)
+	{
+		long o = occOf(mine[i]);
+		if (!!mine[i]->bed == !!p->sleeping && (o == 0 || o == p->id)) want[nw++] = mine[i];
+	}
+	return nw ? want[s_pick(LI_, nw)] : mine[s_pick(LI_, nm)];
+}
+
+/* hushållen per bostadsvåning: [vänster lägenhet, höger lägenhet] */
+static const char *const HUSHALL[3][2][3] = {
+	{ { "worker:bil", "worker", "child" }, { "student", 0, 0 } },
+	{ { "pensioner", 0, 0 }, { "worker:bil", "worker", 0 } },
+	{ { "vd:bil", 0, 0 }, { "artist", 0, 0 } },
+};
+
+static void makeResidents(void)
+{
+	int homes[V_FLOORS], nh = 0, i, apt, m, f;
+	for (f = 0; f < V_FLOORS; f++) if (vaningsdata[f].tags & TAG_HOME) homes[nh++] = f;
+	for (i = 0; i < 3; i++)
+	{
+		if (i >= nh) continue;
+		f = homes[i];
+		for (apt = 0; apt < 2; apt++)
+			for (m = 0; m < 3 && HUSHALL[i][apt][m]; m++)
+			{
+				const char *def = HUSHALL[i][apt][m];
+				static char typer[32][16];
+				static int ntyper;
+				char *typ = typer[ntyper++ % 32];
+				const char *kolon = strchr(def, ':');
+				Person *p = makePerson(SORT_RES, f, 0, 0);
+				const Plats *s;
+				size_t n = kolon ? (size_t)(kolon - def) : strlen(def);
+				memcpy(typ, def, n); typ[n] = 0;
+				p->home = f; p->apt = apt; p->rtype = typ; p->child = strcmp(typ, "child") == 0; p->goal = f; p->dest = f;
+				castResident(p);
+				routine(p, typ);
+				p->why = "Hemma";
+				p->sleeping = 1;
+				if (kolon) { p->hasCar = 1; arriveByCar(p, 1); }
+				p->floor = f;
+				s = homeSpot(p);
+				p->spot = s; setOcc(s, p->id); p->x = s->x; p->state = P_OFFICE; p->timer = s_rand(LI_, 1, 5);
+				p->face = s->face ? s->face : 1;
+				S.people[S.npeople++] = p;
+			}
+	}
+}
+
+void resNext(Person *p, double h, Nasta *n)
+{
+	int i, shouldSleep;
+	const Plats *s;
+	n->ok = 0;
+	if (p->moving && movingResNext(p, n))
+	{
+		for (i = 0; i < p->nsched; i++) if (p->sched[i].at <= h) p->sched[i].done = 1;
+		return;
+	}
+	for (i = 0; i < p->nsched; i++)
+	{
+		Rutinsteg *ev = &p->sched[i];
+		if (ev->done || ev->at > h) continue;
+		ev->done = 1;
+		if (ev->go == GO_OUT) { p->sleeping = 0; n->ok = 1; n->f = p->exitFloor; n->why = ev->why; n->leaving = -1; return; }
+		if (ev->go == GO_HOME) { if (p->floor != p->home) { n->ok = 1; n->f = p->home; n->why = ev->why; n->leaving = -1; } return; }
+		if (ev->go >= 0 && (floorOpen(ev->go, h) || vaningsdata[ev->go].tags & TAG_ROOF) && p->floor != ev->go)
+		{ n->ok = 1; n->f = ev->go; n->why = ev->why; n->leaving = -1; }
+		return;
+	}
+	if (p->floor != p->home) return;
+	shouldSleep = h >= p->sleepAt || h < p->wake;
+	if (shouldSleep != !!p->sleeping) p->sleeping = (char)shouldSleep;
+	s = homeSpot(p);
+	if (s != p->spot)
+	{
+		if (p->spot && occOf(p->spot) == p->id) setOcc(p->spot, 0);
+		p->spot = s; setOcc(s, p->id); p->x = s->x; p->face = s->face ? s->face : 1;
+	}
+}
+
+static void awayTick(Person *p)
+{
+	int i;
+	const Rutinsteg *ev = 0;
+	if (hour() < p->returnAt) return;   /* (vid brand släpps ingen in: STEG 4) */
+	for (i = 0; i < p->nsched; i++) if (!p->sched[i].done && p->sched[i].go == GO_HOME) { ev = &p->sched[i]; p->sched[i].done = 1; break; }
+	p->floor = V_LOBBY; p->exitFloor = V_LOBBY; p->x = -30 - s_rand(LI_, 0, 20);
+	setTripDefault(p, p->home, ev ? ev->why : "Hem");
+	if (p->hasCar && !arriveByCar(p, 0)) p->exitFloor = V_LOBBY;
+}
+
+/* ---------- VIP-besök med helikopter ---------- */
+typedef struct { double at; int goal; char done; } Vipbesok;
+static Vipbesok vip[2];
+static int nvip;
+static struct { int finns, state; double y; int besok; } heli;
+enum { HELI_LAND, HELI_PARKED, HELI_LEAVE };
+
+static void spawnVips(Vipbesok *v)
+{
+	int i;
+	for (i = 0; i < 3; i++)
+	{
+		Person *p = makePerson(SORT_VIS, V_ROOF, 470 - i * 26, 0);
+		p->vip = 1; p->exitFloor = V_ROOF;
+		if (i == 0) { (void)s_pick(LI_, 5); p->look.tie = 1; p->look.shirt = 0x1b1033; }   /* pick(VIP_NAMES) */
+		else { p->look.acc = 3; p->look.shirt = 0x2b2d6e; }
+		setTripDefault(p, v->goal, 0);
+		S.people[S.npeople++] = p;
+	}
+	S.stats.vips++;
+}
+
+static void heliTick(double dt)
+{
+	double h = hour();
+	int i;
+	if (!heli.finns)
+	{
+		for (i = 0; i < nvip; i++)
+			if (!vip[i].done && h >= vip[i].at) { vip[i].done = 1; heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = i; break; }
+		return;
+	}
+	if (heli.state == HELI_LAND)
+	{
+		heli.y = heli.y + 90 * dt < 0 ? heli.y + 90 * dt : 0;
+		if (heli.y >= 0) { heli.state = HELI_PARKED; spawnVips(&vip[heli.besok]); }
+	}
+	else if (heli.state == HELI_PARKED)
+	{
+		int nagon = 0;
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->vip) nagon = 1;
+		if (!nagon) heli.state = HELI_LEAVE;
+	}
+	else if (heli.state == HELI_LEAVE) { heli.y -= 110 * dt; if (heli.y < -300) heli.finns = 0; }
+}
+
+void lifeReset(void)
+{
+	int bank = floorWithTag(TAG_BANK), law = floorWithTag(TAG_LAW), off[V_FLOORS];
+	officeFloors(off);
+	nbilar = 0; nextAutoId = 1; truck.finns = 0; heli.finns = 0;
+	vip[0].at = s_rand(LI_, 10.8, 11.6); vip[0].goal = bank >= 0 ? bank : off[0]; vip[0].done = 0;
+	vip[1].at = s_rand(LI_, 15, 15.8); vip[1].goal = law >= 0 ? law : off[0]; vip[1].done = 0;
+	nvip = V_ROOF < 0 ? 0 : 2;
+	makeResidents();
+}
+
+void lifeTick(double dt)
+{
+	int i;
+	autoTick(dt);
+	if (V_DOCK >= 0) truckTick(dt);
+	if (V_ROOF >= 0) heliTick(dt);
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_AWAY) awayTick(S.people[i]);
+}

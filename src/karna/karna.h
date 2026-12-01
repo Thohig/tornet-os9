@@ -1,0 +1,274 @@
+/*
+ * Kärnan: simuleringens tillstånd, personer och hissar (state.js, people.js, elevators.js).
+ *
+ * Fälten heter som i JS (p.waitStart = p->waitStart), så att koden går att jämföra rad för rad.
+ * JS-fält som kan saknas (undefined) är NaN här när de är tal (NaN och undefined beter sig lika i < > och ===),
+ * och SAKNAS (-9999) när de är våningar eller index. Sanningsvärden som saknas är 0, som undefined är falskt.
+ * Text som bara visas (pev, log, why) skrivs inte än; den kommer i steg 5. Där JS drar slumptal i en text
+ * (pick ur en lista) dras de här också, så att slumpströmmarna håller takten.
+ */
+#ifndef KARNA_H
+#define KARNA_H
+
+#include "data.h"
+#include "slump.h"
+#include "tid.h"
+
+#define SAKNAS (-9999)
+#define UNDEF (__builtin_nan(""))
+#define DEF(x) ((x) == (x))          /* inte NaN */
+#define INF 1e300
+
+#define MAXFOLK 600                   /* personer som någonsin finns samtidigt (S.people) */
+#define MAXRUTT 24
+
+/* ---------- personens tillstånd (p.state) ---------- */
+enum {
+	P_TOQUEUE, P_WAIT, P_BOARDING, P_RIDE, P_EXITING, P_STAIRS, P_INSTAIRS, P_OFFICE, P_AWAY, P_INCAR, P_PLATFORM, P_ASSEMBLY,
+	P_GONE,   /* (tog tåget: död och borttagen samma steg) */
+	P_ANTAL
+};
+extern const char *const p_lagen[P_ANTAL];
+
+/* ---------- hissens tillstånd ---------- */
+enum { H_IDLE, H_MOVING, H_DOORS };
+enum { D_INGEN, D_OPENING, D_OPEN, D_CLOSING };          /* doorPhase (null = D_INGEN) */
+enum { M_NORMAL, M_RECALL, M_LOCKED, M_RESCUE, M_DEAD, M_LIFT, M_BROKEN, M_SERVICE, M_SNAPPED };
+enum { T_INGEN, T_STOP, T_HALT, T_PARK, T_RECALL, T_RESCUE };   /* targetKind */
+extern const char *const h_lagen[3];
+
+/* last som personen bär (Cargo) */
+enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, LAST_VERKTYGSLADA, LAST_PIZZA,
+	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET };
+typedef struct { int kind; double kg; } Last;
+
+/* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
+typedef struct { Plats p; char aktiv; } Egenplats;
+
+/* en rast i personalens schema (CrewBreak) */
+typedef struct { double at, len; int where; const char *why; char done; } Personalrast;
+
+/* en händelse i en boendes dygnsrutin (RoutineEv) */
+typedef struct { double at; int go; const char *why; char done; } Rutinsteg;
+
+struct Hiss;
+
+typedef struct Person {
+	long id; const char *name; char namn[24]; int kind;
+	int floor; double x, tx; int dest, goal; int dir; int state; double timer; char dead;
+	double waitStart, waited; int mood; int face; double walkPhase, speedMul, depth;
+	Utseende look;
+	struct Hiss *car; int assigned; char leaving; double rideStart;
+	const Plats *spot; Egenplats egen;
+	const char *why; int trips; double totalWait, totalRide;
+	double patience, kg; Last cargo; int exitFloor; double fit; int space; char polite;
+	/* valfria (undefined i JS) */
+	int role; const char *title, *task; char vip, child; int quirk; int cast; int crewId;
+	char onBreak; double breakUntil; const char *breakWhy; int breakWhere; int breakF;
+	int nbreaks; Personalrast breaks[8];
+	char offDuty, shiftEnd, overtime; int homeSpot; double watch;
+	int home, apt; const char *rtype; double wake, sleepAt; char sleeping; int nsched; Rutinsteg sched[16];
+	double returnAt; char hasCar; int autoId; char movedOut;
+	double leaveAt, lunchAt; char lunched; double backAt; int cups;
+	int bank; double fixAt; int avoid; long kickedE, kickedTrip; long crowdSkipE, crowdSkipTrip; char keepWait;
+	double etaAt, lastWait, retypeAt; long seenBy[16]; /* seenBy[e] = trips + 1 (0 = aldrig) */
+	int offCar, offAt; int deck; char fromUpper, escalator; double escT; char hurry, moving;
+	char stairsByChoice, viaStairs; double nearX;
+	char toTrain, fromTrain; double boardAt;
+	char evac; int evacFrom; char evacBack, smoked, ff, ffStairs;
+	double trapT; char trapNoted; double darkNoted; char noLiftNoted, angryNoted, collapsed;
+	int job; double workT; char extra; int route[MAXRUTT], nroute; int ri;
+	char medic, mover, loader; int item; char rescue; int ropeF;
+	char guide, tour, guest, touring; int keys; char robber, caught, hostage, hero;
+	const char *sayLater; double sayUntil; int gripes; double talkedInc;
+	char party, cake; Last partyBag;
+	int dutyKind; int dutyF; /* duty (crew.js): DUTY_INGEN = ingen */
+	char jour, gondola, dog, chase;
+} Person;
+
+/* en hämtning: personer på våningen f (korgens läge) som ska åt hållet d (e.pick['3u']) */
+typedef struct { int f, d, n; } Hamtning;
+
+typedef struct Hiss {
+	int id; const Hissdata *def; const char *name;
+	double pos, v; int dir;
+	Hamtning pick[64]; int npick;                 /* i insättningsordning, som nycklarna i ett JS-objekt */
+	unsigned long serves, stops, upper;           /* bitmasker över våningarna */
+	int minF, maxF, home, group; double ratedKg; char deck2, freight, express, facade; int terraceF;
+	char liftWant; int state, doorPhase; double door, dwell, dwellNeed; int floor;
+	Person *passengers[64]; int npass; int reserved;
+	int carCalls[24], ncarCalls;                  /* i insättningsordning, som ett Set */
+	int parkTarget; double idleTime;              /* parkTarget SAKNAS = null */
+	double distance; long trips; int lastOff, lastOn; int target, targetKind; double fullFlash;
+	int mode; char off, hijack; int rs; int rescueTarget;
+	char snapNext; double wear, wearTrips, wearDist; char hasFault;
+	char hold; double homeT; long techId; char breakNext; double serviceNeed, kw, kwh; int cap;
+	double heat; char hot, fan; double level, lvKg; char windLock, wetLock, serviceAsap, indep, medicHold;
+	int outWas; char vipLock, sleep, zoneLock, creak; double restartAt; char ffCar; double hotT0; char trapNext;
+	double overloadFlash, resKg, pickKg; char panoNext; double bounce; char stormFault;
+	double sleepT, fightAt; char fought; int deckN[2]; char deckFull[2]; double stumbleNoted; char stuck;
+	long heldTrip, politeTrip, skipTrip, closeTrip; char carCallStop;
+} Hiss;
+
+/* dygnets siffror (newStats), de som simuleringen räknar en lugn dag */
+typedef struct {
+	long served; double waitSum; long waitN; double waitMax, rideSum; long rideN; long angry;
+	long stairs, transfers, overloads, carsIn, deliveries, vips, wrongPress, ghostStops;
+	long crowdSkips, closePresses, stumbles, doorFights, upperDeck, escalator, stairsChoice, learnedParks;
+	long trains, trainIn, trainOut, moves, moveLoads, relevels, heatStops, gripes, cups, holds, chats, serviced;
+	double energy, energyRun, regen, downSec;
+	double etaErr, etaAbs; long etaN;
+} Siffror;
+
+/* ett schemalagt tillfälle (S.sched): kvällspersonalen, stamgästerna, husets personal */
+enum { SK_STADARE, SK_VAKTMASTARE, SK_NATTDJ, SK_VAKTARE, SK_NATTEKNIKER, SK_PIZZA, SK_SERVERLARM, SK_STAMGAST, SK_PERSONAL };
+typedef struct { double at; int vad, arg; char done; } Schemapost;
+
+typedef struct {
+	double t, clock; long day; unsigned long seed; long nextId;
+	int strategy; int incLevel; int mistakes; int maint; char chiefOn, chiefStrat;
+	Person *people[MAXFOLK]; int npeople;
+	Hiss elevators[HISSAR];
+	Schemapost sched[64]; int nsched;
+	double wakeAt, reoptT; char summaryShown;
+	char power; int peakMode;
+	Siffror stats;
+	double learnToday[24][V_FLOORS], learnMem[24][V_FLOORS]; char hasLearnToday, hasLearnMem;
+	int occ[V_FLOORS][32];                        /* S.occ: personens id per plats (0 = ledig) */
+	double weatherTemp, weatherCold;
+} Tillstand;
+
+extern Tillstand S;
+
+enum { STRAT_SMART, STRAT_PEAK, STRAT_ECO, STRAT_NEAREST, STRAT_RANDOM, STRAT_BUTTONS };
+enum { RUSH_INGEN, RUSH_UPP, RUSH_NED, RUSH_LUNCH };
+
+double hour(void);
+void newSim(unsigned long seed);   /* ett lugnt dygn: Smart, slumpen av, inga felknappar, ingen nattservice */
+void step(double dt);
+
+/* nästa mål (decideNext, roleNext, crewNext …): ok = 0 är null i JS; leaving -1 = standardvärdet i setTrip */
+typedef struct { int ok, f, leaving; const char *why; } Nasta;
+#define NASTA_INGEN(n) ((n)->ok = 0)
+
+/* ---------- people.c ---------- */
+Person *makePerson(int kind, int floor, double x, Strom *G);
+Person *makePersonBlank(int kind, int floor, double x);   /* blankPerson: drar inga slumptal */
+void setTrip(Person *p, int goal, const char *why, int leaving);
+void setTripDefault(Person *p, int goal, const char *why);   /* leaving = goal === p.exitFloor */
+void updatePerson(Person *p, double dt);
+void arriveOnFloor(Person *p);
+void toStairs(Person *p, const char *why);
+int legDest(int from, int goal, Person *p);
+int liftsAvailable(void);
+int elevatorAllows(const Hissdata *d, Person *p);
+double queueSpot(int f);
+void gotoSpot(Person *p, int f);
+void releaseSpot(Person *p);
+Person *spawnEmployee(double trainX);    /* NaN = genom entrén */
+Person *spawnVisitor(int floor, double x, int dest, const char *why);
+Person *spawnStaff(int role, int extra);
+void spawnPizza(void);
+void spawnDogOwner(void);
+void rerouteStranded(void);
+void withCargo(Person *p, int kind);
+void capTimer(Person *p);
+double personKg(Person *p);
+int keyed(Person *p);
+int prio(Person *p);
+
+void folk_init(void);
+void exitDone(Person *p);
+int platsIndex(const Plats *s, int *f, int *i);   /* platsens våning och index i SPOTS, 0 om den är tillfällig */
+long occOf(const Plats *s);                        /* personens id på platsen, 0 = ledig */
+void setOcc(const Plats *s, long id);
+int floorOpen(int f, double h);
+int officeFloors(int *ut);                         /* OFFICE_FLOORS */
+int openFloors(double h, int *ut);
+
+/* ---------- liv.c (life.js) ---------- */
+int arriveByCar(Person *p, int parked);
+void leaveBuilding(Person *p);
+void backFromAssembly(Person *p);
+int fireReturn(Person *p);
+void resNext(Person *p, double h, Nasta *n);
+const Plats *homeSpot(Person *p);
+int autoPlats(int autoId, int *floor, double *x);  /* bilens våning och x, 0 om den är borta */
+int moveOn(void);                                   /* flyttdagen pågår (S.move.state === 'on') */
+void lifeReset(void);
+void lifeTick(double dt);
+
+/* ---------- personal.c (crew.js) ---------- */
+#define CREW_LOOK 3
+const Plats *crewSpot(Person *p, int f);
+void crewNext(Person *p, double h, Nasta *n);
+const Plats *dutySpot(Person *p, int f);
+void dutyNext(Person *p, Nasta *n);
+void crewStart(void);
+void crewArrivals(void);                           /* lägger personalens ankomster i S.sched */
+Person *spawnCrew(int i, int atStart, int from);
+
+/* ---------- besok.c (visits.js), tag.c (train.js), takskena.c (hoist.js), chef.c (chief.js) ---------- */
+double moverTimer(Person *p);
+int moveBoard(Hiss *e, Person *p);
+int movingResNext(Person *p, Nasta *n);
+int sysRole(Person *p, double h, Nasta *n);        /* 1 = rollen sköts av ett delsystem (tekniker, flyttgubbe …) */
+void visitsReset(void);
+void visitsTick(double dt);
+void trainReset(void);
+void trainTick(double dt);
+double trainShare(void);
+void hoistReset(void);
+void hoistTick(double dt);
+void chiefReset(void);
+void chiefTick(double dt);
+
+/* ---------- hissar.c ---------- */
+void makeElevator(Hiss *e, int i);
+void updateElevator(Hiss *e, double dt);
+void releaseCalls(Hiss *e);
+int posOf(Hiss *e, int f);
+int deckOf(Hiss *e, int f);
+int carCallsHas(Hiss *e, int f);
+void carCallsAdd(Hiss *e, int f);
+void carCallsDelete(Hiss *e, int f);
+void kickOff(Hiss *e, Person *p);
+double shaftCX(int i);
+
+/* ---------- styrning.c ---------- */
+void rebuildPicks(void);
+int assignedTo(Hiss *e, int f, int d);
+int pickTotal(Hiss *e);
+int stopFloors(Hiss *e, int *ut);
+int aheadOf(Hiss *e, int f, int d);
+double loadKg(Hiss *e);
+int slotsFull(Hiss *e);
+int isFull(Hiss *e);
+int canTake(Hiss *e, Person *p);
+int allowedPos(Hiss *e, int g);
+int allowedDest(Hiss *e, Person *p);
+int benched(Hiss *e);
+int outReason(Hiss *e);
+int operational(Hiss *e);
+int servesNow(Hiss *e, Person *p);
+int outLong(Hiss *e);
+int costBased(void);
+int allowed(int f);
+int inFireZone(int f);
+void requestRide(Person *p);
+void dispatchPerson(Person *p);
+void reoptimize(void);
+void maybePark(Hiss *e);
+double eta(Hiss *e, int f, int d);
+double peakHold(Hiss *e, int f);
+void etaOutcome(Person *p);
+void learnBlend(void);
+void emptyLearn(void);
+int trafficMode(double h);
+
+/* ---------- hjälp ---------- */
+int sgn(double x);
+long jsround(double x);
+void log_(void);   /* (loggen kommer i steg 5) */
+
+#endif

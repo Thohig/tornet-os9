@@ -1,0 +1,222 @@
+/*
+ * Stamgästerna (cast.js): Gunnar, Doris, Kurt, Fia, Majken, Lill-Olle och Pizza-Pelle med sina egenheter.
+ * Replikerna väljs med pick() som i JS, så att slumpströmmen 'repliker' håller takten; texten sparas till
+ * steg 5, då den visas.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "drift.h"
+
+static Strom *RE_;                        /* stream('repliker') */
+
+void stamgaster_init(void) { if (!RE_) RE_ = strom("repliker"); }
+
+static const Repliker *rader(int stamgast, int nyckel)
+{
+	int i;
+	for (i = 0; i < REPLIKLISTOR; i++)
+		if (repliker[i].stamgast == stamgast && repliker[i].nyckel == nyckel) return &repliker[i];
+	return 0;
+}
+
+/* speak: pratbubblan syns i 8 s */
+static void speak(Person *p, const char *text) { (void)text; p->sayUntil = S.t + 8; }
+
+void say(Person *p, int nyckel, int later)
+{
+	const Repliker *r;
+	const char *text;
+	if (p->cast < 0) return;
+	r = rader(p->cast, nyckel);
+	if (!r) return;
+	text = r->rad[s_pick(RE_, r->n)];
+	if (later) { p->sayLater = text; return; }
+	speak(p, text);
+}
+
+void flushSay(Person *p) { if (p->sayLater) { speak(p, p->sayLater); p->sayLater = 0; } }
+
+/* namnen på stamgästerna (delarna i "Pizza-Pelle", "Lill-Olle") och personalen får ingen annan bära */
+int namnUpptaget(const char *namn)
+{
+	int i;
+	for (i = 0; i < STAMGASTER; i++)
+	{
+		const char *s = stamgaster[i].namn;
+		size_t n = strlen(namn);
+		while (*s)
+		{
+			size_t k = strcspn(s, "- ");
+			if (k == n && strncmp(s, namn, n) == 0) return 1;
+			s += k;
+			if (*s) s++;
+		}
+	}
+	for (i = 0; i < PERSONAL; i++) if (strcmp(personal[i].namn, namn) == 0) return 1;
+	return 0;
+}
+
+static void castify(Person *p, int c)
+{
+	const Stamgast *s = &stamgaster[c];
+	p->name = s->namn; p->cast = c; p->quirk = s->quirk; p->title = s->titel;
+	p->look = s->look;
+	if (s->speed != 1 && s->speed) p->speedMul = s->speed;
+}
+
+static int harLevande(int c)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->cast == c && !S.people[i]->dead) return 1;
+	return 0;
+}
+
+static int arKontor(int f) { return (vaningsdata[f].tags & TAG_OFFICE) != 0; }
+
+void spawnCast(int c)
+{
+	const Stamgast *s = &stamgaster[c];
+	const Platslista *pl;
+	Person *p;
+	int i;
+	if (harLevande(c)) return;
+	p = makePerson(SORT_EMP, V_LOBBY, -30, 0);
+	castify(p, c);
+	p->home = s->home;
+	if (p->home < 0 || !arKontor(p->home)) return;   /* (JS skapar personen men lägger aldrig in den) */
+	pl = &platser[p->home];
+	p->homeSpot = SAKNAS;
+	for (i = 0; i < pl->n; i++) if (pl->p[i].staff) { p->homeSpot = i; break; }
+	p->leaveAt = s->leaveAt; p->lunchAt = s->lunchAt; p->lunched = 0; p->cups = 0;
+	if (p->look.acc == 1) { p->cargo.kind = LAST_PORTFOLJ; p->cargo.kg = 3; }
+	setTripDefault(p, p->home, 0);
+	S.people[S.npeople++] = p;
+}
+
+void castSchedule(void)
+{
+	int i;
+	for (i = 0; i < STAMGASTER; i++)
+		if (stamgaster[i].kind == SORT_EMP)
+		{
+			Schemapost *e = &S.sched[S.nsched++];
+			e->at = stamgaster[i].at; e->vad = SK_STAMGAST; e->arg = i; e->done = 0;
+		}
+}
+
+void castResident(Person *p)
+{
+	int i;
+	for (i = 0; i < STAMGASTER; i++)
+	{
+		int k, finns = 0;
+		if (!p->rtype || strcmp(stamgaster[i].resident, p->rtype) != 0) continue;
+		for (k = 0; k < S.npeople; k++) if (S.people[k]->cast == i) finns = 1;
+		if (finns) continue;
+		castify(p, i);
+		return;
+	}
+}
+
+void castPizza(Person *p)
+{
+	int i;
+	if (!p) return;
+	for (i = 0; i < STAMGASTER; i++)
+		if (stamgaster[i].quirk == EGEN_PIZZA) { castify(p, i); say(p, REPLIK_ARRIVE, 1); return; }
+}
+
+static const double GRIPE_AT[3] = { 15, 35, 60 };
+void castWaitTick(Person *p)
+{
+	int n;
+	if (p->quirk != EGEN_GNALL) return;
+	n = p->gripes;
+	if (n < 3 && p->waited > GRIPE_AT[n])
+	{
+		p->gripes = n + 1; S.stats.gripes++;
+		say(p, REPLIK_WAIT, 0);
+		if (n == 2) p->mood = 2;
+	}
+}
+
+void castBoard(Person *p, Hiss *e)
+{
+	if (p->quirk == EGEN_GNALL && p->gripes > 0) say(p, REPLIK_BOARD, 0);
+	p->gripes = 0;
+	if (p->quirk == EGEN_PRATIG)
+	{
+		Person *others[64];
+		int n = 0, i;
+		for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) others[n++] = e->passengers[i];
+		if (!n || s_rng(RE_) > 0.7) return;
+		(void)others[s_pick(RE_, n)];
+		S.stats.chats++;
+		say(p, REPLIK_CHAT, 0);
+	}
+	if (p->quirk == EGEN_BUS && s_rng(RE_) < 0.4) say(p, REPLIK_RIDE, 0);
+}
+
+int alwaysStairs(Person *p) { return p->quirk == EGEN_TRAPPA; }
+
+int castNext(Person *p, double h, int *mal)
+{
+	if (p->quirk != EGEN_KAFFE || p->floor != p->home || h >= 17.5 || !floorOpen(V_CAFE, h) || !floorOpen(V_CAFE, h + 1.2)
+		|| s_rng(RE_) > 0.55) return 0;
+	p->cups++; S.stats.cups++;
+	say(p, REPLIK_COFFEE, 1);
+	*mal = V_CAFE;
+	return 1;
+}
+
+double doorHold(Hiss *e, int f)
+{
+	Person *doris = 0;
+	int i, nagon = 0;
+	if (e->heldTrip == e->trips || (!e->npass && !e->reserved)) return 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->quirk == EGEN_DORR && p->car == e && (p->state == P_RIDE || p->state == P_BOARDING)) { doris = p; break; }
+	}
+	if (!doris) return 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *q = S.people[i];
+		if (q->state == P_TOQUEUE && q->floor == f && q != doris) { nagon = 1; break; }
+	}
+	if (!nagon) return 0;
+	e->heldTrip = e->trips; S.stats.holds++;
+	say(doris, REPLIK_HOLD, 0);
+	return 2.5;
+}
+
+double politeHold(Hiss *e, int f)
+{
+	Person *p = 0;
+	int i, nagon = 0;
+	double cx;
+	if (e->heldTrip == e->trips || e->politeTrip == e->trips || !e->npass) return 0;
+	for (i = 0; i < e->npass; i++)
+	{
+		Person *q = e->passengers[i];
+		if (q->polite && q->state == P_RIDE && q->cast < 0) { p = q; break; }
+	}
+	cx = shaftCX(e->id);
+	if (p)
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *q = S.people[i];
+			if (q->state == P_TOQUEUE && q->floor == f && fabs(q->x - cx) < 220) { nagon = 1; break; }
+		}
+	if (!p || !nagon) return 0;
+	e->politeTrip = e->trips;
+	if (s_rng(RE_) > 0.5) return 0;
+	e->heldTrip = e->trips; S.stats.holds++;
+	(void)s_pick(RE_, 3);   /* pick(HOLD_LINES) */
+	speak(p, 0);
+	return 1.5;
+}
+
+void incidentTalk(Person *p, Hiss *e) { (void)p; (void)e; /* efter en incident: STEG 4 */ }

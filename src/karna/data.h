@@ -18,6 +18,8 @@
 #define K_START_H 6.0
 #define K_END_H 30.0
 #define K_REF_SCALE 210.0
+#define K_GROUND_Y 1932.0
+#define K_FLOOR_H 112.0
 #define K_WAIT_X1 590.0
 #define K_STAIR_X 66.0
 #define K_TRAIN_X0 506.0
@@ -38,6 +40,9 @@
 #define V_LOBBY 3
 #define V_FLOORS 19
 #define V_TOP 18
+#define V_SEAM_F 11
+#define HAS_TOWER 1
+#define K_FLOOR_Y(f) (K_GROUND_Y - ((f) - V_LOBBY) * K_FLOOR_H)
 
 /* dygnets tempo (TEMPOS): från klockslag, till klockslag, spelsekunder per simuleringssekund */
 typedef struct { double from, to, scale; } Fas;
@@ -150,6 +155,14 @@ typedef struct {
 } Stamgast;
 #define STAMGASTER 7
 extern const Stamgast stamgaster[STAMGASTER];
+
+/* stamgästernas repliker (lines) */
+enum { REPLIK_INGEN = 0, REPLIK_TRAPPED = 1, REPLIK_AFTER_FIRE = 2, REPLIK_AFTER_POWER = 3, REPLIK_ROPE = 4, REPLIK_AFTER_PANO = 5, REPLIK_WAIT = 6, REPLIK_BOARD = 7, REPLIK_HOLD = 8, REPLIK_COFFEE = 9, REPLIK_STAIRS = 10, REPLIK_AFTER_STORM = 11, REPLIK_CHAT = 12, REPLIK_AFTER_CABLE = 13, REPLIK_BUTTONS = 14, REPLIK_RIDE = 15, REPLIK_ARRIVE = 16 };
+extern const char *const replik_namn[17];
+
+typedef struct { int stamgast, nyckel, n; const char *const *rad; } Repliker;
+#define REPLIKLISTOR 29
+extern const Repliker repliker[REPLIKLISTOR];
 
 /* flyttdagens bohag (BOHAG): storlek 0-3 = S, M, L, XL */
 typedef struct { const char *id, *namn; int storlek; double kg0, kg1; const char *sprite; char lang; } Bohag;

@@ -1,0 +1,458 @@
+/*
+ * Destinationsstyrningen (dispatch.js): hämtningarna (e.pick), kostnadsfunktionen, tilldelningen,
+ * omfördelningen och parkeringen. Smart är porterad; Rusning och Energisnål har sina grenar här men
+ * provas först när de jämförs med JS (steg 4). Summor räknas i samma ordning som i JS, så att flyttalen
+ * blir exakt lika.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "karna.h"
+#include "drift.h"
+
+static Strom *ST_;                        /* stream('styrning') */
+
+void styrning_init(void) { if (!ST_) ST_ = strom("styrning"); }
+
+#define EST_KG 75.0
+#define BOARD_S 0.6
+#define ALIGHT_S 0.25
+
+static int har(unsigned long mask, int f) { return f >= 0 && f < 32 && ((mask >> f) & 1); }
+
+int costBased(void) { return S.strategy == STRAT_SMART || S.strategy == STRAT_PEAK || S.strategy == STRAT_ECO; }
+
+/* ---------- hämtningarna ---------- */
+static void pickAdd(Hiss *e, int f, int d, int n)
+{
+	int i;
+	d = d > 0 ? 1 : -1;                     /* K(d): 'u' för d > 0, annars 'd' */
+	for (i = 0; i < e->npick; i++) if (e->pick[i].f == f && e->pick[i].d == d) { e->pick[i].n += n; return; }
+	e->pick[e->npick].f = f; e->pick[e->npick].d = d; e->pick[e->npick].n = n; e->npick++;
+}
+
+void rebuildPicks(void)
+{
+	int i, k;
+	for (k = 0; k < HISSAR; k++) { S.elevators[k].npick = 0; S.elevators[k].pickKg = 0; }
+	for (k = 0; k < HISSAR; k++)
+		if (S.elevators[k].deck2) { S.elevators[k].deckN[0] = S.elevators[k].deckN[1] = 0; }
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if ((p->state == P_RIDE || p->state == P_BOARDING) && p->car && p->car->deck2) p->car->deckN[p->deck]++;
+	}
+	for (k = 0; k < HISSAR; k++)
+		if (S.elevators[k].deck2)
+		{
+			S.elevators[k].deckFull[0] = S.elevators[k].deckN[0] >= K_CAP;
+			S.elevators[k].deckFull[1] = S.elevators[k].deckN[1] >= K_CAP;
+		}
+	/* (KNAPPAR: hallanropen – STEG 4) */
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		Hiss *e;
+		if (p->state != P_WAIT || p->assigned == SAKNAS) continue;
+		e = &S.elevators[p->assigned];
+		if (e->deck2 && e->deckFull[deckOf(e, p->floor)]) continue;
+		pickAdd(e, posOf(e, p->floor), p->dir, 1);
+		e->pickKg += EST_KG;
+	}
+}
+
+int assignedTo(Hiss *e, int f, int d)
+{
+	int i;
+	d = d > 0 ? 1 : -1;
+	for (i = 0; i < e->npick; i++) if (e->pick[i].f == f && e->pick[i].d == d) return e->pick[i].n > 0;
+	return 0;
+}
+
+int pickTotal(Hiss *e)
+{
+	int i, n = 0;
+	for (i = 0; i < e->npick; i++) n += e->pick[i].n;
+	return n;
+}
+
+/* new Set(carCalls) + våningarna i pick, i den ordningen och utan dubbletter */
+int stopFloors(Hiss *e, int *ut)
+{
+	int n = 0, i, k;
+	for (i = 0; i < e->ncarCalls; i++) ut[n++] = e->carCalls[i];
+	for (i = 0; i < e->npick; i++)
+	{
+		for (k = 0; k < n && ut[k] != e->pick[i].f; k++) ;
+		if (k == n) ut[n++] = e->pick[i].f;
+	}
+	return n;
+}
+
+int aheadOf(Hiss *e, int f, int d)
+{
+	int s[64], n = stopFloors(e, s), i;
+	for (i = 0; i < n; i++) if ((s[i] - f) * d > 0) return 1;
+	return 0;
+}
+
+double personKg(Person *p) { return p->kg + (p->cargo.kind ? p->cargo.kg : 0); }
+
+double loadKg(Hiss *e)
+{
+	double kg = e->resKg;
+	int i;
+	for (i = 0; i < e->npass; i++) kg += personKg(e->passengers[i]);
+	return kg;
+}
+
+int slotsFull(Hiss *e) { return e->npass + e->reserved >= e->cap; }
+int isFull(Hiss *e) { return slotsFull(e) || loadKg(e) >= e->ratedKg * K_FULL_LOAD; }
+
+/* ---------- vem får åka vad ---------- */
+static int needsFreight(Person *p) { return p->cargo.kind && p->cargo.kg >= 22; }
+static int balloonFreight(Person *p) { (void)p; return 0; /* firmafesten: STEG 4 */ }
+static int mayUseFreight(Person *p) { return needsFreight(p) || p->kind == SORT_STAFF || balloonFreight(p); }
+
+int elevatorAllows(const Hissdata *d, Person *p)
+{
+	if (p->medic || p->mover || (p->robber && !p->caught) || balloonFreight(p)) return d->freight;
+	return d->freight ? mayUseFreight(p) && !p->touring : !needsFreight(p);
+}
+
+/* går hissen både till personens våning och till målet på samma däck (e.legs)? */
+static int legsCover(Hiss *e, int a, int b)
+{
+	if (har(e->stops, a) && har(e->stops, b)) return 1;
+	return e->deck2 && har(e->upper, a) && har(e->upper, b);
+}
+
+int keyed(Person *p) { return p->vip || p->medic || p->mover || p->ff || p->rescue; }
+int prio(Person *p) { return p->vip || p->medic || p->rescue; }
+
+int canTake(Hiss *e, Person *p)
+{
+	return legsCover(e, p->floor, p->dest) && elevatorAllows(e->def, p) && (!e->indep || p->mover || p->medic || p->ff);
+	/* (sysBlocks och brandhissen: STEG 4) */
+}
+
+/* ---------- brand (STEG 4: S.fire saknas än, så allt är tillåtet) ---------- */
+int allowed(int f) { (void)f; return 1; }
+int inFireZone(int f) { (void)f; return 0; }
+int allowedPos(Hiss *e, int g) { return allowed(g) && (!e->deck2 || allowed(g + 1)); }
+int allowedDest(Hiss *e, Person *p) { return allowedPos(e, posOf(e, p->dest)); }
+
+/* ---------- tillgänglighet ---------- */
+enum { UT_INGEN, UT_MODE, UT_HOT, UT_WIND, UT_OFF, UT_HOLD, UT_LIFTWANT, UT_ZONE };
+int outReason(Hiss *e)
+{
+	if (e->mode != M_NORMAL) return UT_MODE + 100 * e->mode;
+	if (e->hot) return UT_HOT;
+	if (e->windLock) return UT_WIND;
+	/* (sysOut: kapad, blött schakt – STEG 4) */
+	if (e->off) return UT_OFF;
+	if (e->hold) return UT_HOLD;
+	if (e->liftWant) return UT_LIFTWANT;
+	if (e->zoneLock) return UT_ZONE;
+	return UT_INGEN;
+}
+int benched(Hiss *e) { return e->off || e->windLock || e->hot; }
+int operational(Hiss *e) { return S.power && !outReason(e) && !e->sleep; }
+int servesNow(Hiss *e, Person *p) { return !outReason(e) && !(e->vipLock && !prio(p)) && canTake(e, p); }
+int outLong(Hiss *e) { return e->mode == M_BROKEN || e->mode == M_SNAPPED || e->mode == M_SERVICE || e->hold || benched(e); }
+
+/* ---------- rusningen ---------- */
+int trafficMode(double h)
+{
+	if (h >= 7 && h < 10.3) return RUSH_UPP;
+	if (h >= 11.2 && h < 13.4) return RUSH_LUNCH;
+	if (h >= 15.8 && h < 18.6) return RUSH_NED;
+	return RUSH_INGEN;
+}
+double peakHold(Hiss *e, int f)
+{
+	(void)e; (void)f;
+	if (S.strategy != STRAT_PEAK) return 0;
+	return 0; /* Rusning: STEG 4 */
+}
+
+/* ---------- lärande parkering ---------- */
+static int learnBin(double h) { int b = (int)floor(h - 6); return b < 0 ? 0 : b > 23 ? 23 : b; }
+void emptyLearn(void) { memset(S.learnToday, 0, sizeof(S.learnToday)); S.hasLearnToday = 1; }
+void learnBlend(void)
+{
+	int b, f;
+	if (!S.hasLearnToday) return;
+	for (b = 0; b < 24; b++)
+		for (f = 0; f < V_FLOORS; f++)
+		{
+			double v = S.learnToday[b][f];
+			S.learnMem[b][f] = floor((S.hasLearnMem ? (S.learnMem[b][f] + v) / 2 : v) * 10 + 0.5) / 10;
+		}
+	S.hasLearnMem = 1;
+}
+static int learnedFloor(Hiss *e, double h)
+{
+	int b = learnBin(h), b2 = learnBin(h + 1), f, k, best = SAKNAS, s[64];
+	double bv = 1.5;
+	int covered[V_FLOORS];
+	if (!S.hasLearnMem) return SAKNAS;
+	memset(covered, 0, sizeof(covered));
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *o = &S.elevators[k];
+		if (o == e || o->group != e->group || o->npass || stopFloors(o, s)) continue;
+		f = o->parkTarget != SAKNAS ? o->parkTarget : (int)jsround(o->pos);
+		if (f >= 0 && f < V_FLOORS) covered[f] = 1;
+	}
+	for (f = 0; f < V_FLOORS; f++)   /* (e.stops är ett Set i stigande ordning, som stops i BUILDING) */
+	{
+		double v;
+		if (!har(e->stops, f) || covered[f] || !allowedPos(e, f)) continue;
+		v = S.learnMem[b][f] + 0.5 * S.learnMem[b2][f];
+		if (v > bv) { bv = v; best = f; }
+	}
+	return best;
+}
+static double demand(int f, double h)
+{
+	return S.hasLearnMem ? S.learnMem[learnBin(h)][f] + 0.5 * S.learnMem[learnBin(h + 1)][f] : 0;
+}
+
+/* ---------- ETA och kostnad ---------- */
+static double travelV(double dist, double v) { return dist <= 0.001 ? 0 : dist / v + (v / K_ACC) * 0.5; }
+static double etaV(Hiss *e) { return costBased() ? K_VMAX * windMul(e) * heatMul(e) : K_VMAX; }
+
+double eta(Hiss *e, int f, int d)
+{
+	int s[64], n, i, dir, ahead;
+	double load[V_FLOORS + 2], pos, v, t = 0, sum, ext;
+	f = posOf(e, f);
+	n = stopFloors(e, s);
+	for (i = 0; i < V_FLOORS + 2; i++) load[i] = 0;
+	for (i = 0; i < e->npick; i++) load[e->pick[i].f] = load[e->pick[i].f] + e->pick[i].n * BOARD_S;
+	for (i = 0; i < e->npass; i++) { int g = posOf(e, e->passengers[i]->dest); load[g] = load[g] + ALIGHT_S; }
+	pos = e->pos; v = etaV(e);
+	if (e->state == H_DOORS)
+	{
+		double r;
+		if (e->floor == f && e->doorPhase != D_CLOSING && (e->dir == d || e->dir == 0)) return 0;
+		if (e->doorPhase == D_CLOSING) t += e->door * K_DOOR_T;
+		else
+		{
+			r = (e->doorPhase == D_OPENING ? (1 - e->door) * K_DOOR_T : 0);
+			r = r + (e->dwellNeed - e->dwell > 0 ? e->dwellNeed - e->dwell : 0);
+			r = r + e->reserved * BOARD_S;
+			r = r + K_DOOR_T;
+			t += r;
+		}
+	}
+	dir = e->dir;
+	if (dir == 0 || n == 0) return t + travelV(fabs(f - pos), v);
+	ahead = (f - pos) * dir > 0.01 || (fabs(f - pos) <= 0.01 && e->state != H_MOVING);
+	if (ahead && d == dir)
+	{
+		sum = 0;
+		for (i = 0; i < n; i++) if ((s[i] - pos) * dir > 0.01 && (f - s[i]) * dir > 0.01) sum += K_STOP_COST + load[s[i]];
+		return t + travelV(fabs(f - pos), v) + sum;
+	}
+	ext = pos;
+	for (i = 0; i < n; i++) if ((s[i] - ext) * dir > 0) ext = s[i];
+	if (ahead && (f - ext) * dir > 0) ext = f;
+	sum = 0;
+	for (i = 0; i < n; i++) sum += K_STOP_COST + load[s[i]];
+	return t + travelV(fabs(ext - pos), v) + travelV(fabs(ext - f), v) + sum;
+}
+
+static double personCost(Hiss *e, Person *p)
+{
+	int s[64], n = stopFloors(e, s), i, a, b, lo, hi, mellan = 0, harB = 0, self, committed;
+	double c, kg, over, o2, extraTrip, crowd, hot;
+	c = eta(e, p->floor, p->dir);
+	a = posOf(e, p->floor); b = posOf(e, p->dest); lo = a < b ? a : b; hi = a < b ? b : a;
+	for (i = 0; i < n; i++) { if (s[i] > lo && s[i] < hi) mellan++; if (s[i] == b) harB = 1; }
+	c += travelV(hi - lo, etaV(e)) + mellan * K_STOP_COST * 0.7;
+	if (!harB) c += K_STOP_COST * 0.6;
+	self = p->assigned == e->id;
+	committed = e->npass + e->reserved + pickTotal(e) - (self ? 1 : 0);
+	kg = loadKg(e) + e->pickKg - (self ? EST_KG : 0) + EST_KG;
+	over = committed + 1 - e->cap;
+	o2 = (kg - e->ratedKg * K_FULL_LOAD) / 80;
+	if (o2 > over) over = o2;
+	if (over < 0) over = 0;
+	extraTrip = (2 * V_TOP / K_VMAX + 4 * K_STOP_COST) / K_CAP;
+	c += committed * 0.4 + over * extraTrip + (isFull(e) || (e->deck2 && e->deckFull[deckOf(e, p->floor)]) ? 120 : 0);
+	crowd = (committed + 1) * K_CAP / e->cap - 7;
+	if (crowd < 0) crowd = 0;
+	c += crowd * (S.strategy == STRAT_ECO ? 1 : S.strategy == STRAT_PEAK && S.peakMode ? 1 : 2.5);
+	hot = S.strategy == STRAT_PEAK ? 0.85 : 0.6;
+	if (e->heat > hot) c += (e->heat - hot) * 90;
+	/* (Energisnål: ecoCost – STEG 4) */
+	return c;
+}
+
+static void predict(Person *p, Hiss *e) { p->etaAt = S.t + eta(e, p->floor, p->dir); }
+
+void etaOutcome(Person *p)
+{
+	double err;
+	if (!DEF(p->etaAt)) return;
+	err = S.t - p->etaAt;
+	S.stats.etaErr += err; S.stats.etaAbs += fabs(err); S.stats.etaN++;
+	p->etaAt = UNDEF;
+}
+
+void dispatchPerson(Person *p)
+{
+	Hiss *cands[HISSAR], *chosen;
+	int nc = 0, k, harAndra = 0;
+	double best;
+	/* (nödläget och brandläget: STEG 4) */
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		if (operational(e) && !isFull(e) && canTake(e, p) && (prio(p) || !e->vipLock)) cands[nc++] = e;
+	}
+	if (prio(p))
+	{
+		Hiss *mine[HISSAR], *empty[HISSAR];
+		int nm = 0, ne = 0;
+		for (k = 0; k < nc; k++)
+		{
+			if (cands[k]->vipLock) mine[nm++] = cands[k];
+			if (!cands[k]->npass && !pickTotal(cands[k])) empty[ne++] = cands[k];
+		}
+		if (nm) { memcpy(cands, mine, nm * sizeof(Hiss *)); nc = nm; }
+		else if (ne) { memcpy(cands, empty, ne * sizeof(Hiss *)); nc = ne; }
+	}
+	if (p->avoid != SAKNAS)
+	{
+		for (k = 0; k < nc; k++) if (cands[k]->id != p->avoid) harAndra = 1;
+		if (harAndra)
+		{
+			int m = 0;
+			for (k = 0; k < nc; k++) if (cands[k]->id != p->avoid) cands[m++] = cands[k];
+			nc = m;
+		}
+	}
+	if (!nc) { if (!p->noLiftNoted) p->noLiftNoted = 1; return; }
+	p->noLiftNoted = 0;
+	if (S.strategy == STRAT_RANDOM) chosen = cands[s_pick(ST_, nc)];
+	else if (S.strategy == STRAT_NEAREST)
+	{
+		chosen = cands[0];
+		for (k = 1; k < nc; k++)
+			if (fabs(cands[k]->pos - posOf(cands[k], p->floor)) < fabs(chosen->pos - posOf(chosen, p->floor))) chosen = cands[k];
+	}
+	else
+	{
+		chosen = cands[0];
+		best = personCost(cands[0], p);
+		for (k = 1; k < nc; k++)
+		{
+			double c = personCost(cands[k], p);
+			if (c < best) { best = c; chosen = cands[k]; }
+		}
+	}
+	p->assigned = chosen->id; chosen->parkTarget = SAKNAS; predict(p, chosen);
+	rebuildPicks();
+}
+
+/* felslag på terminalen: hur ofta, efter S.mistakes (av = 0, lite = 1, mycket = 3) */
+static double mistakeRate(double base) { return base * (S.mistakes == 0 ? 0 : S.mistakes == 2 ? 3 : 1); }
+
+void requestRide(Person *p)
+{
+	int k;
+	Hiss *open = 0;
+	if (!keyed(p))
+	{
+		if (!S.hasLearnToday) emptyLearn();
+		S.learnToday[learnBin(hour())][p->floor]++;
+	}
+	/* (KNAPPAR och nödläget: STEG 4) */
+	if (!keyed(p) && s_rng(ST_) < mistakeRate(0.04))
+	{
+		p->retypeAt = S.t + s_rand(ST_, 2, 4);
+		S.stats.wrongPress++;
+		return;
+	}
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		if (operational(e) && canTake(e, p) && (prio(p) || !e->vipLock) && e->id != p->avoid
+			&& e->state == H_DOORS && e->floor == posOf(e, p->floor) && e->doorPhase != D_CLOSING
+			&& (e->dir == p->dir || e->dir == 0) && !isFull(e)) { open = e; break; }
+	}
+	if (open && allowed(p->dest) && allowedDest(open, p))
+	{
+		p->assigned = open->id;
+		rebuildPicks();
+		return;
+	}
+	dispatchPerson(p);
+}
+
+void reoptimize(void)
+{
+	int i, k;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		Hiss *cur, *best = 0;
+		double cc, bc = INF;
+		if (p->state != P_WAIT || p->assigned == SAKNAS) continue;
+		cur = &S.elevators[p->assigned];
+		if (cur->state == H_DOORS && cur->floor == posOf(cur, p->floor)) continue;
+		cc = personCost(cur, p);
+		if (cc < 6) continue;
+		for (k = 0; k < HISSAR; k++)
+		{
+			Hiss *e = &S.elevators[k];
+			double x;
+			if (e == cur || isFull(e) || !operational(e) || !canTake(e, p) || (e->vipLock && !prio(p))) continue;
+			x = personCost(e, p);
+			if (x < bc) { bc = x; best = e; }
+		}
+		if (best && bc < cc * 0.6 && cc - bc > 6)
+		{
+			p->assigned = best->id; best->parkTarget = SAKNAS; predict(p, best);
+			rebuildPicks();
+		}
+	}
+}
+
+/* parkeringsvåningen (parkFloor); learned = 1 om det inlärda tog över */
+static int parkFloor(Hiss *e, double h, int *learned)
+{
+	const Hissdata *d = e->def;
+	int plan, lf;
+	*learned = 0;
+	/* (Rusning: STEG 4) */
+	if (h >= 20 || h < 6.5) return e->home;
+	if (h < 10.3) plan = e->home;
+	else if (h >= 11.2 && h < 13.4) plan = d->park[1] >= 0 ? d->park[1] : e->home;
+	else if (h >= 15.5) plan = d->park[2] >= 0 ? d->park[2] : e->home;
+	else plan = d->park[0] >= 0 ? d->park[0] : e->home;
+	lf = learnedFloor(e, h);
+	if (lf != SAKNAS && lf != plan && demand(lf, h) >= 2 * demand(plan, h) + 2) { *learned = 1; return lf; }
+	return plan;
+}
+
+void maybePark(Hiss *e)
+{
+	int z, f, target, learned;
+	if (benched(e) || e->indep || e->medicHold || e->zoneLock || e->hold || e->sleep) return;
+	/* (Energisnål: STEG 4) */
+	if (S.strategy != STRAT_SMART && S.strategy != STRAT_PEAK) return;
+	if (e->idleTime < (S.strategy == STRAT_PEAK && S.peakMode == RUSH_UPP ? 0.5 : 3)) return;
+	z = parkFloor(e, hour(), &learned);
+	f = (int)jsround(e->pos);
+	target = allowedPos(e, z) && har(e->stops, z) ? z : e->home;
+	if (target != f)
+	{
+		e->parkTarget = target;
+		if (learned) S.stats.learnedParks++;
+	}
+	e->idleTime = 0;
+}

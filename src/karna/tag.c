@@ -1,0 +1,159 @@
+/*
+ * Tunnelbanan under huset (train.js): tidtabellen, tåget vid perrongen, de som kliver av i klump och de som
+ * åker hem med tåget. Sista tåget går 00.30; sedan går de som tänkt åka tåg ut genom entrén.
+ */
+#include <math.h>
+
+#include "karna.h"
+
+static Strom *TA_, *BOARD_;               /* stream('tåg'), stream('påstigning') */
+
+void tag_init(void) { if (!TA_) { TA_ = strom("t\345g"); BOARD_ = strom("p\345stigning"); } }
+
+#define FIRST_H 6.05
+#define LAST_H 24.5
+#define TRAIN_SHARE 0.5
+#define DWELL_T 6.5
+#define OPEN_AT 0.7
+#define VMAX_T 300.0
+
+static const double TRAIN_DOORS[3] = { 0.18, 0.5, 0.82 };
+
+enum { TR_IN, TR_STOP, TR_OUT };
+static struct { int finns; double x, v; int state; double t; int off, spawned, n, emp; double nextOff; } T;
+static double trainNext, trainLast;
+static int harTrainLast, trainDone;
+
+double arrivalRate(double h);
+double trainShare(void) { return TRAIN_SHARE; }
+
+static double headway(double h)
+{
+	if ((h >= 6.5 && h < 9.5) || (h >= 15.5 && h < 18.5)) return 18;
+	if (h < 20) return 24;
+	return 30;
+}
+static int trainsRunning(double h) { return V_STATION >= 0 && h >= FIRST_H - 0.3 && h < LAST_H; }
+
+void trainReset(void) { T.finns = 0; trainNext = 0; trainDone = 0; harTrainLast = 0; }
+
+static void arrive(double h)
+{
+	double since, emp;
+	int vis, max;
+	T.state = TR_STOP; T.t = 0; T.v = 0;
+	S.stats.trains++;
+	since = harTrainLast ? S.t - trainLast : headway(h);
+	trainLast = S.t; harTrainLast = 1; trainNext = S.t + headway(h);
+	/* (brandlarm: ingen kliver av – STEG 4) */
+	emp = arrivalRate(h) * TRAIN_SHARE * since * s_rand(TA_, 0.7, 1.3);
+	vis = h >= 9 && h < 19 ? (int)s_randi(TA_, 0, 3) : h >= 19 && h < 23 ? (int)s_randi(TA_, 0, 1) : 0;
+	T.emp = (int)jsround(emp); T.n = T.emp + vis;
+	max = (int)K_MAXP - S.npeople;
+	if (T.n > max) T.n = max;
+	if (T.n < 0) T.n = 0;
+	if (T.emp > T.n) T.emp = T.n;
+}
+
+static void alight(void)
+{
+	double door = TRAIN_DOORS[s_randi(TA_, 0, 2)];
+	double x = T.x + door * K_TRAIN_LEN + s_rand(TA_, -6, 6);
+	Person *p;
+	if (T.off < T.emp) p = spawnEmployee(x);
+	else
+	{
+		double h = hour();
+		int dest = h >= 11 && h < 13.5 && floorOpen(V_CAFE, h) && s_rng(TA_) < 0.4 ? V_CAFE : SAKNAS;
+		p = spawnVisitor(V_STATION, x, dest, 0);
+		if (p && p->goal != V_LOBBY) p->exitFloor = V_STATION;
+	}
+	T.off++;
+	if (p) { p->fromTrain = 1; S.stats.trainIn++; }
+}
+
+static void board(void)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->state != P_PLATFORM || p->dead) continue;
+		if (!DEF(p->boardAt)) { p->boardAt = S.t + s_rand(BOARD_, 0, 1.8); continue; }
+		if (S.t < p->boardAt) continue;
+		p->dead = 1; p->state = P_GONE;
+		S.stats.trainOut++;
+	}
+}
+
+static void depart(void)
+{
+	int i;
+	T.state = TR_OUT; T.t = 0; T.v = 20;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->dead) continue;
+		if (p->state == P_PLATFORM && DEF(p->boardAt)) { p->boardAt = UNDEF; continue; }
+		if (p->toTrain && p->state == P_EXITING && p->floor == V_STATION && fabs(p->tx - p->x) < 140 && p->mood < 1) p->mood = 1;
+	}
+}
+
+static void toStreet(Person *p)
+{
+	p->exitFloor = V_LOBBY;
+	if (p->state == P_PLATFORM) { p->toTrain = 0; p->boardAt = UNDEF; setTrip(p, V_LOBBY, 0, 1); }
+	else if (p->leaving && p->goal == V_STATION && (p->state == P_WAIT || p->state == P_TOQUEUE)) setTrip(p, V_LOBBY, 0, 1);
+	else if (p->toTrain && p->state == P_EXITING) { p->toTrain = 0; setTrip(p, V_LOBBY, 0, 1); }
+}
+
+static void lastTrainGone(void)
+{
+	int i;
+	trainDone = 1;
+	for (i = 0; i < S.npeople; i++) if (!S.people[i]->dead && S.people[i]->exitFloor == V_STATION) toStreet(S.people[i]);
+}
+
+int trainIsDone(void) { return trainDone; }
+
+void trainTick(double dt)
+{
+	double h;
+	if (V_STATION < 0) return;
+	h = hour();
+	if (!trainDone && h >= LAST_H) lastTrainGone();
+	if (!T.finns)
+	{
+		if (!trainsRunning(h) || h < FIRST_H) return;
+		if (S.t < trainNext) return;   /* (tåget i tunneln: STEG 4) */
+		T.finns = 1; T.x = K_TRAIN_X0 - K_TRAIN_LEN; T.v = VMAX_T; T.state = TR_IN; T.t = 0; T.off = 0; T.spawned = 0; T.n = 0; T.emp = 0;
+		T.nextOff = UNDEF;
+		return;
+	}
+	T.t += dt;
+	if (T.state == TR_IN)
+	{
+		double left = K_TRAIN_X0 - T.x, v = left * 2.2;
+		if (v > VMAX_T) v = VMAX_T;
+		if (v < 18) v = 18;
+		T.v = v;
+		T.x = T.x + T.v * dt < K_TRAIN_X0 ? T.x + T.v * dt : K_TRAIN_X0;
+		if (T.x >= K_TRAIN_X0) arrive(h);
+	}
+	else if (T.state == TR_STOP)
+	{
+		if (T.t >= OPEN_AT && T.spawned < T.n && S.t >= (DEF(T.nextOff) ? T.nextOff : 0))
+		{
+			T.spawned++; T.nextOff = S.t + s_rand(TA_, 0.15, 0.4);
+			alight();
+		}
+		if (T.t >= OPEN_AT + 0.6) board();
+		if (T.t >= DWELL_T) depart();
+	}
+	else if (T.state == TR_OUT)
+	{
+		T.v = T.v + 160 * dt < VMAX_T ? T.v + 160 * dt : VMAX_T;
+		T.x += T.v * dt;
+		if (T.x >= K_TRAIN_X1) T.finns = 0;
+	}
+}

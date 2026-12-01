@@ -19,9 +19,25 @@ Incidenterna kommer i steg 4, texterna och driftchefens skäl i steg 5.
 Bygga och köra C-spåret:
 
 ```bash
-cc -std=gnu89 -Wall -Isrc -Isrc/karna -o build-host/spar tools/spar.c src/karna/*.c -lm
+cc -std=gnu89 -Wall -ffp-contract=off -Isrc -Isrc/karna -o build-host/spar tools/spar.c src/karna/*.c -lm
 build-host/spar 101 30 > build-host/spar-c.txt
 ```
+
+## Läget
+
+Spåren är exakt lika steg för steg (`spar.mjs <frö> 1`) så här långt in i dygnet:
+
+| Frö | Lika till | Där det skiljer |
+|---|---|---|
+| 101 | rad 10 261 av 26 403, kl 12.38 | flyttgubbarna kliver ur flyttbilen (visits.js) |
+| 7 | rad 12 927, kl 15.36 | ambulansen (visits.js) |
+| 2026 | rad 12 620, kl 15.19 | ambulansen (visits.js) |
+
+Ett helt dygn tar 0,4 s i C på macOS (JS: 1,4 s i Node).
+
+**Flyttal och FMA:** kompilatorerna slår som standard ihop `a -= b * c` till en FMA-instruktion som avrundar en
+gång, där JS avrundar två. Det gav en skillnad på 2⁻⁶⁰ i en timer och ett annat beslut. Allt byggs därför med
+`-ffp-contract=off` (CMakeLists.txt och kommandot ovan); utan den glider spåren isär.
 
 ## Fälten
 
@@ -59,10 +75,11 @@ slumptal, fast utseendet inte syns förrän i steg 3.
 | a | Slumpströmmarna (`src/karna/slump.c`), spåret och jämförelsen | klar: samma tal som rng.js för flera frön |
 | b | Data ur config.js genererad till C (`tools/data.mjs` → `src/karna/data.[ch]`): konstanter, tempot, våningar, hissar, platser, namn, personalen, stamgästerna, bohaget | klar |
 | c | Klockan och tempot (`src/karna/tid.c`) | klar: samma klocka som JS i alla 26 403 steg |
-| c2 | Tillståndet (`S`), personerna och hissarna som strukturer, hissarnas rörelse och dörrar (elevators.js) | |
-| d | Smart-styrningen (dispatch.js) | |
-| e | Personerna (people.js) och ankomsterna (sim.js): spåret ska stämma tills första tåget eller första personalen | |
-| f | Tåget, personalen, stamgästerna, bilarna och de boende, gondolen, flyttdagen | |
+| c2 | Tillståndet, personerna och hissarna (`karna.h`), hissarna (`hissar.c`) | klar |
+| d | Smart-styrningen (`styrning.c`) | klar |
+| e | Personerna (`folk.c`) och steget (`sim.c`) | klar |
+| f1 | Tåget (`tag.c`), personalen (`personal.c`), stamgästerna (`stamgaster.c`), bilarna, de boende och VIP-besöken (`liv.c`), gondolen (`takskena.c`), driften och vädret (`drift.c`) | klar |
+| f2 | Flyttdagen och ambulansen (visits.js), hissbalken och panoramahissens lastläge (hoist.js) | stubbar i `stubbar.c` |
 | g | Driftchefen, slitaget och energin, nattläget: hela dygnet lika | |
 | h | Fart: mät kärnan på macOS och i UTM | |
 

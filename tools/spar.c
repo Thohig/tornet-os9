@@ -1,19 +1,16 @@
-/* C-versionens spår av ett lugnt dygn, i samma format som tools/spar.mjs. Än så länge går bara klockan;
- * hissarna och folket fylls i när kärnan porteras (docs/steg2.md). Jämför klockan med
+/* C-versionens spår av ett lugnt dygn, i samma format som tools/spar.mjs. Jämför med
  *
- *   node tools/jamfor.mjs --klocka build-host/spar-js.txt build-host/spar-c.txt
+ *   node tools/jamfor.mjs build-host/spar-js.txt build-host/spar-c.txt
  *
- *   cc -std=gnu89 -Wall -Isrc -Isrc/karna -o build-host/spar tools/spar.c src/karna/[a-z]*.c -lm
+ *   cc -std=gnu89 -Wall -ffp-contract=off -Isrc -Isrc/karna -o build-host/spar tools/spar.c src/karna/[a-z]*.c -lm
  *   build-host/spar 101 30 > build-host/spar-c.txt
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "karna/tid.h"
-#include "karna/data.h"
+#include "karna/karna.h"
 
-static double t, clock_;
 static long n;
 
 /* x.toFixed(6) i JS: exakt decimalutveckling, och vid lika avstånd avrundas beloppet uppåt
@@ -46,22 +43,32 @@ static const char *fix6(double x)
 
 static void rad(void)
 {
-	printf("%ld h=%s p=0 #  # \n", n, fix6(timme(clock_)));
+	int i;
+	printf("%ld h=%s p=%d # ", n, fix6(hour()), S.npeople);
+	for (i = 0; i < HISSAR; i++)
+	{
+		Hiss *e = &S.elevators[i];
+		printf("%s%s %s %s %s %s %d", i ? " | " : "", e->name, fix6(e->pos), fix6(e->v), h_lagen[e->state], fix6(e->door), e->npass);
+	}
+	printf(" # ");
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		printf("%s%ld:%s:%d:%d:", i ? " " : "", p->id, p_lagen[p->state], p->floor, p->dest);
+		if (p->assigned == SAKNAS) printf("-"); else printf("%d", p->assigned);
+	}
+	printf("\n");
 }
 
 int main(int argc, char **argv)
 {
+	unsigned long seed = argc > 1 ? strtoul(argv[1], 0, 10) : 101;
 	long every = argc > 2 ? atol(argv[2]) : 30;
-	int klar = 0;
-
-	satt_tempo(TEMPO_LANG);
+	newSim(seed);
 	rad();
-	while (!klar)
+	while (!S.summaryShown)
 	{
-		/* step(): S.t += dt; S.clock += dt * timeScale(hour()); ... dygnet är slut när hour() >= END_H */
-		t += DT;
-		clock_ += DT * time_scale(timme(clock_));
-		if (timme(clock_) >= K_END_H) klar = 1;
+		step(DT);
 		n++;
 		if (n % every == 0) rad();
 	}

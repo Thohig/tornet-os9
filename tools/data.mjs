@@ -40,12 +40,13 @@ function enumOf(name, prefix, values) {
 // ---------- Konstanter ----------
 h.push('/* konstanter (config.js) */');
 for (const n of ['CAP', 'VMAX', 'ACC', 'DOOR_T', 'DWELL', 'WALK', 'STOP_COST', 'BALANCE', 'FLOOR_M', 'MAXP', 'RATED_KG', 'FULL_LOAD',
-  'START_H', 'END_H', 'REF_SCALE', 'WAIT_X1', 'STAIR_X', 'TRAIN_X0', 'TRAIN_X1', 'TRAIN_LEN', 'CAR_W', 'BOILER_X', 'BOILER_STAND']) {
+  'START_H', 'END_H', 'REF_SCALE', 'GROUND_Y', 'FLOOR_H', 'WAIT_X1', 'STAIR_X', 'TRAIN_X0', 'TRAIN_X1', 'TRAIN_LEN', 'CAR_W', 'BOILER_X', 'BOILER_STAND']) {
   if (typeof C[n] !== 'number') throw new Error(`${n} saknas`);
   h.push(`#define K_${n} ${num(C[n])}`);
 }
-for (const n of ['CAFE', 'CONTROL', 'BREAK', 'SKY', 'ROOF', 'DOCK', 'STATION', 'MEZZ', 'TERRACE_F', 'LOBBY', 'FLOORS', 'TOP'])
+for (const n of ['CAFE', 'CONTROL', 'BREAK', 'SKY', 'ROOF', 'DOCK', 'STATION', 'MEZZ', 'TERRACE_F', 'LOBBY', 'FLOORS', 'TOP', 'SEAM_F'])
   h.push(`#define V_${n} ${C[n]}`);
+h.push(`#define HAS_TOWER ${C.TOWER_X1[C.TOP] < C.BX1 ? 1 : 0}`, '#define K_FLOOR_Y(f) (K_GROUND_Y - ((f) - V_LOBBY) * K_FLOOR_H)');
 h.push('');
 
 // ---------- Tempot ----------
@@ -163,6 +164,15 @@ for (const x of C.CAST) {
     `${num(x.lunchAt ?? -1)}, ${num(x.speed ?? 1)}, "${x.resident ?? ''}", ${look(x.look)} },`);
 }
 c.push('};', '');
+
+// ---------- Stamgästernas repliker ----------
+// (say() i cast.js drar pick() ur listan, så antalet måste stämma även innan texterna visas)
+const replik = enumOf('stamgästernas repliker (lines)', 'REPLIK', C.CAST.flatMap(x => Object.keys(x.lines)));
+h.push('typedef struct { int stamgast, nyckel, n; const char *const *rad; } Repliker;');
+const rep = C.CAST.flatMap((x, i) => Object.entries(x.lines).map(([k, rows]) => ({ i, k, rows })));
+h.push(`#define REPLIKLISTOR ${rep.length}`, 'extern const Repliker repliker[REPLIKLISTOR];', '');
+rep.forEach((r, j) => c.push(`static const char *const rep_${j}[${r.rows.length}] = { ${r.rows.map(cstr).join(', ')} };`));
+c.push('const Repliker repliker[REPLIKLISTOR] = {', rep.map((r, j) => `\t{ ${r.i}, ${replik(r.k)}, ${r.rows.length}, rep_${j} }`).join(',\n'), '};', '');
 
 // ---------- Bohaget ----------
 const storlek = { S: 0, M: 1, L: 2, XL: 3 };

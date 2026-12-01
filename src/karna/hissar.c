@@ -1,0 +1,410 @@
+/*
+ * Hissarna (elevators.js): rörelse, dörrar, av- och påstigning, trängsel och överlast.
+ *
+ * Det som körs en lugn dag är porterat rad för rad. Incidenternas lägen (brandåterkallning, nödsänkning,
+ * linbrott, flyttlass, nödläget när Hiss-O-Matic kraschat) kommer i steg 4 och är markerade STEG 4.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "karna.h"
+#include "drift.h"
+
+static Strom *H_;                         /* stream('hissar') */
+#define HISS_RNG() s_rng(H_)
+#define HISS_RAND(a, b) s_rand(H_, a, b)
+
+void hissar_init(void) { if (!H_) H_ = strom("hissar"); }
+
+double shaftCX(int i) { return hissdata[i].shaftX + 52; /* shaftX + SHAFT_W / 2 */ }
+
+/* ---------- carCalls: ett Set i insättningsordning ---------- */
+int carCallsHas(Hiss *e, int f)
+{
+	int i;
+	for (i = 0; i < e->ncarCalls; i++) if (e->carCalls[i] == f) return 1;
+	return 0;
+}
+void carCallsAdd(Hiss *e, int f) { if (!carCallsHas(e, f)) e->carCalls[e->ncarCalls++] = f; }
+void carCallsDelete(Hiss *e, int f)
+{
+	int i;
+	for (i = 0; i < e->ncarCalls; i++)
+		if (e->carCalls[i] == f)
+		{
+			memmove(&e->carCalls[i], &e->carCalls[i + 1], (e->ncarCalls - i - 1) * sizeof(int));
+			e->ncarCalls--;
+			return;
+		}
+}
+
+static int har(unsigned long mask, int f) { return f >= 0 && f < 32 && ((mask >> f) & 1); }
+
+int posOf(Hiss *e, int f) { return e->deck2 && har(e->upper, f) ? f - 1 : f; }
+int deckOf(Hiss *e, int f) { return e->deck2 && har(e->upper, f) ? 1 : 0; }
+static int deckFloor(Hiss *e, Person *p, int f) { return e->deck2 && p->deck == 1 ? f + 1 : f; }
+
+void makeElevator(Hiss *e, int i)
+{
+	const Hissdata *d = &hissdata[i];
+	int k;
+	memset(e, 0, sizeof(*e));
+	e->id = i; e->def = d; e->name = d->namn;
+	e->pos = d->startF; e->v = 0; e->dir = 0;
+	for (k = 0; k < d->nserves; k++) e->serves |= 1UL << d->serves[k];
+	for (k = 0; k < d->nstops; k++) e->stops |= 1UL << d->stops[k];
+	for (k = 0; k < d->nupper; k++) e->upper |= 1UL << d->upper[k];
+	e->deck2 = (char)d->deck2; e->minF = d->minF; e->maxF = d->maxF; e->home = d->home; e->group = d->grupp; e->ratedKg = d->ratedKg;
+	e->freight = (char)d->freight; e->express = (char)d->express; e->facade = (char)d->facade; e->terraceF = d->terraceF;
+	e->state = H_IDLE; e->doorPhase = D_INGEN; e->dwellNeed = K_DWELL; e->floor = (int)e->pos;
+	e->parkTarget = SAKNAS; e->target = SAKNAS; e->targetKind = T_INGEN;
+	e->mode = M_NORMAL; e->techId = SAKNAS;
+	e->cap = d->deck2 ? (int)K_CAP * 2 : (int)K_CAP;
+	e->stumbleNoted = UNDEF;
+	/* (valfria fält som är undefined i JS: jämförs med e.trips och ska då aldrig vara lika) */
+	e->heldTrip = e->politeTrip = e->skipTrip = e->closeTrip = -1;
+}
+
+/* Hinner hissen stanna på våning f? */
+static int canBrakeTo(Hiss *e, int f)
+{
+	double ahead;
+	if (e->state != H_MOVING || !e->dir) return 1;
+	ahead = (f - e->pos) * e->dir;
+	return ahead <= 0 || ahead >= (e->v * e->v) / (2 * K_ACC) + e->v * (1.0 / 30) * 2 + 0.01;
+}
+
+/* toppfarten just nu: svajläget i storm (STEG 4) och en varm motor sänker den */
+static double vmaxOf(Hiss *e) { return K_VMAX * windMul(e) * heatMul(e); }
+
+static int shouldStop(Hiss *e, int g, int d)
+{
+	if (!har(e->stops, g)) return 0;
+	if (!allowedPos(e, g) && !(e->zoneLock && g == e->minF)) return 0;
+	/* STEG 4: crashRun (nödläget) */
+	if (carCallsHas(e, g)) return 1;
+	if (isFull(e)) return 0;
+	if (assignedTo(e, g, d)) return 1;
+	if (assignedTo(e, g, -d))
+	{
+		int s[64], n = stopFloors(e, s), i;
+		for (i = 0; i < n; i++) if ((s[i] - g) * d > 0) return 0;
+		return 1;
+	}
+	return 0;
+}
+
+/* Hissen kan inte hämta fler: de den skulle hämta får en ny hiss (keep = behålls) */
+static void releaseCallsKeep(Hiss *e, int (*keep)(Person *))
+{
+	int i, n = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->state == P_WAIT && p->assigned == e->id && !(keep && keep(p))) { p->assigned = SAKNAS; n++; }
+	}
+	/* (hallanropen i KNAPPAR: STEG 4) */
+	if (n) rebuildPicks();
+}
+void releaseCalls(Hiss *e) { releaseCallsKeep(e, 0); }
+
+/* ---------- framme på en våning ---------- */
+static void arrive(Hiss *e, int f)
+{
+	int d = e->dir, up, dn;
+	e->carCallStop = (char)carCallsHas(e, f);
+	e->pos = f; e->v = 0; e->floor = f; carCallsDelete(e, f);
+	up = assignedTo(e, f, 1); dn = assignedTo(e, f, -1);
+	if (d == 0) d = up ? 1 : dn ? -1 : 0;
+	else if (!assignedTo(e, f, d) && !aheadOf(e, f, d)) d = (assignedTo(e, f, -d) || aheadOf(e, f, -d)) ? -d : 0;
+	e->dir = d;
+	e->state = H_DOORS; e->doorPhase = D_OPENING; e->dwell = 0; e->dwellNeed = K_DWELL;
+	e->lastOff = 0; e->lastOn = 0; e->trips++; e->target = SAKNAS;
+	heatOnStop(e); levelStart(e);
+}
+
+static void idleEval(Hiss *e, double dt)
+{
+	int f = (int)jsround(e->pos), full, up, dn, s[64], n, i, near;
+	e->pos = f; e->v = 0; e->target = SAKNAS;
+	/* STEG 4: brandzonen (zoneReroute) och nödläget */
+	full = isFull(e);
+	up = !full && assignedTo(e, f, 1);
+	dn = !full && assignedTo(e, f, -1);
+	if ((up || dn) && (e->dir == 0 || assignedTo(e, f, e->dir) || !aheadOf(e, f, e->dir))) { arrive(e, f); return; }
+	n = stopFloors(e, s);
+	if (n == 0)
+	{
+		if (e->parkTarget == f) e->parkTarget = SAKNAS;
+		if (e->parkTarget == SAKNAS) { e->dir = 0; e->idleTime += dt; maybePark(e); }
+		if (e->parkTarget != SAKNAS && e->parkTarget != f) { e->dir = sgn(e->parkTarget - f); e->state = H_MOVING; }
+		return;
+	}
+	e->idleTime = 0;
+	if (e->dir != 0 && aheadOf(e, f, e->dir)) { e->state = H_MOVING; return; }
+	if (e->dir != 0 && aheadOf(e, f, -e->dir)) { e->dir = -e->dir; e->state = H_MOVING; return; }
+	near = s[0];
+	for (i = 1; i < n; i++) if (fabs((double)(s[i] - f)) < fabs((double)(near - f))) near = s[i];
+	e->dir = sgn(near - f) ? sgn(near - f) : 1;
+	e->state = H_MOVING;
+}
+
+static void moveStep(Hiss *e, double dt)
+{
+	int d = e->dir, startF, noStops, committed, g, target = SAKNAS, kind = T_HALT, s[64];
+	double brake, slack, dist, vAllow, step, vm;
+	if (d == 0) { e->state = H_IDLE; return; }
+	brake = (e->v * e->v) / (2 * K_ACC);
+	slack = e->v * dt * 2 + 0.01;
+	startF = d > 0 ? (int)ceil(e->pos - 1e-6) : (int)floor(e->pos + 1e-6);
+	noStops = stopFloors(e, s) == 0;
+	committed = e->targetKind == T_STOP && e->target != SAKNAS
+		&& (e->target - e->pos) * d > -1e-6 && shouldStop(e, e->target, d);
+	for (g = startF; g >= e->minF && g <= e->maxF; g += d)
+	{
+		if (committed && (g - e->target) * d >= 0) { target = e->target; kind = T_STOP; break; }
+		if ((g - e->pos) * d < brake - slack) continue;
+		if (shouldStop(e, g, d)) { target = g; kind = T_STOP; break; }
+		if (noStops && e->parkTarget == g) { target = g; kind = T_PARK; break; }
+	}
+	if (target == SAKNAS)
+	{
+		for (g = startF; g >= e->minF && g <= e->maxF; g += d)
+			if ((g - e->pos) * d >= brake - slack) { target = g; break; }
+		if (target == SAKNAS) target = d > 0 ? e->maxF : e->minF;
+	}
+	e->target = target; e->targetKind = kind;
+	dist = (target - e->pos) * d;
+	if (dist < 0) dist = 0;
+	vAllow = sqrt(2 * K_ACC * dist);
+	vm = vmaxOf(e);
+	e->v = e->v + K_ACC * dt;
+	if (vm < e->v) e->v = vm;
+	if (vAllow < e->v) e->v = vAllow;
+	step = e->v * dt;
+	if (step >= dist || dist < 0.002)
+	{
+		e->pos = target; e->v = 0; e->distance += dist;
+		if (kind == T_STOP) arrive(e, target);
+		else
+		{
+			if (kind == T_PARK) e->parkTarget = SAKNAS;
+			e->state = H_IDLE;
+		}
+	}
+	else { e->pos += step * d; e->distance += step; }
+}
+
+/* ---------- av och på ---------- */
+static double exitPassenger(Hiss *e, Person *p, int f)
+{
+	double ride = S.t - p->rideStart;
+	p->floor = f; p->car = 0; p->assigned = SAKNAS; p->mood = 0; p->angryNoted = 0; p->trapT = 0; p->trapNoted = 0;
+	p->x = shaftCX(e->id) + HISS_RAND(-8, 8); p->face = -1;
+	p->totalRide += ride;
+	return ride;
+}
+
+static void unload(Hiss *e, int f)
+{
+	Person *ut[64];
+	int nut = 0, i, k = 0;
+	for (i = 0; i < e->npass; i++)
+	{
+		Person *p = e->passengers[i];
+		if (posOf(e, p->dest) == f) ut[nut++] = p; else e->passengers[k++] = p;
+	}
+	e->npass = k;
+	for (i = 0; i < nut; i++)
+	{
+		Person *p = ut[i];
+		double ride = exitPassenger(e, p, p->dest);
+		p->trips++; p->offCar = e->id; p->offAt = p->floor;
+		S.stats.rideSum += ride; S.stats.rideN++; S.stats.served++;
+		if (e->deck2 && p->deck == 1) { S.stats.upperDeck++; p->fromUpper = 1; }
+		maybeStumble(e, p);
+		if (p->viaStairs) { p->viaStairs = 0; toStairs(p, 0); continue; }
+		arriveOnFloor(p);
+	}
+	e->lastOff = nut;
+	e->dwellNeed = K_DWELL + nut * 0.18;
+}
+
+/* hissteknikern på väg till ett jobb (går före kön) */
+static int onCall(Person *p) { return p->role == ROLL_HISSTEKNIKER && p->job != SAKNAS; }
+
+static int deckFull(Hiss *e, Person *p)
+{
+	int i, n = 0, deck;
+	if (!e->deck2) return 0;
+	deck = har(e->upper, p->floor) ? 1 : 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *q = S.people[i];
+		if (q->car == e && (q->state == P_RIDE || q->state == P_BOARDING) && q->deck == deck) n++;
+	}
+	return n >= K_CAP;
+}
+
+/* stabil sortering av de väntande: teknikern på väg till ett jobb först, sedan den som väntat längst */
+static int fore(Person *a, Person *b)
+{
+	int ca = onCall(a), cb = onCall(b);
+	if (ca != cb) return ca > cb;
+	return a->waitStart < b->waitStart;
+}
+
+static void load(Hiss *e, int f)
+{
+	Person *waiting[MAXFOLK];
+	int nw = 0, i, j, boarded = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->state == P_WAIT && (p->floor == f || (e->deck2 && p->floor == f + 1 && har(e->upper, p->floor)))) waiting[nw++] = p;
+	}
+	/* insättningssortering är stabil, som Array.prototype.sort i V8 */
+	for (i = 1; i < nw; i++)
+	{
+		Person *x = waiting[i];
+		for (j = i; j > 0 && fore(x, waiting[j - 1]); j--) waiting[j] = waiting[j - 1];
+		waiting[j] = x;
+	}
+	for (i = 0; i < nw; i++)
+	{
+		Person *p = waiting[i];
+		double n, w;
+		int room;
+		/* (KNAPPAR och nödläget: STEG 4) */
+		if (p->assigned != e->id) continue;
+		if (e->dir != 0 && p->dir != e->dir) continue;
+		if (p->kickedE == e->id && p->kickedTrip == e->trips) continue;
+		if (p->crowdSkipE == e->id && p->crowdSkipTrip == e->trips) continue;
+		n = (double)(e->npass + e->reserved) * K_CAP / e->cap;
+		room = p->space + (S.strategy == STRAT_PEAK && S.peakMode ? 2 : 0);
+		if (!keyed(p) && !onCall(p) && n >= room && S.t - p->waitStart < 20 && !slotsFull(e))
+		{
+			p->crowdSkipE = e->id; p->crowdSkipTrip = e->trips; S.stats.crowdSkips++; e->skipTrip = e->trips;
+			p->assigned = SAKNAS; p->avoid = e->id; rebuildPicks();
+			continue;
+		}
+		if (slotsFull(e) || loadKg(e) >= e->ratedKg || deckFull(e, p)) { e->fullFlash = 1.2; continue; }
+		if (e->dir == 0) e->dir = p->dir;
+		p->state = P_BOARDING; p->car = e; p->tx = shaftCX(e->id) + HISS_RAND(-6, 6);
+		p->deck = e->deck2 && har(e->upper, p->floor) ? 1 : 0;
+		e->reserved++; e->resKg += personKg(p); e->lastOn++; boarded = 1;
+		w = S.t - p->waitStart;
+		p->lastWait = w; p->totalWait += w;
+		S.stats.waitSum += w; S.stats.waitN++; if (w > S.stats.waitMax) S.stats.waitMax = w;
+		etaOutcome(p);
+		if (p->mood >= 2) S.stats.angry++;
+		p->rideStart = S.t;
+	}
+	if (boarded) rebuildPicks();
+}
+
+/* STÄNG-knappen: en otålig passagerare trycker (i destinationssystemen är den inte ens kopplad) */
+static void closePress(Hiss *e)
+{
+	int i;
+	Person *p = 0;
+	if (e->closeTrip == e->trips) return;
+	for (i = 0; i < e->npass; i++)
+		if (e->passengers[i]->mood >= 1 || e->passengers[i]->quirk == EGEN_GNALL) { p = e->passengers[i]; break; }
+	if (!p) return;
+	e->closeTrip = e->trips;
+	if (HISS_RNG() > 0.35) return;
+	S.stats.closePresses++;
+	/* (KNAPPAR: dörren stänger lite tidigare – STEG 4) */
+}
+
+static void updateDoors(Hiss *e, double dt)
+{
+	int f = e->floor;
+	if (e->doorPhase == D_OPENING)
+	{
+		e->door += dt / K_DOOR_T;
+		if (e->door > 1) e->door = 1;
+		if (e->door >= 1)
+		{
+			double ph;
+			e->doorPhase = D_OPEN; e->dwell = 0; unload(e, f);
+			if (maybeBreak(e)) return;
+			ph = peakHold(e, f);
+			if (ph > e->dwellNeed) e->dwellNeed = ph;
+		}
+		return;
+	}
+	if (e->doorPhase == D_OPEN)
+	{
+		e->dwell += dt;
+		if (e->dwell > 0.3) { double a = doorHold(e, f); e->dwellNeed += a + politeHold(e, f); }
+		if (e->dwell > 0.6) closePress(e);
+		if (e->dwell > 0.25 && !benched(e) && !e->hold) load(e, f);
+		if (e->dwell >= e->dwellNeed && e->reserved == 0)
+		{
+			double cold = f == V_LOBBY ? S.weatherCold : 0;
+			e->doorPhase = D_CLOSING;
+			e->bounce = 0;
+			if (cold > 0 && HISS_RNG() < 0.4 * cold) { e->fightAt = 0.35 + 0.3 * cold; e->fought = 0; } else e->fightAt = -1;
+			if (!e->lastOff && !e->lastOn && e->skipTrip != e->trips) S.stats.ghostStops++;
+		}
+		return;
+	}
+	{
+		double slow = f == V_LOBBY ? 1 + 1.5 * S.weatherCold : 1;
+		if (e->bounce > 0)
+		{
+			double k = e->bounce < dt / K_DOOR_T ? e->bounce : dt / K_DOOR_T;
+			e->door += k; if (e->door > 1) e->door = 1;
+			e->bounce -= k;
+			return;
+		}
+		e->door -= dt / (K_DOOR_T * slow);
+		if (e->door < 0) e->door = 0;
+		if (e->fightAt > 0 && !e->fought && e->door <= e->fightAt) { e->fought = 1; e->bounce = 0.3; S.stats.doorFights++; }
+		if (e->door <= 0) { e->state = H_IDLE; e->doorPhase = D_INGEN; e->idleTime = 0; }
+	}
+}
+
+void updateElevator(Hiss *e, double dt)
+{
+	int out;
+	e->fullFlash = e->fullFlash - dt > 0 ? e->fullFlash - dt : 0;
+	e->overloadFlash = e->overloadFlash - dt > 0 ? e->overloadFlash - dt : 0;
+	/* STEG 4: linbrott, strömavbrott, återkallning, nödsänkning, flyttlass */
+	if (e->mode != M_NORMAL) return;
+	out = outReason(e);
+	if (out && out != e->outWas) releaseCalls(e);
+	e->outWas = out;
+	if (e->restartAt && S.t < e->restartAt) { if (e->state == H_MOVING) e->v = 0; return; }
+	if (e->state == H_DOORS) { updateDoors(e, dt); return; }
+	if (e->state == H_IDLE) { idleEval(e, dt); if (e->state != H_MOVING) return; }
+	/* STEG 4: trapDue, panoDue */
+	moveStep(e, dt);
+	/* STEG 4: snapDue */
+}
+
+/* Överlast: vågen piper och den som klev på sist får kliva av och vänta på nästa hiss */
+void kickOff(Hiss *e, Person *p)
+{
+	int i, k = 0, kvar = 0;
+	for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) e->passengers[k++] = e->passengers[i];
+	e->npass = k;
+	for (i = 0; i < e->npass; i++) if (posOf(e, e->passengers[i]->dest) == posOf(e, p->dest)) kvar = 1;
+	if (!kvar) carCallsDelete(e, posOf(e, p->dest));
+	S.stats.waitSum -= DEF(p->lastWait) ? p->lastWait : 0; S.stats.waitN--; p->totalWait -= DEF(p->lastWait) ? p->lastWait : 0;
+	if (p->mood >= 2) S.stats.angry--;
+	S.stats.overloads++;
+	p->kickedE = e->id; p->kickedTrip = e->trips; p->avoid = e->id;
+	p->car = 0; p->assigned = SAKNAS; p->keepWait = 1;
+	p->state = P_TOQUEUE; p->tx = queueSpot(p->floor); p->face = -1;
+	e->overloadFlash = 2;
+	if (e->dwellNeed - 1 < e->dwell) e->dwell = e->dwellNeed - 1;
+	rebuildPicks();
+}
+
+/* (bara grafiken och STEG 4 använder canBrakeTo och deckFloor än) */
+void hissar_oanvanda(void) { (void)canBrakeTo; (void)deckFloor; }
+
+void releaseCallsKeepPublic(Hiss *e, int (*keep)(Person *)) { releaseCallsKeep(e, keep); }

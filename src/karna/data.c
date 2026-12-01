@@ -238,6 +238,68 @@ const Stamgast stamgaster[STAMGASTER] = {
 	{ "pelle", "Pizza-Pelle", "Pizzabud \320 levererar till natts\212ndningen varje natt", EGEN_PIZZA, SORT_VIS, -1, -1.0, -1.0, -1.0, 1.0, "", { 0x7a4a2aUL, 0xff8c42UL, 0x3a3a3aUL, 0x2a1a10UL, 0xff8c42UL, 0, 0, 0, 1 } },
 };
 
+const char *const replik_namn[17] = { "", "trapped", "after_fire", "after_power", "rope", "after_pano", "wait", "board", "hold", "coffee", "stairs", "after_storm", "chat", "after_cable", "buttons", "ride", "arrive" };
+static const char *const rep_0[3] = { "Jag har ett m\232te om fem minuter!", "Det h\212r kommer hissbolaget att f\214 betala f\232r!", "Vet ni vad min tid kostar?!" };
+static const char *const rep_1[1] = { "Brandlarm mitt i en f\232rhandling. Typiskt." };
+static const char *const rep_2[1] = { "Tjugo minuter i m\232rkret! Jag st\212mmer elbolaget." };
+static const char *const rep_3[2] = { "Det h\212r kommer hissbolaget att f\214 betala f\232r!", "Min kostym! Selen skrynklar min kostym!" };
+static const char *const rep_4[1] = { "Firad ner i rep. Som en s\212ck potatis. Jag st\212mmer." };
+static const char *const rep_5[4] = { "Femton sekunder! Jag debiterar 3 000 kr i timmen!", "Det h\212r ska jag skriva ett brev om.", "I mitt f\232rra hus gick hissarna p\214 r\212ls av guld!", "Har n\214gon ringt hissbolaget?!" };
+static const char *const rep_6[3] = { "\200ntligen.", "Det var p\214 tiden.", "Mitt kaffe hann kallna." };
+static const char *const rep_7[2] = { "Andas lugnt, allihop. Vi tar det tillsammans.", "Ingen fara \320 jag h\214ller er s\212llskap!" };
+static const char *const rep_8[1] = { "Alla kom ut, det \212r huvudsaken!" };
+static const char *const rep_9[3] = { "V\212nta, det kommer en till!", "Spring, jag h\214ller d\232rren!", "Ingen fara, vi v\212ntar!" };
+static const char *const rep_10[2] = { "Utan kaffe \232verlever jag inte det h\212r.", "Servrarna har UPS. Varf\232r har inte hissen det?" };
+static const char *const rep_11[1] = { "Servrarna klarade sig p\214 UPS:en. Det gjorde inte jag." };
+static const char *const rep_12[3] = { "Kopp nummer {n}. Bara en till.", "Kaffe nummer {n} \320 servrarna klarar sig en stund.", "Kopp {n}! Koffein \212r ocks\214 bandbredd." };
+static const char *const rep_13[3] = { "Trappan \212r gratis gym!", "Hissar \212r f\232r fusk! Hopp hopp!", "Kn\212lyft hela v\212gen upp!" };
+static const char *const rep_14[2] = { "Jag har varit med om v\212rre \320 1974 satt vi fast i tre timmar.", "N\214gon som vill ha en karamell medan vi v\212ntar?" };
+static const char *const rep_15[1] = { "S\214g du brandbilarna? P\214 min tid hade de h\212st!" };
+static const char *const rep_16[1] = { "Det bl\214ste s\214 h\212r 1969 ocks\214. D\214 fl\232g taket." };
+static const char *const rep_17[1] = { "Jag t\212nde ett ljus och v\212ntade. Man har ju varit med f\232rut." };
+static const char *const rep_18[2] = { "Det h\212r gjorde vi p\214 scouterna 1952!", "Akta min handv\212ska, unge man!" };
+static const char *const rep_19[1] = { "Firad ner l\212ngs fasaden \320 vid 87! V\212nta tills syjuntan f\214r h\232ra." };
+static const char *const rep_20[5] = { "Vad du har vuxit, {who}!", "Visste du att jag var med n\212r huset byggdes?", "Det blir regn i morgon, det k\212nner jag i kn\212t.", "Har du \212tit ordentligt, {who}?", "P\214 min tid fanns det hissf\232rare med m\232ssa!" };
+static const char *const rep_21[2] = { "\200r det h\212r ett \212ventyr?!", "Hisskaptenen s\212ger: ingen panik!" };
+static const char *const rep_22[1] = { "Jag s\214g en RIKTIG brandbil!!" };
+static const char *const rep_23[1] = { "Hissen F\205LL! Coolaste dagen ever!" };
+static const char *const rep_24[2] = { "Wiii! Jag FLYGER!", "IGEN! IGEN!" };
+static const char *const rep_25[1] = { "Jag h\212ngde i rep utanp\214 huset!! B\212sta dagen!" };
+static const char *const rep_26[3] = { "Hihi! ALLA knappar!", "Pip pip pip!", "Jag \212r hisskapten!" };
+static const char *const rep_27[3] = { "Snabbare!", "Vi \212r en raket!", "Wiii!" };
+static const char *const rep_28[2] = { "Pizza! Varm och god!", "Kanal 97 \320 din kalzone \212r h\212r!" };
+const Repliker repliker[REPLIKLISTOR] = {
+	{ 0, REPLIK_TRAPPED, 3, rep_0 },
+	{ 0, REPLIK_AFTER_FIRE, 1, rep_1 },
+	{ 0, REPLIK_AFTER_POWER, 1, rep_2 },
+	{ 0, REPLIK_ROPE, 2, rep_3 },
+	{ 0, REPLIK_AFTER_PANO, 1, rep_4 },
+	{ 0, REPLIK_WAIT, 4, rep_5 },
+	{ 0, REPLIK_BOARD, 3, rep_6 },
+	{ 1, REPLIK_TRAPPED, 2, rep_7 },
+	{ 1, REPLIK_AFTER_FIRE, 1, rep_8 },
+	{ 1, REPLIK_HOLD, 3, rep_9 },
+	{ 2, REPLIK_TRAPPED, 2, rep_10 },
+	{ 2, REPLIK_AFTER_POWER, 1, rep_11 },
+	{ 2, REPLIK_COFFEE, 3, rep_12 },
+	{ 3, REPLIK_STAIRS, 3, rep_13 },
+	{ 4, REPLIK_TRAPPED, 2, rep_14 },
+	{ 4, REPLIK_AFTER_FIRE, 1, rep_15 },
+	{ 4, REPLIK_AFTER_STORM, 1, rep_16 },
+	{ 4, REPLIK_AFTER_POWER, 1, rep_17 },
+	{ 4, REPLIK_ROPE, 2, rep_18 },
+	{ 4, REPLIK_AFTER_PANO, 1, rep_19 },
+	{ 4, REPLIK_CHAT, 5, rep_20 },
+	{ 5, REPLIK_TRAPPED, 2, rep_21 },
+	{ 5, REPLIK_AFTER_FIRE, 1, rep_22 },
+	{ 5, REPLIK_AFTER_CABLE, 1, rep_23 },
+	{ 5, REPLIK_ROPE, 2, rep_24 },
+	{ 5, REPLIK_AFTER_PANO, 1, rep_25 },
+	{ 5, REPLIK_BUTTONS, 3, rep_26 },
+	{ 5, REPLIK_RIDE, 3, rep_27 },
+	{ 6, REPLIK_ARRIVE, 2, rep_28 }
+};
+
 const Bohag bohag[BOHAG_ANTAL] = {
 	{ "kartonger", "flyttkartonger", 0, 30.0, 55.0, "kartonger", 0 },
 	{ "lampor", "lampor och tavlor", 0, 10.0, 18.0, "flyttl\214da", 0 },
