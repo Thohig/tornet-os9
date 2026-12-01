@@ -1,0 +1,26 @@
+# Tornet för Mac OS 9
+
+Porten av Tornet (JS, `~/code/tornet`, Thohig/tornet) till Mac OS 9.2.1/9.2.2 på PowerPC. README.md
+beskriver bygget och planen. Upprepa inte README, hänvisa dit.
+
+## Arbetssätt
+
+- Skriv på svenska: i svar, i kommentarer och i allt som visas. Namn i koden får vara engelska som i
+  JS-versionen, men utan å, ä och ö.
+- JS-repot är facit och ändras aldrig. Data som finns där genereras med `tools/*.mjs` till `src/*.h`.
+  Generera om i stället för att rätta en genererad fil för hand.
+- Prova i UTM med `mac9 --utm`, men kolla först att UTM är igång
+  (`ssh -F ~/code/system9ssh/ssh_config -o ConnectTimeout=5 utm 'sshd status'`).
+- **Fråga alltid innan du ansluter till G4:an** (`g4`, `g4-relay`, `mac9` utan `--utm`).
+- Fråga innan du pushar: repot är tänkt att bli publikt.
+- Testbänkens kommandon och kodregler för Mac OS 9 står i `~/code/system9ssh/CLAUDE.md`: läs dem i stället
+  för att gissa.
+
+## Kodregler
+
+- C89 (`-std=gnu89` för `snprintf`): inga `//`-kommentarer, deklarationer först i blocket.
+- `WaitNextEvent` varje varv i huvudslingan, annars får sshd ingen tid.
+- Rita i offscreen-GWorlden `bild` och kopiera till fönstret med `CopyBits`. Före `CopyBits` ska förgrunden
+  vara svart och bakgrunden vit.
+- Färg med `RGBForeColor`. Text som visas på Macen är Mac Roman: skriv å, ä och ö som `\x8C`, `\x8A` och `\x9A`.
+- Rita bara om det som ändrats, eftersom hela fönstret varje bild är för långsamt på G4:an.

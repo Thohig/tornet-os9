@@ -1,0 +1,19 @@
+# Tornet för Mac OS 9.2.1/9.2.2 (Retro68, PowerPC, klassiska Toolboxet).
+#
+#   mkdir build && cd build
+#   cmake .. -DCMAKE_TOOLCHAIN_FILE=$HOME/git/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
+#   cmake --build .
+#
+# Eller: mac9 --utm i den här mappen (bygger, installerar, kör och tar en skärmbild).
+cmake_minimum_required(VERSION 3.10)
+project(Tornet C)
+
+include_directories(src)
+
+add_application(Tornet
+    src/mac/main.c
+    src/mac/tornet.r
+    CREATOR "TrnT"
+)
+set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
+set_target_properties(Tornet PROPERTIES LINK_FLAGS "-Wl,-gc-sections")

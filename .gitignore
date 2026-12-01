@@ -1,0 +1,4 @@
+# bygget och testresultaten (mac9 / app.sh)
+build/
+out/
+.DS_Store
