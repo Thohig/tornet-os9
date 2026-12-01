@@ -117,6 +117,15 @@ static void lastTrainGone(void)
 
 int trainIsDone(void) { return trainDone; }
 int trainsRunningNow(void) { return trainsRunning(hour()); }
+/* tågstörning (delayTrain i train.js): nästa tåg blir försenat */
+int delayTrainPublic(void)
+{
+	double d;
+	if (V_STATION < 0 || !trainsRunning(hour()) || trainDone || (T.finns && T.state != TR_OUT)) return 0;
+	d = s_rand(TA_, 30, 45);
+	trainNext = (trainNext > S.t ? trainNext : S.t) + d;
+	return 1;
+}
 /* Rusning (dispatch.js): står ett tåg inne eller är det strax här? */
 int trainNear(void) { return V_STATION >= 0 && !trainDone && (T.finns ? T.state != TR_OUT : trainNext > 0 && trainNext - S.t < 4); }
 /* tåget står vid perrongen och folk kliver fortfarande av */
@@ -230,25 +239,22 @@ void tunnelTick(double dt)
 void tunnelReset(void) { S.tunnel.finns = 0; }
 
 /* driftchefen: ersättningsbussar i rusningen eller när perrongen är full, annars vänta */
-static char decTunnel;
 void tunnelChiefTick(int on)
 {
 	double h;
 	int n, rush;
-	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) { decTunnel = 0; beslut_slut("tunnel"); }
-	if (!on || !S.tunnel.finns || S.tunnel.ph != TU_STUCK || S.t - S.tunnel.t0 < 4) return;
+	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) { beslut_slut("tunnel"); }
+	if (!on || !chef_fri("tunnel") || !S.tunnel.finns || S.tunnel.ph != TU_STUCK || S.t - S.tunnel.t0 < 4) return;
 	n = tunnelOnPlatform(); h = hour(); rush = (h >= 15.5 && h < 18.5) || (h >= 7 && h < 9.5);
-	if (!decTunnel)
+	if (!har_beslut("tunnel"))
 	{
 		if ((n >= 10 || rush) && setTunnelMode(TU_BUS))
 		{
-			decTunnel = 1;
 			beslut("tunnel", INC_TUNNEL, -1, Tx("Ers\212ttningsbussar p\214 gatan"), rush ? Tx("det \212r rusning \320 perrongen blir full p\214 nolltid") : Tx("{0} v\212ntar redan p\214 perrongen", taltext(n)),
 				Tx("Best\212ll ers\212ttningsbussar!"));
 		}
 		else if (setTunnelMode(TU_WAIT))
 		{
-			decTunnel = 1;
 			beslut("tunnel", INC_TUNNEL, -1, Tx("Vi v\212ntar p\214 t\214get"), Tx("bara {0} p\214 perrongen \320 signalfel brukar g\214 fort att laga", taltext(n)), Tx("Vi v\212ntar ut det."));
 		}
 		return;

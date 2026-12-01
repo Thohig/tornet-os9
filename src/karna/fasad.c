@@ -33,6 +33,17 @@ static int midFloor(Hiss *e)
 	return fr > 0.35 && fr < 0.75 && e->pos > lo + 0.6;
 }
 int panoDue(Hiss *e) { return e->panoNext && e->mode == M_NORMAL && e->state == H_MOVING && midFloor(e) && e->npass > 0; }
+/* spelaren: panoramahissen fastnar nästa gång den kör med folk mellan två våningar */
+int triggerPano(void)
+{
+	int k;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		if (e->facade) { if (!panoCandidate(e) || S.pano.finns) return 0; e->panoNext = 1; return 1; }
+	}
+	return 0;
+}
 int ladderReach(Hiss *e) { return e->pos <= V_LOBBY + LADDER_MAX; }
 int ropeWindy(void) { return windAt() > WIND_STOP; }
 static int autoHow(Hiss *e) { return !ropeWindy() || !ladderReach(e) ? PH_ROPE : PH_LADDER; }
@@ -193,21 +204,19 @@ void panoTick(void)
 }
 
 /* driftchefen: rep från taket, eller stegbilen om det blåser och den når */
-static char decPano;
 void panoChiefTick(void)
 {
 	Hiss *e;
 	int windy, reach, how;
-	if (!S.pano.finns || S.pano.ph == PA_DONE) return;
+	if (!S.pano.finns || S.pano.ph == PA_DONE || !chef_fri("pano")) return;
 	e = &S.elevators[S.pano.car]; windy = ropeWindy(); reach = ladderReach(e);
-	if (decPano && !(S.pano.how == PH_ROPE && windy && reach && !S.pano.rider.finns)) return;
+	if (har_beslut("pano") && !(S.pano.how == PH_ROPE && windy && reach && !S.pano.rider.finns)) return;
 	if (S.t - S.pano.t0 < 2) return;
 	how = windy && reach ? PH_LADDER : PH_ROPE;
 	if (!setPanoHow(how, 1)) return;
-	decPano = 1;
 	if (how == PH_LADDER) beslut("pano", INC_PANO, e->id, Tx("Stegbilen fr\214n gatan"), Tx("{0} m/s \212r f\232r bl\214sigt f\232r repet, och stegen n\214r upp till {1}", taltext((long)windMs()), e->name), Tx("Stegbilen \320 det bl\214ser f\232r mycket f\232r rep!"));
 	else if (windy) beslut("pano", INC_PANO, e->id, Tx("Firas ner \320 n\212r vinden mojnar"), Tx("stegbilen n\214r inte upp till {0}, och i {1} m/s kan r\212ddarna inte fira n\214gon \320 de v\212ntar p\214 taket", e->name, taltext((long)windMs())), Tx("Vi f\214r v\212nta ut vinden\311"));
 	else beslut("pano", INC_PANO, e->id, Tx("Firas ner med rep fr\214n taket"), Tx("hydrauliken g\214r inte att veva \320 r\212ddningstj\212nsten firar ner dem en i taget {0}", oversatt(S.pano.toF == V_LOBBY ? "ner till gatan" : "in p\214 takterrassen")), Tx("Fira ner dem fr\214n taket!"));
 }
 /* beslutet gäller inte längre när alla är ute (chief.done i registret) */
-void panoChiefDone(void) { if (!S.pano.finns || S.pano.ph == PA_DONE) { decPano = 0; beslut_slut("pano"); } }
+void panoChiefDone(void) { if (!S.pano.finns || S.pano.ph == PA_DONE) { beslut_slut("pano"); } }

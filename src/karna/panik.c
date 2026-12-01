@@ -136,23 +136,20 @@ void panicReset(void) { S.panic.finns = 0; }
 
 /* driftchefen: veva ner direkt när korgen är full, annars prata i nödtelefonen (och veva om det blir värre) */
 #define PANIC_MANY 6
-static char decPanic;
 void panicChiefTick(int on)
 {
 	Hiss *e;
-	if (!S.panic.finns || S.panic.ph != PN_ON) { decPanic = 0; beslut_slut("panic"); }
-	if (!on || !S.panic.finns || S.panic.ph != PN_ON || S.t - S.panic.t0 < 2) return;
+	if (!S.panic.finns || S.panic.ph != PN_ON) { beslut_slut("panic"); }
+	if (!on || !chef_fri("panic") || !S.panic.finns || S.panic.ph != PN_ON || S.t - S.panic.t0 < 2) return;
 	e = &S.elevators[S.panic.car];
-	if (!decPanic)
+	if (!har_beslut("panic"))
 	{
 		if (e->npass >= PANIC_MANY && setPanicMode(PN_CRANK))
 		{
-			decPanic = 1;
 			beslut("panic", INC_PANIC, e->id, Tx("Teknikern vevar ner korgen direkt"), Tx("{0} sitter fast i {1} och en har panik \320 lagningen f\214r v\212nta tills de \212r ute", taltext(e->npass), e->name), Tx("Veva ner dem \320 nu!"));
 		}
 		else if (setPanicMode(PN_TALK))
 		{
-			decPanic = 1;
 			beslut("panic", INC_PANIC, e->id, Tx("Vi pratar med dem i n\232dtelefonen"), Tx("{0} i {1} \320 en lugn r\232st hj\212lper mest tills teknikern har lagat hissen", taltext(e->npass), e->name), Tx("Hall\214 d\212r inne \320 andas lugnt, hj\212lpen \212r p\214 v\212g."));
 		}
 		return;

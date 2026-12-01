@@ -4,7 +4,7 @@
 #define TEXT_H
 
 #define TEXT_VARDEN 4
-#define TEXT_VARDE 32
+#define TEXT_VARDE 96
 typedef struct { const char *mall; char v[TEXT_VARDEN][TEXT_VARDE]; } Text;
 
 extern int sprak_en;                          /* 1 = engelska */
@@ -32,6 +32,11 @@ const char *chef_namn(double h);              /* driftchefen i tjänst (Gun-Brit
 typedef struct { Text text; double t0, until; int dec; } ChefSay;
 extern ChefSay chef_say;                      /* repliken i kontrollrummet (until <= S.t: ingen) */
 void beslut_tom(void);
+int har_beslut(const char *nyckel);           /* finns ett beslut som gäller (chefens eller spelarens)? */
+int chef_fri(const char *nyckel);             /* får chefen bestämma? (free i chief.js) */
+int spelaren_bestammer(const char *nyckel);
+void spelaren_valde(const char *nyckel, int inc, int hiss, Text text);
+void chef_tillbaka(const char *nyckel);
 
 /* loggen: sort som i JS (log(text, kind)), hiss = korgens färg (-1 = ingen), pid = personen (-1 = ingen) */
 enum { LOGG_SYS, LOGG_ALERT, LOGG_CHIEF, LOGG_PERSON, LOGG_CAR, LOGG_PARK, LOGG_MOVE };

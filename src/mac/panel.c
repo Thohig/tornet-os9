@@ -70,7 +70,7 @@ static int stycke(short x, short w, const char *s, unsigned long c)
 	return rader;
 }
 
-static void knapp(short x, short w, const char *s, int handling, int arg, int pa)
+static Knapp *knapp(short x, short w, const char *s, int handling, int arg, int pa)
 {
 	short y0 = y + 2, y1 = y + 15;
 	ruta(x, y0, x + w, y1, pa ? 0xd8d8d8 : 0xc0c0c0);
@@ -79,8 +79,28 @@ static void knapp(short x, short w, const char *s, int handling, int arg, int pa
 	if (nknappar < PANEL_KNAPPAR)
 	{
 		Knapp *k = &knappar[nknappar++];
-		SetRect(&k->r, x, y0, x + w, y1); k->handling = handling; k->arg = arg;
+		SetRect(&k->r, x, y0, x + w, y1); k->handling = handling; k->arg = arg; k->g = 0; k->nyckel[0] = 0;
+		return k;
 	}
+	return 0;
+}
+/* en rad knappar som bryts när den blir för bred; off = grå och går inte att trycka på */
+static short kx;
+static void knapprad_borja(void) { kx = KANT + 4; }
+static void knapprad_slut(void) { if (kx > KANT + 4) y += 16; }
+static void kortknapp(const char *s, int g, int arg, int pa, int off, const char *nyckel)
+{
+	short w = bredd(s, (int)strlen(s)) + 10;
+	Knapp *k;
+	if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+	if (off)
+	{
+		short y0 = y + 2, y1 = y + 15;
+		ruta(kx, y0, kx + w, y1, 0xc0c0c0); kant(kx, y0, kx + w, y1, 1);
+		skriv(kx + 5, y1 - 4, s, 0x808080);
+	}
+	else if ((k = knapp(kx, w, s, PK_KORT, arg, pa)) != 0) { k->g = g; strcpy(k->nyckel, nyckel); }
+	kx += w + 3;
 }
 
 static void titel(const char *s, unsigned long c)
@@ -128,7 +148,16 @@ static void kortet(const Kort *k)
 	titel(T_str(&k->rubrik), k->larm ? 0xc81e3a : 0x008080);
 	ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
 	for (i = 0; i < k->nrad; i++) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->rad[i]), 0x000000);
-	if (S.chiefOn && b)
+	if (spelaren_bestammer(k->nyckel))
+	{
+		char s[600];
+		snprintf(s, sizeof(s), "%s %s", oversatt("Du best\212mmer:"), b ? T_str(&b->text) : "");
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x7a2033);
+		knapprad_borja();
+		kortknapp(oversatt("L\214t driftchefen best\212mma"), GK_TILLBAKA, 0, 0, 0, k->nyckel);
+		knapprad_slut();
+	}
+	else if (S.chiefOn && b)
 	{
 		char s[700];
 		const char *t = T_str(&b->text), *w = T_str(&b->skal);
@@ -136,6 +165,17 @@ static void kortet(const Kort *k)
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x2a3f7a);
 	}
 	else if (k->fraga.mall) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->fraga), 0x404040);
+	knapprad_borja();
+	for (i = 0; i < k->nknapp; i++) kortknapp(T_str(&k->knapp[i].t), k->knapp[i].g, k->knapp[i].arg, k->knapp[i].on, k->knapp[i].off, k->nyckel);
+	if (k->hiss >= 0 || k->vaning >= 0)
+	{
+		const char *s = oversatt(k->hiss >= 0 ? "Visa hissen" : "Visa v\214ningen");
+		short w = bredd(s, (int)strlen(s)) + 10;
+		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+		knapp(kx, w, s, k->hiss >= 0 ? PK_VISA_HISS : PK_VISA_VANING, k->hiss >= 0 ? k->hiss : k->vaning, 0);
+		kx += w + 3;
+	}
+	knapprad_slut();
 	block_slut(y0);
 }
 
@@ -168,6 +208,64 @@ static void foljer(const PanelLage *L)
 		block_slut(y0);
 	}
 	(void)s;
+}
+
+/* Framkalla (trig i incui.js): incidenten bryter ut direkt */
+static const struct { int typ; const char *namn; } TRIG[16] = {
+	{ INC_FIRE, "Brand" },
+	{ INC_POWER, "Str\232mavbrott" },
+	{ INC_STORM, "Storm" },
+	{ INC_FAULT, "Hissfel" },
+	{ INC_HEAT, "Het motor" },
+	{ INC_CABLE, "Linbrott" },
+	{ INC_PANO, "Fast p\214 fasaden" },
+	{ INC_HEIST, "Kupp!" },
+	{ INC_GONDOLA, "Gondolen k\212rvar" },
+	{ INC_DOG, "Hunden rymmer" },
+	{ INC_LEAK, "Vattenl\212cka" },
+	{ INC_CRASH, "Hiss-O-Matic kraschar" },
+	{ INC_TUNNEL, "T\214get st\214r i tunneln" },
+	{ INC_PANIC, "Panik i hissen" },
+	{ INC_PARTY, "Firmafest" },
+	{ INC_RULLTRAPPA, "Rulltrappan stannar" },
+};
+static void framkalla(void)
+{
+	short y0 = y;
+	int i;
+	titel(oversatt("Framkalla"), 0x000080);
+	kx = KANT + 4;
+	for (i = 0; i < 16; i++)
+	{
+		const char *s = oversatt(TRIG[i].namn);
+		short w = bredd(s, (int)strlen(s)) + 10;
+		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+		knapp(kx, w, s, PK_FRAMKALLA, TRIG[i].typ, 0);
+		kx += w + 3;
+	}
+	y += 17;
+	block_slut(y0);
+}
+/* styrlogiken, slumpen och driftchefen */
+static void installningar(void)
+{
+	static const char *const NIVA[4] = { "Av", "Lugnt", "Normalt", "Kaos" };
+	short y0 = y;
+	int i;
+	titel(oversatt("Styrlogik"), 0x000080);
+	knapp(KANT + 4, 60, "SMART", PK_STYRLOGIK, STRAT_SMART, S.strategy == STRAT_SMART);
+	knapp(KANT + 68, 70, "RUSNING", PK_STYRLOGIK, STRAT_PEAK, S.strategy == STRAT_PEAK);
+	y += 17;
+	skriv(KANT + 4, y + RAD, oversatt("Slumpen"), 0x000000);
+	y += RAD + 1;
+	for (i = 0; i < 4; i++) knapp(KANT + 4 + i * 54, 51, oversatt(NIVA[i]), PK_SLUMPEN, i, S.incLevel == i);
+	y += 17;
+	skriv(KANT + 4, y + RAD, oversatt("Driftchefen"), 0x000000);
+	y += RAD + 1;
+	knapp(KANT + 4, 100, oversatt("Sk\232ter huset"), PK_CHEF, 1, S.chiefOn);
+	knapp(KANT + 108, 110, oversatt("Rast \320 jag best\212mmer"), PK_CHEF, 0, !S.chiefOn);
+	y += 17;
+	block_slut(y0);
 }
 
 static void radion(void)
@@ -212,7 +310,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	PixMapHandle pm = GetGWorldPixMap(pg);
 	Rect r, dst;
 	RGBColor svart = { 0, 0, 0 }, vit = { 0xFFFF, 0xFFFF, 0xFFFF };
-	Kort kort[KORT_MAX];
+	static Kort kort[KORT_MAX];   /* (statisk: korten är för stora för Mac OS 9:s stack) */
 	int n, i;
 	GetGWorld(&gammal, &gd);
 	LockPixels(pm);
@@ -226,6 +324,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	n = kort_bygg(kort, KORT_MAX);
 	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
 	foljer(L);
+	if (!n) { framkalla(); installningar(); }
 	if (y < ph - 30) radion();
 	SetGWorld(gammal, gd);
 	SetPort(win);
@@ -235,9 +334,9 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	UnlockPixels(pm);
 }
 
-int panel_klick(Point p, int *arg)
+const Knapp *panel_klick(Point p)
 {
 	int i;
-	for (i = 0; i < nknappar; i++) if (PtInRect(p, &knappar[i].r)) { *arg = knappar[i].arg; return knappar[i].handling; }
-	return PK_INGEN;
+	for (i = 0; i < nknappar; i++) if (PtInRect(p, &knappar[i].r)) return &knappar[i];
+	return 0;
 }

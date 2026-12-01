@@ -39,6 +39,7 @@
 #include "rita.h"
 #include "karna/karna.h"
 #include "panel.h"
+#include "../kort.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -396,11 +397,19 @@ static void klick_i_bilden(Point p)
 static double panel_t;
 static void panel_knapp(Point p)
 {
-	int arg, h = panel_klick(p, &arg);
-	if (h == PK_PAUS) { paus = !paus; minut = -1; }
-	else if (h == PK_FART) { paus = 0; fart = arg; minut = -1; }
-	else if (h == PK_SPRAK) sprak_en = !sprak_en;
-	if (h != PK_INGEN) panel_t = 0;
+	const Knapp *k = panel_klick(p);
+	if (!k) return;
+	if (k->handling == PK_PAUS) { paus = !paus; minut = -1; }
+	else if (k->handling == PK_FART) { paus = 0; fart = k->arg; minut = -1; }
+	else if (k->handling == PK_SPRAK) sprak_en = !sprak_en;
+	else if (k->handling == PK_KORT) { logga("val: %s %d %d", k->nyckel, k->g, k->arg); kort_gor(k->g, k->arg, k->nyckel); }
+	else if (k->handling == PK_FRAMKALLA) logga("framkalla %d: %s", k->arg, act_framkalla(k->arg) ? "ja" : "g\214r inte nu");
+	else if (k->handling == PK_STYRLOGIK) act_styrlogik(k->arg);
+	else if (k->handling == PK_SLUMPEN) act_slumpen(k->arg);
+	else if (k->handling == PK_CHEF) act_chef(k->arg);
+	else if (k->handling == PK_VISA_HISS) { sluta_folja(); folj_hiss = k->arg; }
+	else if (k->handling == PK_VISA_VANING) { sluta_folja(); folj_vaning = k->arg; }
+	panel_t = 0;
 }
 static void panel_nu(void)
 {

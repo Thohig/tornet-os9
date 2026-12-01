@@ -20,6 +20,12 @@ static Kort *nytt(const char *nyckel, int larm, Text rubrik)
 	return k;
 }
 static void rad(Kort *k, Text t) { if (k && k->nrad < KORT_RADER) k->rad[k->nrad++] = t; }
+static void knapp(Kort *k, int g, int arg, Text t, int on, int off)
+{
+	if (!k || k->nknapp >= 6) return;
+	k->knapp[k->nknapp].t = t; k->knapp[k->nknapp].g = g; k->knapp[k->nknapp].arg = arg;
+	k->knapp[k->nknapp].on = on; k->knapp[k->nknapp].off = off; k->nknapp++;
+}
 
 const char *nedrakning(double sek)
 {
@@ -46,6 +52,9 @@ static void brand(void)
 	if (ute) { Text x = Tx(" \341 P\214 \214tersamlingsplatsen: {0}", taltext(ute)); strcpy(extra, T_str(&x)); }
 	rad(k, Tx("R\232kexponerade: {0} \341 Utrymda: {1}{2}", taltext(S.fire.smoked), taltext(S.fire.evac), extra));
 	k->fraga = Tx("Larmet \214terkallade hissarna \320 vill du k\232ra dem annorlunda?");
+	knapp(k, GK_BRAND, FM_RECALL, Tx("Brand\214terkallning"), S.fire.mode == FM_RECALL, 0);
+	knapp(k, GK_BRAND, FM_ZONE, Tx("Bara E\320{0}", vaning_et(S.fire.floor - 2 > 0 ? S.fire.floor - 2 : 0)), S.fire.mode == FM_ZONE, 0);
+	knapp(k, GK_BRAND, FM_NONE, Tx("Normal drift"), S.fire.mode == FM_NONE, 0);
 }
 
 static void kort_strom(void)
@@ -59,6 +68,16 @@ static void kort_strom(void)
 	rad(k, Tx("Str\232mmen tillbaka {0} \341 Inst\212ngda nu: {1} \341 Inst\212ngd-sek idag: {2}", nedrakning(S.outage.backAt - S.t), taltext(fast), taltext(jsround(S.stats.trappedSec))));
 	if (S.outage.busy != SAKNAS) rad(k, Tx("N\232ds\212nker hiss {0} just nu\311", S.elevators[S.outage.busy].name));
 	k->fraga = Tx("Vad g\232r du?");
+	if (S.outage.gen) knapp(k, GK_RESERV, 0, Tx("Reservkraft ig\214ng"), 1, 1);
+	else if (DEF(S.outage.genAt)) knapp(k, GK_RESERV, 0, Tx("Startar {0}", nedrakning(S.outage.genAt - S.t)), 0, 1);
+	else knapp(k, GK_RESERV, 0, Tx("Starta reservkraft"), 0, 0);
+	knapp(k, GK_AUTO, 0, Tx("Auto-r\212ddning: {0}", S.outage.autoR ? "P\201" : "AV"), S.outage.autoR, !S.outage.gen);
+	for (j = 0; j < HISSAR && k->nknapp < 6; j++)
+	{
+		Hiss *e = &S.elevators[j];
+		if (e->mode == M_NORMAL && e->npass && !(e->state == H_DOORS && e->door >= 0.95))
+			knapp(k, GK_NODSANK, j, Tx("N\232ds\212nk {0} ({1} inne)", e->name, taltext(e->npass)), 0, !incCanRescue(e));
+	}
 }
 
 static void storm(void)
@@ -72,6 +91,8 @@ static void storm(void)
 	if (S.storm.faults) { Text x = Tx(" Vajerlarm: {0}", taltext(S.storm.faults)); strcpy(extra, T_str(&x)); }
 	rad(k, Tx("De h\232ga schakten och panoramahissen p\214 fasaden svajar. Bedarrar {0}.{1}", nedrakning(S.storm.t0 + S.storm.len - S.t), extra));
 	k->fraga = Tx("Hur ska hissarna k\232ras?");
+	knapp(k, GK_STORM, SM_SWAY, Tx("Svajl\212ge"), S.storm.mode == SM_SWAY, 0);
+	knapp(k, GK_STORM, SM_NONE, Tx("K\232r som vanligt"), S.storm.mode == SM_NONE, 0);
 }
 
 static void varme(void)
@@ -89,6 +110,8 @@ static void varme(void)
 		k->hiss = j;
 		rad(k, Tx("\205verhettningsskyddet har l\232st ut ({0} \241C): {1} k\232r klart sina passagerare men tar inga nya f\232rr\212n motorn har svalnat.", taltext(jsround(35 + e->heat * 65)), e->name));
 		k->fraga = Tx("Starta extrafl\212kten?");
+		if (e->fan) knapp(k, GK_FLAKT, j, Tx("Extrafl\212kten g\214r"), 1, 1);
+		else knapp(k, GK_FLAKT, j, Tx("Starta extrafl\212kt"), 0, 0);
 	}
 }
 
@@ -105,6 +128,8 @@ static void pano(void)
 	else if (!S.pano.how) rad(k, Tx("R\212ddningstj\212nsten \212r p\214 plats och v\212ntar p\214 besked."));
 	else rad(k, Tx("{0}/{1} ute.", taltext(S.pano.out), taltext(S.pano.n)));
 	k->fraga = Tx("Hur ska de inst\212ngda ut?");
+	knapp(k, GK_PANO, PH_ROPE, Tx("Rep fr\214n taket"), S.pano.how == PH_ROPE, 0);
+	knapp(k, GK_PANO, PH_LADDER, Tx("Stegbilen"), S.pano.how == PH_LADDER, !ladderReach(e));
 }
 
 static void kupp(void)
@@ -117,6 +142,12 @@ static void kupp(void)
 	if (!k) return;
 	rad(k, S.heist.police ? Tx("Polisen sp\212rrar gatan \320 insatsstyrkan g\214r in via {0} {1}.", oversatt(S.heist.plan == KP_GARAGE ? "garaget" : "taket"), nedrakning(S.heist.stormAt - S.t)) : Tx("Polisen \212r p\214 v\212g."));
 	k->fraga = Tx("Vad ska polisen g\232ra?");
+	knapp(k, GK_KUPP, KH_WAIT, Tx("V\212nta ut dem"), 0, !S.heist.police);
+	knapp(k, GK_KUPP, KH_CUT, Tx("Klipp str\232mmen"), !S.power, !S.heist.police || !S.power);
+	knapp(k, GK_KUPP, KH_GARAGE, Tx("In via garaget"), S.heist.plan == KP_GARAGE, !S.heist.police);
+	knapp(k, GK_KUPP, KH_TAK, Tx("In via taket"), S.heist.plan == KP_TAK, !S.heist.police);
+	knapp(k, GK_KUPP, KH_STORM, Tx("G\214 in nu!"), 0, !S.heist.police);
+	knapp(k, GK_KUPP, KH_STOP, Tx("Stoppa t\214get"), S.heist.trainStop, !S.heist.police || S.heist.trainStop);
 }
 
 static void gondol(void)
@@ -127,6 +158,9 @@ static void gondol(void)
 	if (!k) return;
 	rad(k, Tx("Vinschen har k\212rvat och gondolen h\212nger utanf\232r v\214ning {0}. Stegbilen n\214r inte s\214 h\232gt, och takskenan \212r upptagen s\214 l\212nge \320 hissbalken kan inte k\232ra. {1}", vaning_et(S.gondola.f), ""));
 	k->fraga = Tx("Hur ska han ner?");
+	knapp(k, GK_GONDOL, GO_CRANK, Tx("Veva upp"), S.gondola.how == GO_CRANK, 0);
+	knapp(k, GK_GONDOL, GO_HATCH, Tx("Lastluckan"), S.gondola.how == GO_HATCH, S.gondola.hatchF < 0);
+	knapp(k, GK_GONDOL, GO_ROPE, Tx("R\212ddningstj\212nsten"), S.gondola.how == GO_ROPE, 0);
 }
 
 static void hund(void)
@@ -137,6 +171,8 @@ static void hund(void)
 	if (!k) return;
 	k->vaning = S.dog.f;
 	k->fraga = Tx("Ska hissarna sp\212rras d\212r hunden \212r?");
+	knapp(k, GK_HUND, 0, Tx("L\214t henne \214ka"), !S.dog.lock, 0);
+	knapp(k, GK_HUND, 1, Tx("Sp\212rra hissarna p\214 {0}", vaning_et(S.dog.f)), S.dog.lock, 0);
 }
 
 static void lacka(void)
@@ -148,6 +184,11 @@ static void lacka(void)
 	k->vaning = S.leak.src;
 	if (S.leak.shut) rad(k, Tx("Hissarna k\232r som vanligt igen."));
 	k->fraga = Tx("Ska hissarna i de bl\232ta schakten k\232ra?");
+	if (!S.leak.shut)
+	{
+		knapp(k, GK_LACKA, LK_STOP, Tx("Stoppa de bl\232ta hissarna"), S.leak.mode == LK_STOP, 0);
+		knapp(k, GK_LACKA, LK_RUN, Tx("K\232r vidare"), S.leak.mode == LK_RUN, 0);
+	}
 }
 
 static void krasch(void)
@@ -158,6 +199,8 @@ static void krasch(void)
 	if (!k) return;
 	if (S.crash.ph == KR_BOOT) rad(k, Tx("Hiss-O-Matic startar om \320 alla hissar st\214r still. Uppe {0}.", nedrakning(S.crash.bootEnd - S.t)));
 	k->fraga = Tx("Vad g\232r vi med styrsystemet?");
+	knapp(k, GK_KRASCH, KR_NODMODE, Tx("K\232r i n\232dl\212ge"), S.crash.mode == KR_NODMODE, S.crash.ph == KR_BOOT);
+	knapp(k, GK_KRASCH, KR_BOOTMODE, Tx("Starta om"), S.crash.mode == KR_BOOTMODE, S.crash.ph == KR_BOOT);
 }
 
 static void tunnel(void)
@@ -168,6 +211,8 @@ static void tunnel(void)
 	if (!k) return;
 	k->vaning = V_STATION;
 	k->fraga = Tx("V\212nta p\214 t\214get eller s\212tta in bussar?");
+	knapp(k, GK_TUNNEL, TU_WAIT, Tx("V\212nta p\214 t\214get"), S.tunnel.mode == TU_WAIT, 0);
+	knapp(k, GK_TUNNEL, TU_BUS, Tx("Ers\212ttningsbussar"), S.tunnel.mode == TU_BUS, 0);
 }
 
 static void panik(void)
@@ -179,6 +224,8 @@ static void panik(void)
 	k->hiss = S.panic.car;
 	rad(k, Tx("{0} sitter fast. Hissteknikern \212r p\214 v\212g.", taltext(S.panic.n)));
 	k->fraga = Tx("Hur f\214r vi ut dem?");
+	knapp(k, GK_PANIK, PN_TALK, Tx("Prata med dem"), S.panic.mode == PN_TALK, 0);
+	knapp(k, GK_PANIK, PN_CRANK, Tx("Veva ner korgen"), S.panic.mode == PN_CRANK, 0);
 }
 
 static void fest(void)
@@ -188,6 +235,8 @@ static void fest(void)
 	k = nytt("party", 0, Tx("Firmafest hos {0}", vaningsdata[S.party.f].namn));
 	if (!k) return;
 	k->vaning = S.party.f;
+	knapp(k, GK_FEST, PF_VARU, Tx("Varuhissen"), S.party.mode == PF_VARU, 0);
+	knapp(k, GK_FEST, PF_ALLA, Tx("Vilken hiss som helst"), S.party.mode == PF_ALLA, 0);
 }
 
 static void rulltrappa(void)
@@ -197,6 +246,8 @@ static void rulltrappa(void)
 	k = nytt("rulltrappa", 1, Tx("Rulltrappan har stannat"));
 	if (!k) return;
 	k->vaning = V_LOBBY;
+	knapp(k, GK_RULLTRAPPA, RT_WALK, Tx("G\214 i den"), S.rulltrappa.mode == RT_WALK, 0);
+	knapp(k, GK_RULLTRAPPA, RT_CLOSE, Tx("Sp\212rra av"), S.rulltrappa.mode == RT_CLOSE, 0);
 }
 
 int kort_bygg(Kort *ut, int max)
@@ -206,4 +257,28 @@ int kort_bygg(Kort *ut, int max)
 	brand(); kort_strom(); kupp(); pano();
 	storm(); varme(); gondol(); hund(); lacka(); krasch(); tunnel(); panik(); fest(); rulltrappa();
 	return nk;
+}
+
+void kort_gor(int g, int arg, const char *nyckel)
+{
+	switch (g)
+	{
+	case GK_BRAND: act_brandlage(arg); break;
+	case GK_RESERV: act_reservkraft(); break;
+	case GK_AUTO: act_autoraddning(); break;
+	case GK_NODSANK: act_nodsank(arg); break;
+	case GK_STORM: act_storm(arg); break;
+	case GK_FLAKT: act_flakt(arg); break;
+	case GK_PANO: act_pano(arg); break;
+	case GK_KUPP: act_kupp(arg); break;
+	case GK_GONDOL: act_gondol(arg); break;
+	case GK_HUND: act_hund(arg); break;
+	case GK_LACKA: act_lacka(arg); break;
+	case GK_KRASCH: act_krasch(arg); break;
+	case GK_TUNNEL: act_tunnel(arg); break;
+	case GK_PANIK: act_panik(arg); break;
+	case GK_FEST: act_fest(arg); break;
+	case GK_RULLTRAPPA: act_rulltrappa(arg); break;
+	case GK_TILLBAKA: act_tillbaka(nyckel); break;
+	}
 }

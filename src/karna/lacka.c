@@ -154,19 +154,17 @@ void leakReset(void) { int k; S.leak.finns = 0; for (k = 0; k < HISSAR; k++) S.e
 
 /* driftchefen: stoppa de blöta hissarna, eller chansa en stund när bara en våning är blöt och kön är lång */
 #define LEAK_BUSY 12
-static char decLeak;
 void leakChiefTick(int on)
 {
 	int waiting = 0, i;
-	if (!S.leak.finns) { decLeak = 0; beslut_slut("leak"); }
-	if (!on || !S.leak.finns || S.leak.ph != LK_LEAK || S.leak.shut) return;
+	if (!S.leak.finns) { beslut_slut("leak"); }
+	if (!on || !chef_fri("leak") || !S.leak.finns || S.leak.ph != LK_LEAK || S.leak.shut) return;
 	if (S.t - S.leak.t0 < 2) return;
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) waiting++;
-	if (!decLeak)
+	if (!har_beslut("leak"))
 	{
 		if (S.leak.nwet <= 1 && waiting >= LEAK_BUSY && setLeakMode(LK_RUN))
 		{
-			decLeak = 1;
 			beslut("leak", INC_LEAK, -1, Tx("Hissarna k\232r vidare tills kranen \212r st\212ngd"), Tx("bara {0} \212r bl\232t och {1} v\212ntar p\214 hiss \320 vi chansar en stund", vaning_et(S.leak.src), taltext(waiting)), Tx("K\232r p\214 \320 Bosse, kranen!"));
 		}
 		else if (setLeakMode(LK_STOP))
@@ -174,7 +172,6 @@ void leakChiefTick(int on)
 			char cars[40];
 			cars[0] = 0;
 			for (i = 0; i < S.leak.ncars; i++) { if (i) strcat(cars, ", "); strcat(cars, S.elevators[S.leak.cars[i]].name); }
-			decLeak = 1;
 			beslut("leak", INC_LEAK, -1, Tx("Hissarna i de bl\232ta schakten st\214r still"), Tx("vatten i schaktet kan kortsluta styrningen ({0}) \320 folk f\214r ta trappan en stund", cars[0] ? cars : "inga"), Tx("Stoppa de bl\232ta hissarna!"));
 		}
 		return;

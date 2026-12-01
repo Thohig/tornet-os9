@@ -217,15 +217,13 @@ int dogBlocks(Person *p)
 }
 
 /* driftchefen: låter hunden springa, och spärrar hissarna på dess våning när den sprungit runt en stund */
-static char decDog;
 void dogChiefTick(int on)
 {
 	Person *dog;
-	if (!S.dog.finns || S.dog.ph == DG_DONE) { decDog = 0; beslut_slut("dog"); }
-	if (!on || !S.dog.finns || S.dog.ph != DG_LOOSE || S.t - S.dog.t0 < 2) return;
-	if (!decDog)
+	if (!S.dog.finns || S.dog.ph == DG_DONE) { beslut_slut("dog"); }
+	if (!on || !chef_fri("dog") || !S.dog.finns || S.dog.ph != DG_LOOSE || S.t - S.dog.t0 < 2) return;
+	if (!har_beslut("dog"))
 	{
-		decDog = 1;
 		beslut("dog", INC_DOG, -1, Tx("L\214ter hunden springa"), Tx("vaktm\212staren hj\212lper till att jaga {0} \320 hissarna g\214r som vanligt s\214 l\212nge", dogName()), Tx("F\214nga {0}, n\214gon!", dogName()));
 		return;
 	}

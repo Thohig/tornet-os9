@@ -265,6 +265,7 @@ void startFire(int f)
 {
 	int i;
 	if (S.fire.finns) return;
+	if (f < 0) { int off[V_FLOORS], no = officeFloors(off); f = off[1 + s_pick(IN_, no - 1)]; }   /* (startFire() utan våning) */
 	memset(&S.fire, 0, sizeof(S.fire));
 	S.fire.finns = 1; S.fire.floor = f; S.fire.t0 = S.t; S.fire.mode = FM_NONE; S.fire.brigadeAt = S.t + s_rand(IN_, 22, 30);
 	S.fire.outAt = UNDEF; S.fire.stairs0 = S.stats.stairs;
@@ -483,6 +484,8 @@ static int canRescue(Hiss *e)
 {
 	return !S.power && S.outage.finns && S.outage.gen && S.outage.busy == SAKNAS && stranded(e) && e->npass > 0 && !doorsOpen(e);
 }
+void incStartRescue(Hiss *e);
+int incCanRescue(Hiss *e);
 static void startRescue(Hiss *e)
 {
 	int f, below = e->minF;
@@ -491,6 +494,8 @@ static void startRescue(Hiss *e)
 	setMode(e, M_RESCUE); e->rs = RS_MOVE; e->rescueTarget = below; e->v = 0;
 	S.outage.busy = e->id; S.outage.rescued++;
 }
+void incStartRescue(Hiss *e) { startRescue(e); }
+int incCanRescue(Hiss *e) { return canRescue(e); }
 void startGenerator(void) { if (S.outage.finns && !DEF(S.outage.genAt)) S.outage.genAt = S.t + 5; }
 void toggleAutoRescue(int on) { if (S.outage.finns) S.outage.autoR = (char)on; }
 

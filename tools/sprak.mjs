@@ -15,7 +15,7 @@ const commit = execFileSync('git', ['-C', tornet, 'rev-parse', '--short', 'HEAD'
 
 // tecken som Mac Roman har under en annan kod, eller som skrivs om
 const BYT = { '°': '°', '“': '"', '”': '"', '−': '-', '×': 'x', '≈': '~', '★': '*', '¼': '1/4', '½': '1/2', 'â': 'a',
-  '→': '->', '⇄': '<->', '↹': '<->', '↻': '', '▲': '^', '▼': 'v', '▶': '>', '❚': '|', '✕': 'x', '♪': '', '▓': '', '▒': '', '░': '' };
+  '→': '->', '⇄': '<->', '↹': '<->', '↻': '', '▲': '^', '▼': 'v', '▶': '', '❚': '|', '✕': 'x', '♪': '', '▓': '', '▒': '', '░': '' };
 const MAC_EXTRA = { '°': 0xA1 };
 
 /** text som Mac Roman: emoji (och det som hör till dem) bort, några tecken ersätts; mellanslagen städas */

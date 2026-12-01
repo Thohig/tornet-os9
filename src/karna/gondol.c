@@ -179,24 +179,21 @@ void gondolaReset(void) { S.gondola.finns = 0; }
 
 /* driftchefen: lastluckan om gondolen hänger vid en och det är lugnt, annars vevar vaktmästaren; går det för
  * långsamt och det inte blåser ringer chefen räddningstjänsten */
-static char decGondola;
 void gondolaChiefTick(int on)
 {
 	int windy;
 	Text where;
-	if (!S.gondola.finns || S.gondola.ph == GO_DONE) { decGondola = 0; beslut_slut("gondola"); }
-	if (!on || !S.gondola.finns || S.gondola.ph != GO_STUCK || S.t - S.gondola.t0 < 2) return;
+	if (!S.gondola.finns || S.gondola.ph == GO_DONE) { beslut_slut("gondola"); }
+	if (!on || !chef_fri("gondola") || !S.gondola.finns || S.gondola.ph != GO_STUCK || S.t - S.gondola.t0 < 2) return;
 	windy = gondolaWindy();
-	if (!decGondola)
+	if (!har_beslut("gondola"))
 	{
 		if (S.gondola.hatchF >= 0 && !windy && setGondolaHow(GO_HATCH))
 		{
-			decGondola = 1;
 			beslut("gondola", INC_GONDOLA, -1, Tx("In genom lastluckan"), Tx("gondolen h\212nger vid lastluckan p\214 {0} \320 vaktm\212staren \232ppnar och Hasse kliver in", vaning_et(S.gondola.hatchF)), Tx("\205ppna lastluckan \214t Hasse!"));
 		}
 		else if (setGondolaHow(GO_CRANK))
 		{
-			decGondola = 1;
 			{
 				char vind[64];
 				strcpy(vind, windy ? oversatt("det bl\214ser f\232r mycket f\232r rep och lucka \320") : "");

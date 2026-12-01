@@ -13,7 +13,7 @@
 #define SVC_MAX 2
 #define WARM_AT 0.8
 
-static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char decStorm, decFire, decPower, stratByChief; } C;
+static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief; } C;
 
 int crewAlarm(void);
 void startFan(Hiss *e);
@@ -37,22 +37,21 @@ static void lookUpOnBreak(void)
 static void stormChief(void)
 {
 	double w, u;
-	if (!S.storm.finns) return;
+	if (!S.storm.finns || !chef_fri("storm")) return;
 	w = windAt(); u = (S.t - S.storm.t0) / S.storm.len;
 	if (S.storm.mode == SM_NONE && w > SWAY_AT && u < 0.75 && S.t - C.stormT > 6)
 	{
-		C.stormT = S.t; setStormMode(SM_SWAY); C.decStorm = 1;
+		C.stormT = S.t; setStormMode(SM_SWAY);
 		beslut("storm", INC_STORM, -1, Tx("Svajl\212ge"), Tx("vinden passerade {0} m/s \320 de h\232ga hissarna saktar in innan linorna b\232rjar sl\214 i schaktet", taltext((long)windMs())),
 			Tx("Svajl\212ge! Sakta i h\232ga zonen."));
 	}
 	else if (S.storm.mode == SM_SWAY && w < CALM_AT && u > 0.5 && S.t - C.stormT > 6)
 	{
-		C.stormT = S.t; setStormMode(SM_NONE); C.decStorm = 1;
+		C.stormT = S.t; setStormMode(SM_NONE);
 		beslut("storm", INC_STORM, -1, Tx("Normal drift igen"), Tx("vinden har mojnat till {0} m/s", taltext((long)windMs())), Tx("Det mojnar \320 full fart igen."));
 	}
-	else if (!C.decStorm)
+	else if (!har_beslut("storm"))
 	{
-		C.decStorm = 1;
 		beslut("storm", INC_STORM, -1, Tx("Full fart s\214 l\212nge"), Tx("svajl\212ge f\232rst n\212r det bl\214ser \232ver {0} m/s", taltext(16)), Tx("Vi k\232r p\214 tills det bl\214ser upp."));
 	}
 }
@@ -60,7 +59,7 @@ static void stormChief(void)
 /* brand: larmet återkallar hissarna; ligger branden högt kör hissarna under brandzonen folk ut */
 static void fireTick_(void)
 {
-	if (!S.fire.finns || C.decFire) return;
+	if (!S.fire.finns || !chef_fri("fire") || har_beslut("fire")) return;
 	if (!DEF(C.fireT0)) C.fireT0 = S.t;
 	if (S.t - C.fireT0 < 3) return;
 	if (S.fire.floor - 2 - V_LOBBY >= 3 && S.fire.mode != FM_ZONE)
@@ -73,32 +72,30 @@ static void fireTick_(void)
 	else beslut("fire", INC_FIRE, -1, Tx("Alla hissar \214terkallade"),
 		Tx("branden \212r p\214 {0}, f\232r n\212ra entr\216n f\232r att k\232ra hissar under den \320 alla tar trappan", vaning_et(S.fire.floor)),
 		Tx("Alla hissar ner \320 trapporna g\212ller!"));
-	C.decFire = 1;
 }
 
 /* strömavbrott: reservkraften och auto-räddningen (ambulansen först, sedan fullaste hissen) */
 static void powerTick(void)
 {
 	int trapped = 0, k;
-	if (!S.outage.finns) return;
+	if (!S.outage.finns || !chef_fri("power")) return;
 	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL || S.elevators[k].mode == M_RECALL) trapped += S.elevators[k].npass;
 	if (!DEF(S.outage.genAt) && S.t - S.outage.t0 > 3)
 	{
 		if (trapped)
 		{
-			startGenerator(); C.decPower = 1;
+			startGenerator();
 			beslut("power", INC_POWER, -1, Tx("Reservkraften startas"), Tx("{0} sitter fast \320 reservkraften r\212cker till att n\232ds\212nka en hiss i taget", taltext(trapped)),
 				Tx("Starta reservkraften!"));
 		}
-		else if (!C.decPower)
+		else if (!har_beslut("power"))
 		{
-			C.decPower = 1;
 			beslut("power", INC_POWER, -1, Tx("V\212ntar ut avbrottet"), Tx("ingen sitter fast i hissarna \320 reservkraften beh\232vs inte"), Tx("Ingen fast \320 vi v\212ntar."));
 		}
 	}
 	if (S.outage.gen && !S.outage.autoR)
 	{
-		toggleAutoRescue(1); C.decPower = 1;
+		toggleAutoRescue(1);
 		beslut("power", INC_POWER, -1, Tx("Auto-r\212ddning"), Tx("reservkraften \212r ig\214ng \320 ambulanspersonalen f\232rst, sedan den fullaste hissen"), Tx("N\232ds\212nk \320 fullaste hissen f\232rst."));
 	}
 }
@@ -111,7 +108,8 @@ static void heatTick(void)
 	{
 		Hiss *e = &S.elevators[k];
 		char nyckel[12];
-		if (e->fan || e->mode == M_DEAD) continue;
+		sprintf(nyckel, "heat%d", k);
+		if (e->fan || !chef_fri(nyckel) || e->mode == M_DEAD) continue;
 		sprintf(nyckel, "heat%d", k);
 		if (e->hot)
 		{
@@ -158,7 +156,7 @@ static void strategyTick(double dt)
 {
 	double h = hour();
 	int rush = (h >= 7 && h < 10.3) || (h >= 15.8 && h < 18.6);
-	if (!S.chiefStrat) return;
+	if (!S.chiefStrat || !chef_fri("strategy")) return;
 	if (S.strategy == STRAT_SMART && rush)
 	{
 		int i, n = 0;
@@ -186,9 +184,9 @@ void chiefTick(double dt)
 	if (a && !C.alarmed) lookUpOnBreak();
 	C.alarmed = a;
 	/* när incidenten är över gäller inte chefens beslut längre */
-	if (!S.storm.finns) { C.decStorm = 0; beslut_slut("storm"); }
-	if (!S.fire.finns) { C.decFire = 0; C.fireT0 = UNDEF; beslut_slut("fire"); }
-	if (!S.outage.finns) { C.decPower = 0; beslut_slut("power"); }
+	if (!S.storm.finns) { beslut_slut("storm"); }
+	if (!S.fire.finns) { C.fireT0 = UNDEF; beslut_slut("fire"); }
+	if (!S.outage.finns) { beslut_slut("power"); }
 	{
 		int k;
 		char nyckel[12];

@@ -48,7 +48,7 @@ void moveWindChief(void)
 	int k, atHatch = 0;
 	Hiss *V;
 	if (!moveOn()) return;
-	if (!M.planSedd)
+	if (!M.planSedd && chef_fri("move"))
 	{
 		M.planSedd = 1;
 		beslut_info("move", -1, -1, Tx("Flytten: v\212gen planeras m\232bel f\232r m\232bel"),
@@ -56,7 +56,7 @@ void moveWindChief(void)
 				oversatt(M.smart ? "varuhissen, som bara l\214ses f\232r de tunga lassen" : "varuhissen")) : Tx("allt g\214r i varuhissen"),
 			Tx("Flyttdag \320 jag h\214ller koll p\214 varuhissen."));
 	}
-	if (M.windChoice || hoistHalt() != 3) return;
+	if (M.windChoice || hoistHalt() != 3 || !chef_fri("move")) return;
 	for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) atHatch = 1;
 	if (!atHatch) return;
 	V = freightCar();

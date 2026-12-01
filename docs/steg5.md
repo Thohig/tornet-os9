@@ -31,7 +31,7 @@ engelskan är vald och sätter in värdena. Det som visas ur kärnan:
 |---|---|---|
 | a | Texterna: `txt()`, `tools/sprak.mjs`, loggen, chefens beslut med skäl och repliker | klar |
 | b | Panelen: tid och fart, driftradion, incidentkorten med chefens rad, följa hiss och person | första version |
-| c | Spelarens åtgärder: incidentkortens val, Framkalla, styrlogik, slumpen och inställningarna | |
+| c | Spelarens åtgärder: incidentkortens val, Framkalla, styrlogik, slumpen och inställningarna | klar |
 | d | I bilden: repliker, tankebubblor, chefens pratbubbla, skall, platsbokningen så att text inte krockar | |
 | e | Regissören: den automatiska kameran, och att följa det som händer | |
 | f | Engelska: språkknappen; dygnets sammanfattning | |
@@ -45,3 +45,9 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
   Husets larm (`log(…, 'alert')`) och personernas dagböcker är inte skrivna än.
 - **b:** panelen i UTM: 29,8 bilder/s med panelen (den tar 12 ms per sekund). Korten har rubrik, läget och chefens
   rad; knapparna för spelarens val kommer i del c. Språkknappen (EN/SV) växlar redan texterna.
+- **c:** `src/karna/handling.c` är `act()` (spelarens åtgärder), och ett val gäller tills incidenten är över
+  (`spelaren_valde`, `chef_fri`, `chef_tillbaka` i text.c – modulernas egna beslutsflaggor är ersatta av registret).
+  Korten har JS-versionens knappar och "Låt driftchefen bestämma"; Framkalla, styrlogik (Smart och Rusning – de andra
+  är inte porterade), slumpen och driftchefen på/av visas när det är lugnt. `tools/kortprov.c` provar korten och
+  valen på macOS (branden: spelaren väljer normal drift, lämnar tillbaka, chefen väljer brandzon igen; engelska).
+  Klicken i UTM är inte provade (det går inte att klicka via ssh).

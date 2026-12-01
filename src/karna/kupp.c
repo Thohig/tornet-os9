@@ -382,3 +382,20 @@ void heistTick(double dt)
 	}
 }
 void heistReset(void) { S.heist.finns = 0; }
+
+/* polisens val (heistChoice): strömmen, var insatsstyrkan går in, tåget, eller gå in nu */
+int heistChoice(int vad)
+{
+	if (!S.heist.finns || S.heist.ph == KU_DONE || S.heist.ph == KU_IN) return 0;
+	switch (vad)
+	{
+	case KH_CUT: if (!S.outage.finns) startOutage(); return 1;   /* (klipps strömmen släpper valvets magnetlås) */
+	case KH_WAIT: return 1;
+	case KH_GARAGE: S.heist.plan = KP_GARAGE; return 1;
+	case KH_TAK: S.heist.plan = KP_TAK; return 1;
+	case KH_STOP: S.heist.trainStop = 1; return 1;
+	case KH_GO: S.heist.trainStop = 0; return 1;
+	case KH_STORM: if (!S.heist.police) return 0; S.heist.stormAt = S.t; return 1;
+	}
+	return 0;
+}

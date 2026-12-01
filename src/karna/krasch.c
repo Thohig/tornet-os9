@@ -105,23 +105,20 @@ void crashReset(void) { S.crash.finns = 0; }
 
 /* driftchefen: i rusningen chansar chefen på en omstart, annars nödläge tills supporten hittat felet */
 #define CRASH_BUSY 12
-static char decCrash;
 void crashChiefTick(int on)
 {
 	int waiting = 0, i;
-	if (!S.crash.finns) { decCrash = 0; beslut_slut("crash"); }
-	if (!on || !S.crash.finns || S.crash.ph != KR_NOD || S.t - S.crash.t0 < 3) return;
+	if (!S.crash.finns) { beslut_slut("crash"); }
+	if (!on || !chef_fri("crash") || !S.crash.finns || S.crash.ph != KR_NOD || S.t - S.crash.t0 < 3) return;
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) waiting++;
-	if (!decCrash)
+	if (!har_beslut("crash"))
 	{
 		if (waiting >= CRASH_BUSY && setCrashMode(KR_BOOTMODE))
 		{
-			decCrash = 1;
 			beslut("crash", INC_CRASH, -1, Tx("Hiss-O-Matic startas om"), Tx("{0} v\212ntar p\214 hiss \320 n\232dl\212get \212r f\232r l\214ngsamt, vi chansar p\214 en omstart", taltext(waiting)), Tx("Har vi testat att starta om? Nu g\232r vi det."));
 		}
 		else if (setCrashMode(KR_NODMODE))
 		{
-			decCrash = 1;
 			beslut("crash", INC_CRASH, -1, Tx("Hissarna g\214r i n\232dl\212ge tills supporten hittat felet"), Tx("det \212r lugnt i huset \320 en omstart stoppar alla hissar en stund och lyckas inte alltid"), Tx("L\214t dem g\214 i n\232dl\212ge."));
 		}
 		return;

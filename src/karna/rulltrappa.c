@@ -76,24 +76,21 @@ void rulltrappaReset(void) { S.rulltrappa.finns = 0; }
 
 /* driftchefen: går det att gå i den, eller spärras den av när kön växer? */
 #define ESC_CROWD 5
-static char decEsc;
 void rulltrappaChiefTick(int on)
 {
 	double h;
 	int rush;
-	if (!S.rulltrappa.finns) { decEsc = 0; beslut_slut("rulltrappa"); }
-	if (!on || !S.rulltrappa.finns || S.rulltrappa.ph != RT_STOPP || S.t - S.rulltrappa.t0 < 3) return;
+	if (!S.rulltrappa.finns) { beslut_slut("rulltrappa"); }
+	if (!on || !chef_fri("rulltrappa") || !S.rulltrappa.finns || S.rulltrappa.ph != RT_STOPP || S.t - S.rulltrappa.t0 < 3) return;
 	h = hour(); rush = (h >= 7 && h < 9.5) || (h >= 15.5 && h < 18);
-	if (!decEsc)
+	if (!har_beslut("rulltrappa"))
 	{
 		if (rush && setRulltrappaMode(RT_WALK))
 		{
-			decEsc = 1;
 			beslut("rulltrappa", INC_RULLTRAPPA, -1, Tx("Folk f\214r g\214 i rulltrappan"), Tx("det \212r rusning \320 vi beh\232ver b\214da d\212cken p\214 expressen"), Tx("G\214 i den, det \212r bara trappsteg!"));
 		}
 		else if (setRulltrappaMode(RT_CLOSE))
 		{
-			decEsc = 1;
 			beslut("rulltrappa", INC_RULLTRAPPA, -1, Tx("Rulltrappan sp\212rras av"), Tx("det \212r lugnt \320 nedre d\212cket r\212cker, och ingen ska snubbla i en stillast\214ende rulltrappa"), Tx("Sp\212rra av den."));
 		}
 		return;

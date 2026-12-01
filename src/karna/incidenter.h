@@ -154,6 +154,42 @@ void heistTick(double dt);
 void heistReset(void);
 int trainsRunningNow(void);               /* tag.c */
 
+/* handling.c (actions.js): spelarens åtgärder */
+void act_brandlage(int m);
+void act_reservkraft(void);
+void act_autoraddning(void);
+void act_nodsank(int id);
+void act_ur_drift(int id);
+void act_styrlogik(int k);
+void act_slumpen(int v);
+void act_chef(int on);
+void act_tillbaka(const char *nyckel);
+void act_storm(int m);
+void act_flakt(int id);
+void act_service(int id);
+void act_kupp(int vad);
+void act_gondol(int how);
+void act_hund(int lock);
+void act_lacka(int m);
+void act_krasch(int m);
+void act_rulltrappa(int m);
+void act_tunnel(int m);
+void act_panik(int m);
+void act_fest(int m);
+void act_pano(int how);
+int act_framkalla(int typ);
+int triggerPano(void);                    /* fasad.c */
+int delayTrainPublic(void);               /* tag.c */
+int incCanRescue(Hiss *e);                /* incidenter.c */
+int setDogLock(int lock);
+int setLeakMode(int mode);
+int setCrashMode(int mode);
+int setRulltrappaMode(int mode);
+int setTunnelMode(int mode);
+int setPanicMode(int mode);
+int setPartyMode(int mode);
+int setGondolaHow(int how);
+
 /* personal.c (crew.js): vaktmästarens uppdrag */
 int onDuty(Person *p, int kind);
 Person *callJanitor(int kind, int f, double x, int desc);

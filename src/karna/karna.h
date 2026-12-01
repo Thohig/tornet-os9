@@ -211,6 +211,7 @@ enum { GO_INGEN, GO_HATCH, GO_CRANK, GO_ROPE };
 enum { KU_IN, KU_HOLD, KU_FLEE, KU_DONE };
 enum { KV_IN, KV_PARK, KV_OUT, KV_GONE };
 enum { KP_GARAGE, KP_TAK };
+enum { KH_CUT, KH_WAIT, KH_GARAGE, KH_TAK, KH_STOP, KH_GO, KH_STORM };   /* polisens val (heistChoice) */
 enum { LK_INGEN, LK_STOP, LK_RUN };
 enum { RT_INGEN, RT_WALK, RT_CLOSE };            /* S.pano.ph */
 enum { PH_INGEN, PH_ROPE, PH_LADDER };                   /* S.pano.how */

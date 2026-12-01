@@ -12,11 +12,17 @@ typedef struct {
 	Text rubrik, rad[KORT_RADER];
 	int nrad;
 	Text fraga;            /* när chefen inte har bestämt något */
+	struct { Text t; int g, arg, on, off; } knapp[6];   /* spelarens val: g = GK_*, on = valt, off = går inte */
+	int nknapp;
 	int hiss, vaning;      /* vad kameran kan visa (-1 = inget) */
 } Kort;
 
 #define KORT_MAX 8
+/* knapparnas handlingar (act() i actions.js); GK_TILLBAKA lämnar beslutet till driftchefen */
+enum { GK_INGEN, GK_BRAND, GK_RESERV, GK_AUTO, GK_NODSANK, GK_STORM, GK_FLAKT, GK_PANO, GK_KUPP, GK_GONDOL, GK_HUND,
+	GK_LACKA, GK_KRASCH, GK_TUNNEL, GK_PANIK, GK_FEST, GK_RULLTRAPPA, GK_TILLBAKA };
 int kort_bygg(Kort *ut, int max);
+void kort_gor(int g, int arg, const char *nyckel);   /* en knapp på ett kort trycktes */
 const char *nedrakning(double sek);   /* cd() i hud.js: nu, alldeles strax, om en halv minut … */
 
 #endif

@@ -141,7 +141,7 @@ Text Tx(const char *mall, ...)
 /* ---------- driftchefens beslut ---------- */
 static Beslut blogg[BESLUT_MAX];
 static int nbeslut, bforsta;
-static struct { char nyckel[12]; int rad; long nr; } gallande[24];   /* rad = beslutets nummer (bnr) */
+static struct { char nyckel[12]; int rad; long nr; char manuell, spelare; } gallande[24];   /* nr = beslutets nummer (bnr), 0 = inget */
 static int ngallande;
 static long bnr;
 static long radnr[BESLUT_MAX];
@@ -154,7 +154,40 @@ const char *chef_namn(double h)
 	if (forsta < 0) return "";
 	return andra >= 0 && h >= personal[andra].from ? personal[andra].namn : personal[forsta].namn;
 }
-static void spara(const char *nyckel, int inc, int hiss, int info, Text *text, Text *skal, Text *say)
+static int plats(const char *nyckel, int skapa)
+{
+	int i;
+	for (i = 0; i < ngallande; i++) if (!strcmp(gallande[i].nyckel, nyckel)) return i;
+	if (!skapa || ngallande >= 24) return -1;
+	memset(&gallande[ngallande], 0, sizeof(gallande[0]));
+	strncpy(gallande[ngallande].nyckel, nyckel, sizeof(gallande[0].nyckel) - 1);
+	return ngallande++;
+}
+static void spara(const char *nyckel, int inc, int hiss, int info, Text *text, Text *skal, Text *say, int spelare);
+int har_beslut(const char *nyckel) { int i = plats(nyckel, 0); return i >= 0 && gallande[i].nr != 0; }
+int chef_fri(const char *nyckel) { int i = plats(nyckel, 0); return i < 0 || !gallande[i].manuell; }
+int spelaren_bestammer(const char *nyckel) { return !chef_fri(nyckel); }
+/* spelaren tog ett beslut (playerChose i chief.js): det gäller tills incidenten är över */
+void spelaren_valde(const char *nyckel, int inc, int hiss, Text text)
+{
+	Text tom;
+	int i;
+	tom.mall = 0;
+	spara(nyckel, inc, hiss, 0, &text, &tom, &tom, 1);
+	i = plats(nyckel, 1);
+	if (i >= 0) { gallande[i].manuell = 1; gallande[i].spelare = 1; }
+	chef_say.until = S.chiefOn ? S.t + 4 : 0; chef_say.text = Tx("Okej \320 du best\212mmer!"); chef_say.dec = 0;
+}
+/* spelaren lämnar tillbaka beslutet till chefen */
+void chef_tillbaka(const char *nyckel)
+{
+	int i = plats(nyckel, 0);
+	if (i < 0 || !gallande[i].manuell) return;
+	gallande[i].manuell = 0;
+	if (gallande[i].spelare) { gallande[i].nr = 0; gallande[i].spelare = 0; }
+	if (S.chiefOn) { chef_say.text = Tx("Tack \320 jag tar det h\212rifr\214n."); chef_say.t0 = S.t; chef_say.until = S.t + 4; chef_say.dec = 0; }
+}
+static void spara(const char *nyckel, int inc, int hiss, int info, Text *text, Text *skal, Text *say, int spelare)
 {
 	Beslut *b;
 	int i;
@@ -163,18 +196,14 @@ static void spara(const char *nyckel, int inc, int hiss, int info, Text *text, T
 	b = &blogg[bforsta]; radnr[bforsta] = ++bnr;
 	strncpy(b->nyckel, nyckel, sizeof(b->nyckel) - 1); b->nyckel[sizeof(b->nyckel) - 1] = 0;
 	b->inc = inc; b->hiss = hiss; b->info = info; b->t = S.t; b->h = hour(); b->text = *text; b->skal = *skal;
-	strcpy(b->vem, chef_namn(hour()));
-	if (!info)
-	{
-		for (i = 0; i < ngallande && strcmp(gallande[i].nyckel, nyckel); i++) ;
-		if (i == ngallande && ngallande < 24) { ngallande++; strcpy(gallande[i].nyckel, b->nyckel); }
-		if (i < 24) gallande[i].nr = bnr;
-	}
+	strcpy(b->vem, spelare ? "Du" : chef_namn(hour()));
+	if (!info && (i = plats(nyckel, 1)) >= 0) { gallande[i].nr = bnr; gallande[i].spelare = 0; }
+	if (spelare) return;
 	chef_say.text = say->mall ? *say : *text; chef_say.t0 = S.t; chef_say.until = S.t + 10; chef_say.dec = !info;
 	logg_beslut(b->vem, hiss, text, skal);
 }
-void beslut(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say) { spara(nyckel, inc, hiss, 0, &text, &skal, &say); }
-void beslut_info(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say) { spara(nyckel, inc, hiss, 1, &text, &skal, &say); }
+void beslut(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say) { spara(nyckel, inc, hiss, 0, &text, &skal, &say, 0); }
+void beslut_info(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say) { spara(nyckel, inc, hiss, 1, &text, &skal, &say, 0); }
 const Beslut *beslut_rad(int i) { return i < nbeslut ? &blogg[(bforsta + i) % BESLUT_MAX] : 0; }
 const Beslut *beslut_nu(const char *nyckel)
 {
@@ -187,6 +216,6 @@ const Beslut *beslut_nu(const char *nyckel)
 void beslut_slut(const char *nyckel)
 {
 	int i;
-	for (i = 0; i < ngallande; i++) if (!strcmp(gallande[i].nyckel, nyckel)) gallande[i].nr = 0;
+	for (i = 0; i < ngallande; i++) if (!strcmp(gallande[i].nyckel, nyckel)) { gallande[i].nr = 0; gallande[i].manuell = 0; gallande[i].spelare = 0; }
 }
 void beslut_tom(void) { nbeslut = 0; ngallande = 0; chef_say.until = 0; }
