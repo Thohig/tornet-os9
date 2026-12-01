@@ -219,4 +219,37 @@ double politeHold(Hiss *e, int f)
 	return 1.5;
 }
 
-void incidentTalk(Person *p, Hiss *e) { (void)p; (void)e; /* efter en incident: STEG 4 */ }
+/* någon i korgen pratar om den senaste incidenten (en gång per person och incident) */
+#define TALK_S 150
+void incidentTalk(Person *p, Hiss *e)
+{
+	static const int TALK_N[INC_ANTAL] = { 4, 3, 2, 3, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2 };   /* (TALK i cast.js; annars TALK.fault) */
+	int i, key, n;
+	const Repliker *r = 0;
+	if (!S.lastInc.finns || S.t - S.lastInc.t > TALK_S || p->talkedInc == (double)S.lastInc.id || e->npass < 2 || p->medic || p->ff) return;
+	for (i = 0; i < e->npass; i++) if (DEF(e->passengers[i]->sayUntil) && e->passengers[i]->sayUntil > S.t) return;
+	p->talkedInc = (double)S.lastInc.id;
+	if (s_rng(RE_) > (p->cast >= 0 ? 0.6 : 0.15)) return;
+	key = S.lastInc.type == INC_FIRE ? REPLIK_AFTER_FIRE : S.lastInc.type == INC_POWER ? REPLIK_AFTER_POWER
+		: S.lastInc.type == INC_STORM ? REPLIK_AFTER_STORM : S.lastInc.type == INC_CABLE ? REPLIK_AFTER_CABLE
+		: S.lastInc.type == INC_PANO ? REPLIK_AFTER_PANO : REPLIK_INGEN;
+	if (p->cast >= 0 && key != REPLIK_INGEN) r = rader(p->cast, key);
+	n = r ? r->n : TALK_N[S.lastInc.type];
+	(void)s_pick(RE_, n);
+	speak(p, 0);
+}
+
+/* en av de instängda säger något (stamgästerna med egna repliker) */
+void trappedTalk(Hiss *e)
+{
+	int i, k;
+	Person *p;
+	const Repliker *r;
+	if (!e->npass) return;
+	for (i = 0; i < e->npass; i++) if (DEF(e->passengers[i]->sayUntil) && e->passengers[i]->sayUntil > S.t) return;
+	p = e->passengers[s_pick(RE_, e->npass)];
+	r = p->cast >= 0 ? rader(p->cast, REPLIK_TRAPPED) : 0;
+	k = (int)s_pick(RE_, r ? r->n : 5);   /* (TRAPPED i cast.js har fem repliker) */
+	(void)k;
+	speak(p, 0);
+}

@@ -45,7 +45,7 @@ static void arrive(double h)
 	S.stats.trains++;
 	since = harTrainLast ? S.t - trainLast : headway(h);
 	trainLast = S.t; harTrainLast = 1; trainNext = S.t + headway(h);
-	/* (brandlarm: ingen kliver av – STEG 4) */
+	if (S.fire.finns) { T.n = 0; return; }   /* brandlarm: ingen kliver av */
 	emp = arrivalRate(h) * TRAIN_SHARE * since * s_rand(TA_, 0.7, 1.3);
 	vis = h >= 9 && h < 19 ? (int)s_randi(TA_, 0, 3) : h >= 19 && h < 23 ? (int)s_randi(TA_, 0, 1) : 0;
 	T.emp = (int)jsround(emp); T.n = T.emp + vis;
@@ -115,6 +115,15 @@ static void lastTrainGone(void)
 }
 
 int trainIsDone(void) { return trainDone; }
+/* Rusning (dispatch.js): står ett tåg inne eller är det strax här? */
+int trainNear(void) { return V_STATION >= 0 && !trainDone && (T.finns ? T.state != TR_OUT : trainNext > 0 && trainNext - S.t < 4); }
+/* tåget står vid perrongen och folk kliver fortfarande av */
+int trainAlighting(void) { return T.finns && T.state == TR_STOP && T.spawned < T.n; }
+/* finns ett tåg (i tunneln eller vid perrongen), och sekunder till nästa */
+int trainHere(void) { return T.finns; }
+double trainNextIn(void) { return trainNext - S.t; }
+/* tunnel.js: tåget kan bli stående i tunneln (tågen går, sista har inte gått, inget tåg inne) */
+int trainTunnelOk(void) { return trainsRunning(hour()) && !trainDone && (!T.finns || T.state == TR_OUT); }
 
 void trainTick(double dt)
 {

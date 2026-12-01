@@ -109,7 +109,13 @@ static void autoTick(double dt)
 
 void leaveBuilding(Person *p)
 {
-	/* (utrymd vid brand: återsamlingsplatsen – STEG 4) */
+	/* utrymd vid brand: väntar på återsamlingsplatsen utanför entrén och går in igen när branden är släckt */
+	if (p->evac && S.fire.finns && p->floor == V_LOBBY && !p->role && !p->vip && !p->movedOut
+		&& (p->kind == SORT_EMP || p->kind == SORT_VIS || p->kind == SORT_RES))
+	{
+		p->state = P_ASSEMBLY; p->backAt = UNDEF; S.fire.assembled++;
+		return;
+	}
 	if (p->autoId) { Bil *a = bil(p->autoId); if (a) a->state = BIL_OUT; p->autoId = 0; }
 	if (p->kind == SORT_RES && !p->movedOut)
 	{
@@ -119,12 +125,27 @@ void leaveBuilding(Person *p)
 		p->state = P_AWAY; p->returnAt = ev ? ev->at : 99; p->spot = 0;
 		return;
 	}
-	/* (flyttgubbens lass: besok.c) */
+	moverLeaves(p);
 	p->dead = 1;
 }
 
-void backFromAssembly(Person *p) { (void)p; /* brand: STEG 4 */ }
-int fireReturn(Person *p) { (void)p; return 0; /* brand: STEG 4 */ }
+/* branden är släckt: tillbaka in från återsamlingsplatsen – dit man var på väg, eller hem om det har blivit sent */
+void backFromAssembly(Person *p)
+{
+	p->evac = 0; p->state = P_TOQUEUE; p->floor = V_LOBBY; p->x = -30 - s_rand(LI_, 0, 30);
+	if (p->guest && p->touring) { p->evacFrom = SAKNAS; setTrip(p, V_LOBBY, 0, 0); return; }
+	if (!fireReturn(p)) leaveBuilding(p);
+}
+/* efter branden: p går tillbaka dit hen var (evacFrom); 0 om det inte finns något att gå tillbaka till */
+int fireReturn(Person *p)
+{
+	double h = hour();
+	int to = p->evacFrom;
+	p->evacFrom = SAKNAS;
+	if (to == SAKNAS || to == V_LOBBY || to == p->exitFloor || h >= 21 || (!floorOpen(to, h) && to != p->home)) return 0;
+	setTrip(p, to, 0, 0);
+	return 1;
+}
 
 /* ---------- leveransbilen ---------- */
 static struct { int finns; double x; int state; int sent; } truck;
@@ -348,7 +369,7 @@ static void awayTick(Person *p)
 {
 	int i;
 	const Rutinsteg *ev = 0;
-	if (hour() < p->returnAt) return;   /* (vid brand släpps ingen in: STEG 4) */
+	if (hour() < p->returnAt || S.fire.finns) return;   /* vid brand släpps ingen in */
 	for (i = 0; i < p->nsched; i++) if (!p->sched[i].done && p->sched[i].go == GO_HOME) { ev = &p->sched[i]; p->sched[i].done = 1; break; }
 	p->floor = V_LOBBY; p->exitFloor = V_LOBBY; p->x = -30 - s_rand(LI_, 0, 20);
 	setTripDefault(p, p->home, ev ? ev->why : "Hem");
@@ -383,7 +404,7 @@ static void heliTick(double dt)
 	int i;
 	if (!heli.finns)
 	{
-		for (i = 0; i < nvip; i++)
+		for (i = 0; i < nvip && !S.fire.finns; i++)   /* (vid brandlarm väntar helikoptern) */
 			if (!vip[i].done && h >= vip[i].at) { vip[i].done = 1; heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = i; break; }
 		return;
 	}

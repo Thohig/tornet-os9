@@ -4,19 +4,21 @@
  * steg 5; incidenternas beslut kommer i steg 4.
  */
 #include "karna.h"
+#include <string.h>
+
 #include "drift.h"
 
 #define SVC_WEAR 0.62
 #define SVC_MAX 2
 #define WARM_AT 0.8
 
-static struct { int alarmed, svcN; double svcT; } C;
+static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char decStorm, decFire, decPower, stratByChief; } C;
 
 int crewAlarm(void);
 void startFan(Hiss *e);
 void orderService(Hiss *e);
 
-void chiefReset(void) { C.alarmed = 0; C.svcN = 0; C.svcT = 0; }
+void chiefReset(void) { memset(&C, 0, sizeof(C)); C.stormT = -99; C.fireT0 = UNDEF; }
 
 static void lookUpOnBreak(void)
 {
@@ -26,6 +28,43 @@ static void lookUpOnBreak(void)
 		Person *p = S.people[i];
 		if (p->crewId >= 0 && p->state == P_OFFICE && p->onBreak) p->timer = 0;
 	}
+}
+
+/* stormen: full fart tills det blåser upp, svajläge när linorna börjar slå, normal drift när det mojnar */
+#define SWAY_AT 0.5
+#define CALM_AT 0.38
+static void stormChief(void)
+{
+	double w, u;
+	if (!S.storm.finns) return;
+	w = windAt(); u = (S.t - S.storm.t0) / S.storm.len;
+	if (S.storm.mode == SM_NONE && w > SWAY_AT && u < 0.75 && S.t - C.stormT > 6) { C.stormT = S.t; setStormMode(SM_SWAY); C.decStorm = 1; }
+	else if (S.storm.mode == SM_SWAY && w < CALM_AT && u > 0.5 && S.t - C.stormT > 6) { C.stormT = S.t; setStormMode(SM_NONE); C.decStorm = 1; }
+	else if (!C.decStorm) C.decStorm = 1;
+}
+
+/* brand: larmet återkallar hissarna; ligger branden högt kör hissarna under brandzonen folk ut */
+static void fireTick_(void)
+{
+	if (!S.fire.finns || C.decFire) return;
+	if (!DEF(C.fireT0)) C.fireT0 = S.t;
+	if (S.t - C.fireT0 < 3) return;
+	if (S.fire.floor - 2 - V_LOBBY >= 3 && S.fire.mode != FM_ZONE) setFireMode(FM_ZONE);
+	C.decFire = 1;
+}
+
+/* strömavbrott: reservkraften och auto-räddningen (ambulansen först, sedan fullaste hissen) */
+static void powerTick(void)
+{
+	int trapped = 0, k;
+	if (!S.outage.finns) return;
+	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL || S.elevators[k].mode == M_RECALL) trapped += S.elevators[k].npass;
+	if (!DEF(S.outage.genAt) && S.t - S.outage.t0 > 3)
+	{
+		if (trapped) { startGenerator(); C.decPower = 1; }
+		else if (!C.decPower) C.decPower = 1;
+	}
+	if (S.outage.gen && !S.outage.autoR) { toggleAutoRescue(1); C.decPower = 1; }
 }
 
 static void heatTick(void)
@@ -50,7 +89,7 @@ static void serviceTick_(double dt)
 	C.svcT -= dt;
 	if (C.svcT > 0) return;
 	C.svcT = 5;
-	if (C.svcN >= SVC_MAX || !calm(hour()) || !S.power) return;   /* (brand, storm: STEG 4) */
+	if (C.svcN >= SVC_MAX || !calm(hour()) || S.fire.finns || !S.power || S.storm.finns) return;
 	for (k = 0; k < HISSAR; k++) if (S.elevators[k].serviceAsap) return;
 	for (k = 0; k < HISSAR; k++)   /* (sort på slitage, högst först: den första med högst) */
 	{
@@ -62,13 +101,44 @@ static void serviceTick_(double dt)
 	orderService(best);
 }
 
+/* Rusningsläge: Smart → Rusning när kön växer i en rusning, tillbaka när den är över */
+#define RUSH_WAIT 22
+#define RUSH_HOLD 12
+static void strategyTick(double dt)
+{
+	double h = hour();
+	int rush = (h >= 7 && h < 10.3) || (h >= 15.8 && h < 18.6);
+	if (!S.chiefStrat) return;
+	if (S.strategy == STRAT_SMART && rush)
+	{
+		int i, n = 0;
+		double sum = 0, avg;
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) { n++; sum += S.t - S.people[i]->waitStart; }
+		avg = n >= 6 ? sum / n : 0;
+		C.rushT = avg > RUSH_WAIT ? C.rushT + dt : 0;
+		if (C.rushT > RUSH_HOLD) { C.rushT = 0; C.stratByChief = 1; changeStrategy(STRAT_PEAK); }
+	}
+	else if (S.strategy == STRAT_PEAK && C.stratByChief && !rush) { C.stratByChief = 0; changeStrategy(STRAT_SMART); }
+}
+
 void chiefTick(double dt)
 {
 	int a = crewAlarm();
 	if (a && !C.alarmed) lookUpOnBreak();
 	C.alarmed = a;
-	if (!S.chiefOn) return;
+	/* när incidenten är över gäller inte chefens beslut längre */
+	if (!S.storm.finns) C.decStorm = 0;
+	if (!S.fire.finns) { C.decFire = 0; C.fireT0 = UNDEF; }
+	if (!S.outage.finns) C.decPower = 0;
+	panoChiefDone();
+	if (!S.chiefOn) { rulltrappaChiefTick(0); return; }
+	stormChief();
+	fireTick_();
+	powerTick();
 	heatTick();
 	serviceTick_(dt);
-	/* (byta till Rusning: chiefStrat är av en lugn dag; flyttens vägval i blåst: STEG 4) */
+	strategyTick(dt);
+	moveWindChief();
+	panoChiefTick();   /* (registrets chief.tick i registrets ordning) */
+	rulltrappaChiefTick(1);
 }

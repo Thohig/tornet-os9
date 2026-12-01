@@ -10,6 +10,9 @@
 #include "karna.h"
 #include "drift.h"
 
+int trapDue(Hiss *e);
+void trapBreak(Hiss *e);
+
 static Strom *H_;                         /* stream('hissar') */
 #define HISS_RNG() s_rng(H_)
 #define HISS_RAND(a, b) s_rand(H_, a, b)
@@ -76,6 +79,8 @@ static int canBrakeTo(Hiss *e, int f)
 
 /* toppfarten just nu: svajläget i storm (STEG 4) och en varm motor sänker den */
 static double vmaxOf(Hiss *e) { return K_VMAX * windMul(e) * heatMul(e); }
+static void recallStep(Hiss *e, double dt);
+static void rescueStep(Hiss *e, double dt);
 
 static int shouldStop(Hiss *e, int g, int d)
 {
@@ -123,11 +128,27 @@ static void arrive(Hiss *e, int f)
 	heatOnStop(e); levelStart(e);
 }
 
+/* brandzon: passagerare som klev på efter spärren och ska in i zonen släpps av vid hissens säkra våning */
+static int zoneReroute(Hiss *e, int f)
+{
+	int sf = safeFloor(e), drop = sf != SAKNAS ? sf : e->minF, here = 0, i;
+	for (i = 0; i < e->npass; i++)
+	{
+		Person *p = e->passengers[i];
+		int pd = deckFloor(e, p, drop);
+		if (allowedDest(e, p) || p->dest == pd) continue;
+		carCallsDelete(e, posOf(e, p->dest)); p->viaStairs = 1; p->dest = pd; carCallsAdd(e, drop);
+		if (drop == f) here = 1;
+	}
+	return here;
+}
+
 static void idleEval(Hiss *e, double dt)
 {
 	int f = (int)jsround(e->pos), full, up, dn, s[64], n, i, near;
 	e->pos = f; e->v = 0; e->target = SAKNAS;
-	/* STEG 4: brandzonen (zoneReroute) och nödläget */
+	if (S.fire.finns && S.fire.mode == FM_ZONE && zoneReroute(e, f)) { arrive(e, f); return; }
+	/* (nödläget när Hiss-O-Matic kraschat: steg 4f) */
 	full = isFull(e);
 	up = !full && assignedTo(e, f, 1);
 	dn = !full && assignedTo(e, f, -1);
@@ -135,6 +156,11 @@ static void idleEval(Hiss *e, double dt)
 	n = stopFloors(e, s);
 	if (n == 0)
 	{
+		if (S.fire.finns && S.fire.mode == FM_ZONE && !allowedPos(e, f))
+		{
+			int sf = safeFloor(e), drop = sf != SAKNAS ? sf : e->minF;
+			if (f != drop) e->parkTarget = drop;
+		}
 		if (e->parkTarget == f) e->parkTarget = SAKNAS;
 		if (e->parkTarget == SAKNAS) { e->dir = 0; e->idleTime += dt; maybePark(e); }
 		if (e->parkTarget != SAKNAS && e->parkTarget != f) { e->dir = sgn(e->parkTarget - f); e->state = H_MOVING; }
@@ -372,7 +398,10 @@ void updateElevator(Hiss *e, double dt)
 	int out;
 	e->fullFlash = e->fullFlash - dt > 0 ? e->fullFlash - dt : 0;
 	e->overloadFlash = e->overloadFlash - dt > 0 ? e->overloadFlash - dt : 0;
-	/* STEG 4: linbrott, strömavbrott, återkallning, nödsänkning */
+	if (e->mode == M_SNAPPED) { snapStep(e, dt); return; }   /* linbrott: fångapparaten bryr sig inte om strömmen */
+	if (!S.power && e->mode != M_RESCUE) { if (e->state == H_MOVING) e->v = 0; return; }   /* strömlös */
+	if (e->mode == M_RECALL) { recallStep(e, dt); return; }
+	if (e->mode == M_RESCUE) { rescueStep(e, dt); return; }
 	if (e->mode == M_LIFT) { liftStep(e, dt); return; }   /* flyttlass från terrassen (takskena.c) */
 	if (e->mode != M_NORMAL) return;
 	out = outReason(e);
@@ -381,9 +410,10 @@ void updateElevator(Hiss *e, double dt)
 	if (e->restartAt && S.t < e->restartAt) { if (e->state == H_MOVING) e->v = 0; return; }
 	if (e->state == H_DOORS) { updateDoors(e, dt); return; }
 	if (e->state == H_IDLE) { idleEval(e, dt); if (e->state != H_MOVING) return; }
-	/* STEG 4: trapDue, panoDue */
+	if (trapDue(e)) { trapBreak(e); return; }
+	if (panoDue(e)) { panoStick(e); return; }   /* (panoramahissen fastnar på fasaden – fasad.c) */
 	moveStep(e, dt);
-	/* STEG 4: snapDue */
+	if (snapDue(e)) snapCable(e);
 }
 
 /* Överlast: vågen piper och den som klev på sist får kliva av och vänta på nästa hiss */
@@ -457,5 +487,99 @@ void restoreElevator(Hiss *e)
 	if (e->door > 0) { e->state = H_DOORS; e->doorPhase = D_CLOSING; }
 	else if (fabs(e->pos - jsround(e->pos)) > 1e-6) { e->dir = d ? d : -1; e->state = H_MOVING; }
 	else e->state = H_IDLE;
-	/* (brandåterkallning: STEG 4) */
+	/* en hiss som kommer tillbaka mitt under en brandåterkallning återkallas också (utom brandhissen) */
+	if (S.fire.finns && S.fire.mode == FM_RECALL && !e->ffCar) recallCar(e);
+}
+
+/* brandåterkallning av en hiss: stäng dörrarna och kör hem utan stopp (recallStep tar över) */
+void recallCar(Hiss *e)
+{
+	bounceBoarders(e);
+	setMode(e, M_RECALL); e->rs = e->door > 0 ? RS_CLOSE : RS_MOVE; e->parkTarget = SAKNAS;
+}
+
+/* ---------- hisslägen vid incidenter ---------- */
+static void recallStep(Hiss *e, double dt)
+{
+	if (e->rs == RS_CLOSE)
+	{
+		e->state = H_DOORS; e->doorPhase = D_CLOSING;
+		e->door = e->door - dt / K_DOOR_T > 0 ? e->door - dt / K_DOOR_T : 0;
+		if (e->door <= 0) { e->rs = RS_MOVE; e->state = H_MOVING; }
+		return;
+	}
+	if (e->rs == RS_MOVE)
+	{
+		e->state = H_MOVING; e->target = e->home; e->targetKind = T_RECALL;
+		if (moveTo(e, e->home, vmaxOf(e), dt)) { e->rs = RS_OPEN; e->state = H_DOORS; e->doorPhase = D_OPENING; e->floor = e->home; }
+		return;
+	}
+	if (e->rs == RS_OPEN)
+	{
+		e->door = e->door + dt / K_DOOR_T < 1 ? e->door + dt / K_DOOR_T : 1;
+		if (e->door >= 1)
+		{
+			e->doorPhase = D_OPEN;
+			if (e->npass) exitAll(e, e->home);
+			setMode(e, M_LOCKED); e->rs = RS_INGEN;
+		}
+	}
+}
+
+/* nödsänkning på reservkraft: krypkör till närmaste våning nedanför, öppna, släpp ut alla */
+static void rescueStep(Hiss *e, double dt)
+{
+	if (e->rs == RS_MOVE)
+	{
+		e->state = H_MOVING; e->target = e->rescueTarget; e->targetKind = T_RESCUE;
+		if (moveTo(e, e->rescueTarget, 0.55, dt)) { e->rs = RS_OPEN; e->state = H_DOORS; e->doorPhase = D_OPENING; e->floor = e->rescueTarget; }
+		return;
+	}
+	if (e->rs == RS_OPEN)
+	{
+		e->door = e->door + dt / K_DOOR_T < 1 ? e->door + dt / K_DOOR_T : 1;
+		if (e->door >= 1)
+		{
+			e->doorPhase = D_OPEN;
+			exitAll(e, e->floor);
+			setMode(e, M_DEAD); e->rs = RS_INGEN;
+			if (S.outage.finns) S.outage.busy = SAKNAS;
+		}
+	}
+}
+
+/* folk som är på väg in i en hiss som just stängts av får vänta igen */
+void bounceBoarders(Hiss *e)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->state == P_BOARDING && p->car == e) { p->state = P_WAIT; p->car = 0; p->assigned = SAKNAS; p->waitStart = S.t; }
+	}
+	e->reserved = 0; e->resKg = 0;
+}
+
+/* en passagerare måste ut på våningen pf innan hen är framme – och går vidare därifrån */
+void exitOne(Hiss *e, Person *p, int pf)
+{
+	int i, k = 0;
+	for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) e->passengers[k++] = e->passengers[i];
+	e->npass = k;
+	exitPassenger(e, p, pf);
+	if (p->goal == pf) { arriveOnFloor(p); return; }
+	p->dir = sgn(p->goal - pf);
+	if (liftsAvailable() && allowed(pf) && allowed(p->goal)) setTripDefault(p, p->goal, p->why);
+	else toStairs(p, 0);
+}
+
+/* alla passagerare måste ut här (fel, brand, ström) */
+void exitAll(Hiss *e, int f)
+{
+	Person *ps[64];
+	int n = e->npass, i;
+	memcpy(ps, e->passengers, n * sizeof(Person *));
+	e->npass = 0;
+	for (i = 0; i < n; i++) exitOne(e, ps[i], deckFloor(e, ps[i], f));
+	e->ncarCalls = 0;
 }

@@ -54,8 +54,13 @@ static int alarm(void) { return crewAlarm(); }
 int crewAlarm(void)
 {
 	int k;
-	/* (brand, strömavbrott, storm, förvarning, gondolen, läckan, linbrott, instängda: STEG 4) */
-	for (k = 0; k < HISSAR; k++) if (S.elevators[k].hot) return 1;
+	if (S.fire.finns || S.outage.finns || S.storm.finns || S.warn.finns) return 1;
+	/* (gondolen som fastnat, läckan: steg 4f) */
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		if (e->mode == M_SNAPPED || e->hot || (e->mode == M_BROKEN && e->hasFault && e->fault.trapped)) return 1;
+	}
 	return 0;
 }
 
@@ -96,7 +101,52 @@ static const Plats *tempPlats(Person *p, double x, int face, int win)
 const Plats *dutySpot(Person *p, int f)
 {
 	if (!p->dutyKind || p->dutyF != f) return 0;
-	return tempPlats(p, f == V_DOCK ? K_BOILER_STAND : 440, -1, SYNS_HALL);   /* (d.x: hunden – STEG 4) */
+	return tempPlats(p, DEF(p->dutyX) ? p->dutyX : f == V_DOCK ? K_BOILER_STAND : 440, -1, SYNS_HALL);
+}
+
+/* ---------- vaktmästarens uppdrag vid olyckorna ---------- */
+int onDuty(Person *p, int kind) { return p && !p->dead && p->dutyKind == kind && p->floor == p->dutyF && p->state == P_OFFICE; }
+static Person *freeJanitor(void)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *q = S.people[i];
+		if (!q->dead && q->role == ROLL_VAKTMASTARE && !q->dutyKind && !q->offDuty && q->state != P_AWAY && (q->state == P_OFFICE || !q->leaving)) return q;
+	}
+	return 0;
+}
+/* ge husets vaktmästare ett uppdrag (finns ingen ledig rings en jourvaktmästare in); x NaN = standardplatsen */
+Person *callJanitor(int kind, int f, double x, int desc)
+{
+	Person *p = freeJanitor();
+	if (p)
+	{
+		p->dutyKind = kind; p->dutyF = f; p->dutyX = x; p->dutyDesc = desc;
+		if (p->state == P_OFFICE) p->timer = 0;
+	}
+	else p = spawnJour(kind, f, x, desc);
+	return p;
+}
+/* flytta uppdraget (hunden springer vidare, gondolen) */
+void moveDuty(Person *p, int f, int desc)
+{
+	if (!p || !p->dutyKind || (p->dutyF == f && p->dutyDesc == desc)) return;
+	p->dutyF = f; p->dutyDesc = desc;
+	if (p->state == P_OFFICE) p->timer = 0;
+}
+/* uppdraget är klart: tillbaka till det hen höll på med (jourvaktmästaren åker hem) */
+void dutyDone(Person *p)
+{
+	if (!p || !p->dutyKind) return;
+	p->dutyKind = DUTY_INGEN;
+	if (p->state == P_OFFICE) p->timer = 0;
+}
+Person *personById(long id)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->id == id && !S.people[i]->dead) return S.people[i];
+	return 0;
 }
 
 static const char *offReason(Person *p, double h);
@@ -133,7 +183,7 @@ const Plats *crewSpot(Person *p, int f)
 /* ---------- besluten ---------- */
 static const char *gondolaOff(void)
 {
-	/* (vinden: windAt() > WIND_STOP * 0.8 – bara i storm, STEG 4) */
+	if (windAt() > 0.45 * 0.8) return "Blsigt Ð gondolen hissas upp, vntar i personalrummet";
 	if (gondolaBusy()) return "Hissbalken har takskenan \320 v\212ntar i personalrummet";
 	return 0;
 }

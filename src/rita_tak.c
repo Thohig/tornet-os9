@@ -76,12 +76,6 @@ static void moln_bygg(int i, double s);
 static Stjarna stjarnor[50];
 static int himmel_klar;
 
-static double windAt(void)
-{
-	double gust = 0.06 * sin(S.t * 1.7) * sin(S.t * 0.53);
-	return 0.12 + gust;   /* (stormen: steg 4) */
-}
-
 static void himmel_init(void)
 {
 	int i;

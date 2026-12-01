@@ -1,0 +1,87 @@
+/* Incidenterna (incidents.js, systems.js) och det de behöver från resten av kärnan. */
+#ifndef INCIDENTER_H
+#define INCIDENTER_H
+
+#include "karna.h"
+
+/* incidenter.c */
+void incidenter_init(void);
+Strom *incStrom(void);
+void planIncidents(double from);
+void incidentTick(double dt);
+void incidentStarted(void);
+void incidentOver(int type);
+int panoCandidate(Hiss *e);
+void startFire(int f);
+void setFireMode(int m);
+void fireTick(void);
+void brigadeTick(void);
+void ffNext(Person *p, Nasta *n);
+void startOutage(void);
+void outageTick(double dt);
+void startGenerator(void);
+void toggleAutoRescue(int on);
+
+/* drift.c (service.js, weather.js) */
+int triggerFault(Hiss *target);
+int triggerHeat(Hiss *target);
+int triggerCable(Hiss *target);
+int cableCandidate(Hiss *e);
+int snapDue(Hiss *e);
+void snapCable(Hiss *e);
+void snapStep(Hiss *e, double dt);
+int crankDown(Person *t, int fire);
+int fireCrank(Person *t);
+int startStorm(void);
+void setStormMode(int m);
+double windAt(void);
+double windMs(void);
+
+/* fasad.c (pano.js) */
+void fasad_init(void);
+int panoDue(Hiss *e);
+void panoStick(Hiss *e);
+int setPanoHow(int how, int by);
+void rescueNext(Person *p, Nasta *n);
+void panoTick(void);
+void panoChiefTick(void);
+void panoChiefDone(void);
+int ladderReach(Hiss *e);
+int ropeWindy(void);
+
+/* rulltrappa.c */
+void rulltrappa_init(void);
+int escalatorStopped(void);
+int escalatorClosed(void);
+int onEscalator(Person *utom);
+int rulltrappaPossible(void);
+int startRulltrappa(void);
+void walkedEscalator(void);
+void rulltrappaTick(double dt);
+void rulltrappaReset(void);
+void rulltrappaChiefTick(int on);
+
+/* personal.c (crew.js): vaktmästarens uppdrag */
+int onDuty(Person *p, int kind);
+Person *callJanitor(int kind, int f, double x, int desc);
+void moveDuty(Person *p, int f, int desc);
+void dutyDone(Person *p);
+Person *personById(long id);              /* levande person med id, eller 0 */
+Person *spawnJour(int kind, int f, double x, int desc);   /* folk.c */
+
+/* det incidenterna frågar resten av kärnan */
+int evacFloor(Person *p);                  /* folk.c */
+void folk_add(Person *p);
+int ffCarRunning(void);                    /* styrning.c */
+int allowedFor(Person *p, int f);
+int ffAllowed(int f);
+int safeFloor(Hiss *e);
+void recallCar(Hiss *e);                   /* hissar.c */
+void trappedTalk(Hiss *e);                 /* stamgaster.c */
+int trainTunnelOk(void);                   /* tag.c: tåget kan bli stående i tunneln */
+int liv_truck(double *x, int *state);      /* liv.c */
+void gondol_info(double *y, int *crew, int *scrub);   /* takskena.c */
+int cleanerParked(void);
+int crewAlarm(void);                       /* personal.c */
+
+#endif

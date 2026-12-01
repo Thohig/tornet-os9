@@ -7,4 +7,3 @@
 /* (arbetsledaren: åker hem direkt – STEG 4) */
 
 
-void foremanNextPublic(Person *p, Nasta *n) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; }

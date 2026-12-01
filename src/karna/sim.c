@@ -20,7 +20,7 @@ void tag_init(void);
 void takskena_init(void);
 
 const char *const p_lagen[P_ANTAL] = { "toQueue", "wait", "boarding", "ride", "exiting", "stairs", "instairs", "office",
-	"away", "incar", "platform", "assembly", "gone" };
+	"away", "incar", "platform", "assembly", "rope", "gone" };
 const char *const h_lagen[3] = { "idle", "moving", "doors" };
 
 double hour(void) { return timme(S.clock); }
@@ -90,7 +90,7 @@ static void spawnTick(double dt)
 {
 	double h = hour(), v, pc;
 	int i, lunch, spa = floorWithTag(TAG_SPA);
-	/* (vid brand släpps ingen in: STEG 4) */
+	if (S.fire.finns) return;   /* vid brand släpps ingen in */
 	for (i = 0; i < S.nsched; i++) if (!S.sched[i].done && h >= S.sched[i].at) { S.sched[i].done = 1; runSched(&S.sched[i]); }
 	if (S.npeople >= K_MAXP) return;
 	if (s_rng(EMP_) < arrivalRate(h) * (V_STATION >= 0 ? 1 - trainShare() : 1) * dt) spawnEmployee(UNDEF);
@@ -216,12 +216,15 @@ void step(double dt)
 	trainTick(dt);
 	visitsTick(dt);
 	hoistTick(dt);
+	rulltrappaTick(dt);
 	stormTick(dt);
 	nightModeTick(dt);
 	for (i = 0; i < S.npeople; i++) updatePerson(S.people[i], dt);
 	for (i = 0, k = 0; i < S.npeople; i++) if (!S.people[i]->dead) S.people[k++] = S.people[i]; else folk_frigor(S.people[i]);
 	S.npeople = k;
-	/* (incidentTick, chaosTick, panoTick: STEG 4) */
+	incidentTick(dt);
+	/* (chaosTick: Murphys lag – steg 4f) */
+	panoTick();
 	chiefTick(dt);
 	rebuildPicks();
 	for (i = 0; i < S.npeople; i++)
@@ -234,7 +237,7 @@ void step(double dt)
 	vipLockTick();
 	for (k = 0; k < HISSAR; k++) updateElevator(&S.elevators[k], dt);
 	serviceTick(dt);
-	S.peakMode = RUSH_INGEN;   /* (Rusning: STEG 4) */
+	if (S.strategy == STRAT_PEAK) S.peakMode = trafficMode(hour()); else S.peakMode = RUSH_INGEN;
 	if (costBased() && S.power)
 	{
 		S.reoptT -= dt;
@@ -254,7 +257,7 @@ static void init(void)
 	/* (strömmarna skapas en gång, som stream() överst i varje modul) */
 	EMP_ = strom("anst\344llda"); VIS_ = strom("bes\366kare"); DOG_ = strom("hund\344gare"); TOUR_ = strom("turister");
 	GYM_ = strom("kv\344llspass"); WEAR_ = strom("slitage");
-	hissar_init(); styrning_init(); drift_init(); stamgaster_init(); folk_init(); liv_init(); besok_init(); tag_init(); takskena_init();
+	hissar_init(); styrning_init(); drift_init(); stamgaster_init(); folk_init(); liv_init(); besok_init(); tag_init(); takskena_init(); incidenter_init(); fasad_init(); rulltrappa_init();
 }
 
 static void resetDay(void)
@@ -264,7 +267,8 @@ static void resetDay(void)
 	learnBlend(); emptyLearn();
 	S.t = 0; S.clock = 0; makeSchedule(); S.summaryShown = 0; S.nextId = 1; S.reoptT = 0;
 	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats));
-	S.power = 1; S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF;
+	S.fire.finns = 0; S.power = 1; S.outage.finns = 0; S.foreman.finns = 0; S.pano.finns = 0; S.brigade.finns = 0; S.powerBack = UNDEF;
+	S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF; S.extraAt = UNDEF; S.techCall.finns = 0;
 	memset(S.occ, 0, sizeof(S.occ));
 	for (k = 0; k < HISSAR; k++) makeElevator(&S.elevators[k], k);
 	for (k = 0; k < HISSAR; k++) S.elevators[k].wear = s_rand(WEAR_, 0.1, 0.5);
@@ -273,17 +277,42 @@ static void resetDay(void)
 	trainReset();
 	visitsReset();
 	hoistReset();
+	rulltrappaReset();
 	weatherReset();
+	planIncidents(6);   /* (sist: tidtabellen slumpas när allt annat är på plats) */
+	S.lastInc.finns = 0;
 	chiefReset();
 	crewStart();
 }
 
-void newSim(unsigned long seed)
+void newSimOpt(unsigned long seed, int incLevel, int mistakes, int maint, int chiefStrat)
 {
 	init();
 	memset(&S, 0, sizeof(S));
 	S.seed = seed & 0xFFFFFFFFUL; S.day = 1;
-	S.strategy = STRAT_SMART; S.incLevel = 0; S.mistakes = 0; S.maint = 0; S.chiefOn = 1; S.chiefStrat = 0;
+	S.strategy = STRAT_SMART; S.incLevel = incLevel; S.mistakes = mistakes; S.maint = maint; S.chiefOn = 1; S.chiefStrat = (char)chiefStrat;
 	satt_tempo(TEMPO_LANG);
 	resetDay();
+}
+/* byt styrlogik (changeStrategy i actions.js): alla väntande fördelas om */
+void changeStrategy(int k)
+{
+	int i;
+	if (S.strategy == k) return;
+	S.strategy = k;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->state == P_WAIT) { p->assigned = SAKNAS; p->bank = SAKNAS; p->fixAt = 0; }
+	}
+	for (i = 0; i < HISSAR; i++) { S.elevators[i].parkTarget = SAKNAS; S.elevators[i].sleep = 0; }
+	S.peakMode = RUSH_INGEN;
+	rebuildPicks();
+}
+void newSim(unsigned long seed) { newSimOpt(seed, 0, 0, 0, 0); }
+void newSimLage(unsigned long seed, int lage)
+{
+	if (lage == LAGE_NORMAL) newSimOpt(seed, 2, 1, 1, 1);
+	else if (lage == LAGE_KAOS) newSimOpt(seed, 3, 1, 1, 1);
+	else newSim(seed);
 }

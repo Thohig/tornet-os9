@@ -1,7 +1,7 @@
 // Spåret av ett lugnt dygn i JS-versionen: en rad per simulerad sekund (var 30:e steg) med klockan, hissarna
 // och folket. C-versionen (tools/spar.c) skriver samma format, och tools/jamfor.mjs visar första raden där de skiljer sig.
 //
-//   node tools/spar.mjs [frö] [steg per rad] > build-host/spar-js.txt     (standard: frö 101, 30 steg)
+//   node tools/spar.mjs [frö] [steg per rad] [lugn|normal|kaos] > build-host/spar-js.txt     (standard: 101, 30, lugn)
 //   node tools/spar.mjs --slump [frö]       de första talen i några slumpströmmar efter setSeed (för slump.c)
 //
 // Lugnt dygn: styrlogiken Smart, slumpen av, inga felknappar, ingen nattservice, långt dygn (spelets tempo).
@@ -15,10 +15,14 @@ const rng = await import(src + 'rng.js');
 const args = process.argv.slice(2);
 const slump = args[0] === '--slump';
 if (slump) args.shift();
-const seed = Number(args[0] ?? 101), every = Number(args[1] ?? 30);
+const seed = Number(args[0] ?? 101), every = Number(args[1] ?? 30), lage = args[2] ?? 'lugn';
 
 hooks.incident = () => {}; hooks.dayEnd = () => {};
 export const LUGN = { strategy: 'smart', incLevel: 'av', mistakes: 'av', maint: 'av', chiefStrat: false };
+// spelets vanliga dygn (steg 4) och ett kaosdygn med sällsynta incidenter
+export const NORMAL = { strategy: 'smart', incLevel: 'normal', mistakes: 'lite', maint: 'natt', chiefStrat: true };
+export const KAOS = { ...NORMAL, incLevel: 'kaos' };
+const LAGEN = { lugn: LUGN, normal: NORMAL, kaos: KAOS };
 
 const f6 = x => (typeof x === 'number' ? x.toFixed(6) : String(x));
 
@@ -50,7 +54,8 @@ if (slump) {
   process.exit(0);
 }
 
-newSim(seed, LUGN);
+if (!LAGEN[lage]) { console.error(`okänt läge: ${lage} (lugn, normal, kaos)`); process.exit(2); }
+newSim(seed, LAGEN[lage]);
 let n = 0;
 const rad = () => {
   const hissar = S.elevators.map(e => `${e.name} ${f6(e.pos)} ${f6(e.v)} ${e.state} ${f6(e.door)} ${e.passengers.length}`).join(' | ');

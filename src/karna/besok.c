@@ -25,7 +25,10 @@ static struct {
 	int blankets; double crewAt; int crewOut;
 	int pivots, stuck, broken, scratches, hoisted, viaV; double indepSec, dockWait, budWait;
 	int state; double t0, t1;
+	int windChoice;   /* 0 = null, WIND_VARU, WIND_WAIT */
 } M;
+enum { WIND_VARU = 1, WIND_WAIT = 2 };
+int hoistHalt(void);
 
 static int big(const Lass *it) { return it->size >= 2; }   /* L eller XL */
 
@@ -37,6 +40,27 @@ static Hiss *freightCar(void)
 }
 
 int moveOn(void) { return M.finns && M.state == MV_ON; }
+/* driftchefen (moveTick i chief.js): blåsten stoppar balken – lasset vid luckan går i varuhissen om den går */
+void moveWindChief(void)
+{
+	int k, atHatch = 0;
+	Hiss *V;
+	if (!moveOn() || M.windChoice || hoistHalt() != 3) return;
+	for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) atHatch = 1;
+	if (!atHatch) return;
+	V = freightCar();
+	M.windChoice = V && V->mode == M_NORMAL ? WIND_VARU : WIND_WAIT;
+}
+/* en flyttgubbe som går (utrymd vid brand) lämnar det hen packade eller bar i lägenheten (leaveBuilding i life.js) */
+void moverLeaves(Person *p)
+{
+	if (p->mover && p->item != SAKNAS && M.finns)
+	{
+		Lass *it = &M.items[p->item];
+		if (it->st == ST_PACKING || it->st == ST_CARRIED) it->st = ST_HOME;
+		p->item = SAKNAS;
+	}
+}
 int moveBlanketsOn(void) { return moveOn() && M.blankets; }
 int moveHoistDone(void) { return !M.finns || M.state == MV_DONE || !M.hoist; }
 int visningDone(void) { return 1; /* rundvisningen: STEG 4 */ }
@@ -132,7 +156,7 @@ static void planMove(int smart, double at)
 	}
 	M.finns = 1; M.floor = homesF[h]; M.apt = homesA[h];
 	M.nfamily = nm; for (i = 0; i < nm; i++) M.family[i] = mem[i]->id;
-	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0;
+	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0; M.windChoice = 0;
 	M.crew = M.nitems > 9 ? 3 : 2; M.hoist = hoistServes(M.floor);
 	M.blankets = 1; M.crewAt = 0; M.crewOut = 0;
 	M.pivots = M.stuck = M.broken = M.scratches = M.hoisted = M.viaV = 0; M.indepSec = M.dockWait = M.budWait = 0;
@@ -169,7 +193,7 @@ static int viaHoist(Lass *it)
 	if (vDown(freightCar())) return 1;
 	/* (spelarens vägval: auto) */
 	if (it->size == 3) return 1;
-	return M.smart && it->size == 2 && (freightQueue() >= 2 || hour() < 11.5);   /* (blåsten: STEG 4) */
+	return M.smart && it->size == 2 && hoistHalt() != 3 && (freightQueue() >= 2 || hour() < 11.5);
 }
 
 static void filtar(Person *p) { p->cargo.kind = LAST_FILTAR; p->cargo.kg = 8; }
@@ -208,7 +232,7 @@ static void moveTick(double dt)
 	if (!M.finns) return;
 	if (M.state == MV_PLANNED)
 	{
-		if (hour() < M.at) return;   /* (brand: STEG 4) */
+		if (hour() < M.at || S.fire.finns) return;
 		if (!V || V->mode != M_NORMAL || V->hold) { M.at += 0.25; return; }
 		if (truckAtDock()) { M.dockWait += dt; return; }
 		M.state = MV_ON; M.t0 = S.t;
@@ -242,7 +266,7 @@ static void moveTick(double dt)
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->mover && S.people[i]->item == k) har = 1;
 		if (!har) it->st = ST_HOME;
 	}
-	if (M.crewOut)   /* (och ingen brand) */
+	if (!S.fire.finns && M.crewOut)
 	{
 		int carriers = 0, loaders = 0, need = leftInFlat(), kvar = 0;
 		for (k = 0; k < M.nitems; k++) { if (M.items[k].st == ST_CARRIED) need = 1; if (M.items[k].st != ST_TRUCK) kvar = 1; }
@@ -250,7 +274,14 @@ static void moveTick(double dt)
 		if (need && !carriers) for (i = 0; i < M.crew; i++) spawnMover(i, 0);
 		if (!loaders && kvar) spawnMover(M.crew, 1);
 	}
-	/* (blåsten vid lastluckan: STEG 4) */
+	/* blåsten stoppar hissbalken: det som står vid lastluckan väntar – eller bärs ner i varuhissen */
+	if (hoistHalt() == 3)
+	{
+		int atHatch = 0, choice = M.windChoice ? M.windChoice : M.smart ? WIND_VARU : WIND_WAIT;
+		for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) atHatch = 1;
+		if (atHatch && choice == WIND_VARU && !vDown(V))
+			for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) { M.items[k].st = ST_HOME; M.items[k].forceV = 1; }
+	}
 	if (V && !V->ffCar)
 	{
 		int want;
@@ -494,7 +525,7 @@ static void medicTick(void)
 	if (harMedicAt && !A.finns && hour() >= medicAt)
 	{
 		harMedicAt = 0;
-		startMedical();   /* (brand: STEG 4) */
+		if (!S.fire.finns) startMedical();
 	}
 	if (!A.finns) return;
 	if (A.state == AM_CALLED && S.t >= A.crewAt)
@@ -598,6 +629,8 @@ int sysRole(Person *p, double h, Nasta *n)
 	case ROLL_AMBULANS: medicNext(p, n); return 1;
 	case ROLL_HISSTEKNIKER: techNextPublic(p, n); return 1;
 	case ROLL_ARBETSLEDARE: foremanNextPublic(p, n); return 1;
+	case ROLL_BRANDMAN: ffNext(p, n); return 1;
+	case ROLL_RADDARE: if (!p->gondola) { rescueNext(p, n); return 1; } break;   /* (gondolens räddare: steg 4f) */
 	}
 	return 0;
 }

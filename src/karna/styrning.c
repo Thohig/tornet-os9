@@ -132,14 +132,37 @@ int prio(Person *p) { return p->vip || p->medic || p->rescue; }
 
 int canTake(Hiss *e, Person *p)
 {
-	return legsCover(e, p->floor, p->dest) && elevatorAllows(e->def, p) && (!e->indep || p->mover || p->medic || p->ff);
-	/* (sysBlocks och brandhissen: STEG 4) */
+	return legsCover(e, p->floor, p->dest) && elevatorAllows(e->def, p) && (!e->indep || p->mover || p->medic || p->ff)
+		/* (sysBlocks: hunden – steg 4f) */
+		&& (!p->ff || e->ffCar || !ffCarRunning());   /* (brandmännen åker brandhissen när det finns en) */
+}
+int ffCarRunning(void)
+{
+	int k;
+	for (k = 0; k < HISSAR; k++) if (S.elevators[k].ffCar && S.elevators[k].mode == M_NORMAL) return 1;
+	return 0;
 }
 
-/* ---------- brand (STEG 4: S.fire saknas än, så allt är tillåtet) ---------- */
-int allowed(int f) { (void)f; return 1; }
-int inFireZone(int f) { (void)f; return 0; }
-int allowedPos(Hiss *e, int g) { return allowed(g) && (!e->deck2 || allowed(g + 1)); }
+/* ---------- brand: får hissarna köra till våning f? ---------- */
+int allowed(int f)
+{
+	if (!S.fire.finns) return 1;
+	if (S.fire.mode == FM_RECALL) return 0;
+	if (S.fire.mode == FM_ZONE) return f <= S.fire.floor - 2;
+	return 1;
+}
+/* brandkåren får köra upp till två våningar under branden, även under återkallningen */
+int ffAllowed(int f) { return !S.fire.finns || f <= S.fire.floor - 2; }
+int allowedFor(Person *p, int f) { return p->ff ? ffAllowed(f) : allowed(f); }
+int inFireZone(int f) { return S.fire.finns && f > V_LOBBY && f >= S.fire.floor - 1; }
+int allowedPos(Hiss *e, int g) { return (e->ffCar ? ffAllowed(g) : allowed(g)) && (!e->deck2 || allowed(g + 1)); }
+/* högsta våning hissen går till som ligger utanför brandzonen (SAKNAS om ingen) */
+int safeFloor(Hiss *e)
+{
+	int f, best = SAKNAS;
+	for (f = 0; f < V_FLOORS; f++) if (har(e->stops, f) && allowedPos(e, f) && (best == SAKNAS || f > best)) best = f;
+	return best;
+}
 int allowedDest(Hiss *e, Person *p) { return allowedPos(e, posOf(e, p->dest)); }
 
 /* ---------- tillgänglighet ---------- */
@@ -169,11 +192,35 @@ int trafficMode(double h)
 	if (h >= 15.8 && h < 18.6) return RUSH_NED;
 	return RUSH_INGEN;
 }
+#define PEAK_HOLD 3.2
+int trainNear(void);
+int trainAlighting(void);
+int trainHere(void);
+double trainNextIn(void);
+int trainIsDone(void);
+/* UPP-läge: en hiss som öppnar i sin hemvåning väntar lite längre så att fler hinner med; vid perrongen väntar
+ * den in hela klumpen från tåget */
 double peakHold(Hiss *e, int f)
 {
-	(void)e; (void)f;
-	if (S.strategy != STRAT_PEAK) return 0;
-	return 0; /* Rusning: STEG 4 */
+	int room;
+	if (S.strategy != STRAT_PEAK || S.peakMode != RUSH_UPP || e->dir < 0 || e->freight) return 0;
+	room = e->npass + e->reserved < e->cap / 2.0;
+	if (f == V_STATION) return room && trainAlighting() ? PEAK_HOLD : 0;
+	if (f != e->home) return 0;
+	if (har(e->stops, V_STATION) && trainNear()) return 0;
+	return room ? PEAK_HOLD : 0;
+}
+/* UPP-läge: ska den här lediga hissen möta nästa tåg? (en åt gången, och bara när tåget snart är här) */
+static int meetTrain(Hiss *e)
+{
+	int k;
+	if (V_STATION < 0 || trainIsDone() || trainHere() || !har(e->stops, V_STATION) || e->freight || e->facade || !(trainNextIn() < 8)) return 0;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *o = &S.elevators[k];
+		if (o != e && (o->parkTarget == V_STATION || (jsround(o->pos) == V_STATION && o->state != H_MOVING))) return 0;
+	}
+	return 1;
 }
 
 /* ---------- lärande parkering ---------- */
@@ -307,11 +354,13 @@ void dispatchPerson(Person *p)
 	Hiss *cands[HISSAR], *chosen;
 	int nc = 0, k, harAndra = 0;
 	double best;
-	/* (nödläget och brandläget: STEG 4) */
+	/* (nödläget när Hiss-O-Matic kraschat: steg 4f) */
+	if (!allowedFor(p, p->floor) || !allowedFor(p, p->dest)) { toStairs(p, 0); return; }
 	for (k = 0; k < HISSAR; k++)
 	{
 		Hiss *e = &S.elevators[k];
-		if (operational(e) && !isFull(e) && canTake(e, p) && (prio(p) || !e->vipLock)) cands[nc++] = e;
+		if (operational(e) && !isFull(e) && canTake(e, p) && (prio(p) || !e->vipLock)
+			&& (!S.fire.finns || (allowedPos(e, posOf(e, p->floor)) && allowedDest(e, p)))) cands[nc++] = e;
 	}
 	if (prio(p))
 	{
@@ -428,7 +477,13 @@ static int parkFloor(Hiss *e, double h, int *learned)
 	const Hissdata *d = e->def;
 	int plan, lf;
 	*learned = 0;
-	/* (Rusning: STEG 4) */
+	if (S.strategy == STRAT_PEAK)
+	{
+		int m = trafficMode(h);
+		if (m == RUSH_UPP && meetTrain(e)) return V_STATION;
+		if (m == RUSH_UPP) return e->home;
+		if (m == RUSH_NED && !e->freight) return e->maxF;
+	}
 	if (h >= 20 || h < 6.5) return e->home;
 	if (h < 10.3) plan = e->home;
 	else if (h >= 11.2 && h < 13.4) plan = d->park[1] >= 0 ? d->park[1] : e->home;

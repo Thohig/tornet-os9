@@ -164,7 +164,7 @@ static Person *blankPerson(int kind, int floor, double x)
 	p->goal = SAKNAS; p->role = ROLL_INGEN; p->cast = -1; p->crewId = -1; p->breakF = SAKNAS; p->homeSpot = SAKNAS;
 	p->home = SAKNAS; p->apt = SAKNAS; p->autoId = 0; p->bank = SAKNAS; p->avoid = SAKNAS;
 	p->kickedE = p->crowdSkipE = -1; p->offCar = p->offAt = SAKNAS; p->evacFrom = SAKNAS; p->job = SAKNAS; p->item = SAKNAS;
-	p->keys = SAKNAS; p->ropeF = SAKNAS; p->dutyF = SAKNAS;
+	p->keys = SAKNAS; p->ropeF = SAKNAS; p->dutyF = SAKNAS; p->dutyX = UNDEF;
 	p->breakUntil = p->watch = p->wake = p->sleepAt = p->returnAt = p->leaveAt = p->lunchAt = p->backAt = UNDEF;
 	p->fixAt = p->etaAt = p->lastWait = p->retypeAt = p->escT = p->nearX = p->boardAt = p->trapT = p->darkNoted = UNDEF;
 	p->workT = p->talkedInc = p->sayUntil = UNDEF;
@@ -293,7 +293,11 @@ static int okLifts(Person *p, int *ut, int medDown)
 	return n;
 }
 
-static int escalatorOk(Person *p) { (void)p; return 1; /* rulltrappan stannar: STEG 4 */ }
+/* tar personen rulltrappan nu? inte när den är avspärrad, och står den still tar den som bär tungt eller ogärna går hissen */
+static int escalatorOk(Person *p)
+{
+	return !escalatorClosed() && !(escalatorStopped() && p && ((p->cargo.kind && p->cargo.kg >= 15) || p->fit < 0.3));
+}
 
 static int upperDeckChoice(int goal, const int *ok, int nok)
 {
@@ -348,7 +352,7 @@ static int workingRoute(Person *p)
 /* ---------- rulltrappan ---------- */
 static int escalatorHop(Person *p)
 {
-	return V_MEZZ >= 0 && p->goal != SAKNAS
+	return V_MEZZ >= 0 && p->goal != SAKNAS && !escalatorClosed()
 		&& ((p->floor == V_LOBBY && p->dest == V_MEZZ && p->goal != V_MEZZ) || (p->floor == V_MEZZ && p->dest == V_LOBBY && p->fromUpper));
 }
 static void rideEscalator(Person *p)
@@ -357,7 +361,12 @@ static void rideEscalator(Person *p)
 	p->dir = sgn(p->dest - p->floor);
 	S.stats.escalator++;
 }
-static double escalatorTime(Person *p) { (void)p; return 1.6; /* (stillastående rulltrappa: STEG 4) */ }
+/* hur länge resan i rulltrappan tar: står den still går man – uppför flåsar man, och ju fler desto trängre */
+static double escalatorTime(Person *p)
+{
+	if (!escalatorStopped()) return 1.6;
+	return (p->dest > p->floor ? 6.5 : 4) + 0.8 * onEscalator(p);
+}
 
 /* ---------- resan ---------- */
 void setTrip(Person *p, int goal, const char *why, int leaving)
@@ -409,7 +418,8 @@ static const Plats *pickSpot(Person *p, int f)
 	/* (sysSpot, visningSpot: STEG 4) */
 	if (p->kind == SORT_RES && f == p->home) return homeSpot(p);
 	if (p->role) for (i = 0; i < list->n; i++) if (list->p[i].roll == p->role) return &list->p[i];
-	/* (räddningstjänsten, Stadsturen: STEG 4) */
+	if (p->rescue || p->gondola) return egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL);   /* (räddningstjänsten syns i hallen) */
+	/* (Stadsturen: tourSpot – steg 4f) */
 	if (p->role)
 	{
 		double x = DEF(p->nearX) ? p->nearX : s_rand(FO_, 150, 470);
@@ -444,6 +454,7 @@ void gotoSpot(Person *p, int f)
 
 /* ---------- de som kommer ---------- */
 static void addPerson(Person *p) { if (S.npeople < MAXFOLK) S.people[S.npeople++] = p; }
+void folk_add(Person *p) { addPerson(p); }
 
 Person *spawnEmployee(double trainX)
 {
@@ -506,8 +517,8 @@ static int walk(Person *p, double dt, double speed)
 int liftsAvailable(void)
 {
 	int k;
-	if (!S.power) return 0;
-	/* (brandåterkallning: STEG 4) */
+	if (!S.power || (S.fire.finns && S.fire.mode == FM_RECALL)) return 0;
+	/* (kapad av rånarna: steg 4f) */
 	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL && !S.elevators[k].off) return 1;
 	return 0;
 }
@@ -565,10 +576,26 @@ static int stairsChoice(Person *p, int impatient)
 	return 1;
 }
 
+/* dit man utryms: de som jobbar, bor eller är på besök samlas utanför entrén; inhyrd personal och VIP tar sin egen utgång */
+static int evacKind(Person *p) { return p->kind == SORT_EMP || p->kind == SORT_VIS || p->kind == SORT_RES; }
+int evacFloor(Person *p) { return !p->role && !p->vip && !p->movedOut && evacKind(p) ? V_LOBBY : p->exitFloor; }
+/* det brinner dit p ska: ingen går trappan in i brandzonen – hen väntar utanför tills det är släckt */
+static int fireDivert(Person *p)
+{
+	int to;
+	double ws;
+	if (!S.fire.finns || p->evac || p->role || p->vip || !evacKind(p) || p->goal == SAKNAS || !inFireZone(p->goal)) return 0;
+	to = p->goal; ws = p->waitStart;
+	p->evac = 1; p->evacFrom = to;
+	setTrip(p, V_LOBBY, 0, 1);
+	if (p->state == P_TOQUEUE) { p->keepWait = 1; p->waitStart = ws; }
+	return 1;
+}
+
 void toStairs(Person *p, const char *why)
 {
 	(void)why;
-	/* (fireDivert: STEG 4) */
+	if (fireDivert(p)) return;
 	p->escalator = 0; p->fromUpper = 0;
 	p->state = P_STAIRS; p->assigned = SAKNAS; p->tx = K_STAIR_X; p->car = 0; if (p->mood > 1) p->mood = 1;
 	if (p->goal != SAKNAS) p->dest = p->goal;
@@ -596,7 +623,7 @@ static void turnBack(Person *p)
 	if (p->state == P_TOQUEUE) { p->keepWait = 1; p->waitStart = ws; }
 }
 
-static int exitOf(Person *p) { return p->exitFloor; /* (utrymd vid brand: STEG 4) */ }
+static int exitOf(Person *p) { return p->evac ? evacFloor(p) : p->exitFloor; }
 
 void arriveOnFloor(Person *p)
 {
@@ -610,8 +637,9 @@ void arriveOnFloor(Person *p)
 		if (escalatorHop(p)) { rideEscalator(p); return; }
 		return;
 	}
-	/* (evacBack: STEG 4) */
+	if (p->evacBack) { p->evacBack = 0; if (fireReturn(p)) return; }
 	out = exitOf(p);
+	if (p->evac && p->floor == out) { S.stats.evacuated++; if (S.fire.finns) S.fire.evac++; }
 	if (p->floor == out && p->leaving)
 	{
 		p->state = P_EXITING; p->spot = 0;
@@ -680,7 +708,7 @@ void exitDone(Person *p)
 		p->state = P_PLATFORM; p->face = 1; p->waitStart = S.t;
 		return;
 	}
-	/* (evacBack: STEG 4) */
+	if (!p->spot && p->evacBack) { p->evacBack = 0; if (fireReturn(p)) return; }
 	if ((p->leaving && p->floor == exitOf(p) && (p->tx < 0 || p->autoId)) || !p->spot) { leaveBuilding(p); return; }
 	p->state = P_OFFICE;
 	p->face = p->spot->face ? p->spot->face : 1;
@@ -693,9 +721,11 @@ void exitDone(Person *p)
 	else if (p->role == ROLL_BUD) { p->timer = s_rand(FO_, 8, 15); S.stats.deliveries++; }
 	else if (p->role == ROLL_FLYTTGUBBE) p->timer = moverTimer(p);
 	else if (p->role == ROLL_AMBULANS) p->timer = s_rand(FO_, 5, 8);
+	else if (p->role == ROLL_BRANDMAN) p->timer = S.fire.finns && p->floor >= S.fire.floor ? 1e9 : s_rand(FO_, 0.3, 1);
 	else if (p->role == ROLL_HISSTEKNIKER) p->timer = p->job != SAKNAS ? 1e9 : s_rand(FO_, 1, 3);
 	else if (p->crewId >= 0) p->timer = CREW_LOOK;
 	else if (p->role == ROLL_ARBETSLEDARE) p->timer = 6;
+	else if (p->role == ROLL_RADDARE) p->timer = 4;
 	else if (p->role)
 	{
 		/* (objektliteralen i JS räknar ut alla rollernas timrar och tar sedan en) */
@@ -771,7 +801,10 @@ static void decideNext(Person *p, Nasta *n)
 	double h = hour();
 	int spa = floorWithTag(TAG_SPA), mal;
 	NASTA_INGEN(n);
-	/* (brandlarm: STEG 4) */
+	/* brandlarm: personalen går ner till entrén, teknikern vevar ner instängda först, alla andra utryms */
+	if (inFireZone(p->floor) && p->crewId >= 0) { p->onBreak = 0; satt(n, V_LOBBY, 0, 0); return; }
+	if (inFireZone(p->floor) && p->role == ROLL_HISSTEKNIKER && fireCrank(p)) return;
+	if (inFireZone(p->floor) && !p->ff) { p->evac = 1; p->evacFrom = p->floor; satt(n, evacFloor(p), 0, 1); return; }
 	/* (sysNext: kuppens hjälte och gisslan, hunden – STEG 4) */
 	if (p->touring && p->role && p->crewId < 0) return;
 	if (p->role) { roleNext(p, h, n); return; }
@@ -822,7 +855,19 @@ static void officeDone(Person *p)
 }
 
 /* ---------- kvälls- och nattpersonalen ---------- */
-Person *spawnStaff(int role, int extra)
+Person *spawnStaff(int role, int extra) { return spawnStaffOpt(role, extra, SAKNAS, 0, 0); }
+
+/* jourvaktmästaren (callJanitor i crew.js): spawnStaff('vaktmästare', false, { jour: true, duty }) */
+static int jourKind, jourF, jourDesc;
+static double jourX;
+Person *spawnJour(int kind, int f, double x, int desc)
+{
+	jourKind = kind; jourF = f; jourX = x; jourDesc = desc;
+	return spawnStaffOpt(ROLL_VAKTMASTARE, 0, SAKNAS, 0, 0);
+}
+
+/* spawnStaff(role, extra, o): o sätter fält efter att personen skapats (arbetsledaren: watch, namn, utseende) */
+Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, const char *name)
 {
 	Strom *G = G2_;
 	double x = -30 - s_rand(G, 0, 30);
@@ -831,6 +876,10 @@ Person *spawnStaff(int role, int extra)
 	Nasta first;
 	long tmp[V_FLOORS + 1];
 	p->role = role;
+	if (watch != SAKNAS) p->watch = watch;
+	if (look) p->look = *look;
+	if (name) p->name = name;
+	if (jourKind) { p->jour = 1; p->dutyKind = jourKind; p->dutyF = jourF; p->dutyX = jourX; p->dutyDesc = jourDesc; jourKind = 0; }
 	if (role == ROLL_STADARE) withCargo(p, LAST_STADVAGN);
 	if (role == ROLL_VAKTMASTARE) withCargo(p, LAST_VERKTYGSLADA);
 	if (role == ROLL_HISSTEKNIKER) { withCargo(p, LAST_SERVICEVASKA); p->job = SAKNAS; p->workT = 0; p->extra = (char)extra; }
@@ -901,9 +950,15 @@ void updatePerson(Person *p, double dt)
 		p->waited = S.t - p->waitStart;
 		p->mood = p->waited > 55 ? 2 : p->waited > 28 ? 1 : 0;
 		if (p->mood == 2 && !p->angryNoted) p->angryNoted = 1;
-		/* (strömavbrott: STEG 4) */
+		if ((p->medic || p->ff) && !S.power) { toStairs(p, 0); break; }
 		if (p->role == ROLL_HISSTEKNIKER && p->goal != SAKNAS && !workingRoute(p)) { toStairs(p, 0); break; }
-		if (!liftsAvailable() && p->waited > p->patience) { toStairs(p, 0); break; }
+		if (!S.power && S.outage.finns && p->cargo.kind && p->cargo.kg >= 15)
+		{
+			if (p->darkNoted != S.outage.t0) p->darkNoted = S.outage.t0;
+			castWaitTick(p);
+			break;
+		}
+		if (!liftsAvailable() && p->waited > p->patience && !(p->ff && ffCarRunning())) { toStairs(p, 0); break; }
 		if (p->waited > p->patience + 15 && S.power && stranded(p) && canWalk(p)) { toStairs(p, 0); break; }
 		if (p->dutyKind && p->waited > 3 && (stranded(p) || !liftsAvailable())) { toStairs(p, 0); break; }
 		if (stairsChoice(p, 1)) break;
@@ -923,6 +978,7 @@ void updatePerson(Person *p, double dt)
 			p->timer = p->escalator ? escalatorTime(p)
 				: (2 + abs(p->dest - p->floor) * 1.8) * (p->cargo.kind && p->cargo.kg >= 15 ? 1.4 : 1);
 			if (p->escalator) p->escT = p->timer;
+			if (p->escalator && escalatorStopped()) walkedEscalator();
 		}
 		break;
 	case P_INSTAIRS:
@@ -930,7 +986,7 @@ void updatePerson(Person *p, double dt)
 		if (p->timer <= 0) stairsDone(p);
 		break;
 	case P_AWAY: case P_INCAR: case P_PLATFORM: break;
-	case P_ASSEMBLY: break; /* (brand: STEG 4) */
+	case P_ASSEMBLY: if (!S.fire.finns && S.t >= (DEF(p->backAt) ? p->backAt : 0)) backFromAssembly(p); break;
 	case P_OFFICE:
 		p->timer -= dt * activity_rate(hour());
 		if (p->timer <= 0) officeDone(p);

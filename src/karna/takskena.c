@@ -62,6 +62,9 @@ int cleanerParked(void) { return C.parked; }
 void cleanerRecall(void) { C.recall = 1; }
 int gondolaBusy(void) { return balkFas != 0 || moveNeedsRail(); }
 void satt_balkfas(int fas) { balkFas = fas; }
+/* varför balken står still just nu (hoistHalt): 0 = den kan köra, 1 = strömavbrott, 2 = brand, 3 = blåst */
+#define WIND_STOP_ 0.45
+int hoistHalt(void) { return !S.power ? 1 : S.fire.finns ? 2 : windAt() > WIND_STOP_ ? 3 : 0; }
 
 static double approach(double y, double target, double v)
 {
@@ -116,7 +119,8 @@ double moveItemKg(int i);
 static struct { double y, t; int item; } B = { 0, 0, -1 };
 static int liftLage, liftItem = -1;
 static double liftT;
-enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPENE, LI_UNLOAD };
+enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPENE, LI_UNLOAD, LI_ABORT };
+#define WIND_STOP 0.45
 
 int liftLoadItem(void) { return liftItem; }
 double liftLoadKg(void) { return liftItem >= 0 ? moveItemKg(liftItem) : 0; }
@@ -125,12 +129,12 @@ void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_IN
 
 void balkTick(double dt, int work, int parked)
 {
-	/* (balken stannar vid strömavbrott, brand och blåst: STEG 4) */
 	if (balkFas == BA_IDLE)
 	{
 		if (work && parked) { balkFas = BA_RIG; B.t = 0; }
 		return;
 	}
+	if (!S.power || S.fire.finns || windAt() > WIND_STOP) return;   /* (står still – lasten hänger kvar där den är) */
 	if (balkFas == BA_RIG) { B.t += dt; if (B.t >= RIG_T) balkFas = BA_FETCH; return; }
 	if (balkFas == BA_FETCH)
 	{
@@ -181,8 +185,17 @@ void liftTick(void)
 	int waiting;
 	if (!P) return;
 	waiting = moveItemAt(moveStTerrace()) >= 0;
-	if (P->mode == M_LIFT) return;   /* (brand: lasset väntar – STEG 4) */
-	P->liftWant = waiting && P->mode == M_NORMAL;
+	if (P->mode == M_LIFT)
+	{
+		/* brand: lasset får vänta på terrassen, hissen går tillbaka till brandläget (dörrarna stängs först) */
+		if (S.fire.finns && liftLage != LI_ABORT)
+		{
+			if (liftItem >= 0) moveSetSt(liftItem, moveStTerrace());
+			liftItem = -1; liftLage = LI_ABORT;
+		}
+		return;
+	}
+	P->liftWant = waiting && P->mode == M_NORMAL && !S.fire.finns;
 	if (!P->liftWant || P->npass || P->reserved || P->state == H_MOVING) return;
 	if (P->state == H_DOORS && P->doorPhase != D_OPEN && P->doorPhase != D_CLOSING) return;
 	setMode(P, M_LIFT);
@@ -209,6 +222,7 @@ void liftStep(Hiss *e, double dt)
 	switch (liftLage)
 	{
 	case LI_CLOSEE: if (stang(e, dt)) liftLage = LI_UP; return;
+	case LI_ABORT: if (stang(e, dt)) { liftLage = LI_INGEN; restoreElevator(e); } return;
 	case LI_UP:
 		e->state = H_MOVING; e->target = e->terraceF; e->targetKind = T_INGEN;
 		if (moveTo(e, e->terraceF, vmaxOfPublic(e), dt)) { e->floor = e->terraceF; liftLage = LI_OPENT; }

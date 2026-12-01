@@ -45,7 +45,7 @@ const char *const plats_namn[5] = { "", "stand", "chair", "door", "desk" };
 const char *const syns_namn[7] = { "", "hall", "break", "control", "reception", "terrace", "gondola" };
 const char *const post_namn[7] = { "", "chief", "producer", "boiler", "reception", "terrace", "gondola" };
 const char *const mal_namn[9] = { "", "platform", "kiosk", "dock", "vending", "roof", "break", "cafe", "job" };
-const char *const roll_namn[19] = { "", "vaktm\212stare", "nattdj", "nattekniker", "driftchef", "bildproducent", "receptionist", "f\232nsterputsare", "lastare", "vikarie", "kv\212llsv\212rd", "v\212ktare", "st\212dare", "bud", "hisstekniker", "flyttgubbe", "ambulans", "arbetsledare", "r\214nare" };
+const char *const roll_namn[23] = { "", "vaktm\212stare", "nattdj", "nattekniker", "driftchef", "bildproducent", "receptionist", "f\232nsterputsare", "lastare", "vikarie", "kv\212llsv\212rd", "v\212ktare", "st\212dare", "bud", "hisstekniker", "flyttgubbe", "ambulans", "arbetsledare", "r\214nare", "brandman", "r\212ddare", "hund", "hundfris\232r" };
 const char *const sak_namn[4] = { "", "crt", "mixer", "paper" };
 static const Plats platser_0[6] = {
 	{ 412.0, PLATS_STAND, 1, 0.0, SYNS_HALL, POST_INGEN, MAL_INGEN, ROLL_INGEN, SAK_INGEN, 0, 0, 0, 0, 0, 0, -1 },

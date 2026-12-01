@@ -40,7 +40,7 @@ function enumOf(name, prefix, values) {
 // ---------- Konstanter ----------
 h.push('/* konstanter (config.js) */');
 for (const n of ['CAP', 'VMAX', 'ACC', 'DOOR_T', 'DWELL', 'WALK', 'STOP_COST', 'BALANCE', 'FLOOR_M', 'MAXP', 'RATED_KG', 'FULL_LOAD',
-  'START_H', 'END_H', 'REF_SCALE', 'GROUND_Y', 'FLOOR_H', 'WAIT_X1', 'STAIR_X', 'TRAIN_X0', 'TRAIN_X1', 'TRAIN_LEN', 'CAR_W', 'BOILER_X', 'BOILER_STAND']) {
+  'START_H', 'END_H', 'REF_SCALE', 'GROUND_Y', 'FLOOR_H', 'WAIT_X1', 'STAIR_X', 'TRAIN_X0', 'TRAIN_X1', 'TRAIN_LEN', 'CAR_W', 'CAR_H', 'INNER_X1', 'DOOR_X', 'BOILER_X', 'BOILER_STAND']) {
   if (typeof C[n] !== 'number') throw new Error(`${n} saknas`);
   h.push(`#define K_${n} ${num(C[n])}`);
 }
@@ -102,7 +102,9 @@ const sk = enumOf('platsens sort (k)', 'PLATS', spots.flat().map(s => s.k));
 const win = enumOf('var den som sitter på platsen syns (win)', 'SYNS', spots.flat().map(s => s.win));
 const post = enumOf('personalens post (post)', 'POST', [...spots.flat().map(s => s.post), ...C.CREW.map(w => w.post)]);
 const where = enumOf('rastmål (where och CREW.breaks)', 'MAL', [...spots.flat().map(s => s.where), ...C.CREW.flatMap(w => w.breaks.map(b => b[2]))]);
-const roll = enumOf('roller (role)', 'ROLL', [...spots.flat().map(s => s.role), ...C.CREW.map(w => w.role), ...Object.keys(C.ROLE_NAMES)]);
+const roll = enumOf('roller (role)', 'ROLL', [...spots.flat().map(s => s.role), ...C.CREW.map(w => w.role), ...Object.keys(C.ROLE_NAMES),
+  // incidenternas roller (steg 4), sist så att de andra behåller sina värden
+  'brandman', 'räddare', 'hund', 'hundfrisör']);
 const item = enumOf('sak på bordet (item)', 'SAK', spots.flat().map(s => s.item));
 h.push('typedef struct {', '\tdouble x; int k; int face; double lift; int win, post, mal, roll, sak;',
   '\tchar staff, front, jump, brk, bed, tour; int apt;', '} Plats;');

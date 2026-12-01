@@ -3,7 +3,7 @@
  *   node tools/jamfor.mjs build-host/spar-js.txt build-host/spar-c.txt
  *
  *   cc -std=gnu89 -Wall -ffp-contract=off -Isrc -Isrc/karna -o build-host/spar tools/spar.c src/karna/[a-z]*.c -lm
- *   build-host/spar 101 30 > build-host/spar-c.txt
+ *   build-host/spar 101 30 [lugn|normal|kaos] > build-host/spar-c.txt
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,7 +64,8 @@ int main(int argc, char **argv)
 {
 	unsigned long seed = argc > 1 ? strtoul(argv[1], 0, 10) : 101;
 	long every = argc > 2 ? atol(argv[2]) : 30;
-	newSim(seed);
+	const char *lage = argc > 3 ? argv[3] : "lugn";
+	newSimLage(seed, strcmp(lage, "normal") == 0 ? LAGE_NORMAL : strcmp(lage, "kaos") == 0 ? LAGE_KAOS : LAGE_LUGN);
 	rad();
 	while (!S.summaryShown)
 	{

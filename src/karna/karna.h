@@ -25,6 +25,7 @@
 /* ---------- personens tillstånd (p.state) ---------- */
 enum {
 	P_TOQUEUE, P_WAIT, P_BOARDING, P_RIDE, P_EXITING, P_STAIRS, P_INSTAIRS, P_OFFICE, P_AWAY, P_INCAR, P_PLATFORM, P_ASSEMBLY,
+	P_ROPE,   /* firas ner längs fasaden eller klättrar ner för stegbilens stege (pano.js) */
 	P_GONE,   /* (tog tåget: död och borttagen samma steg) */
 	P_ANTAL
 };
@@ -35,6 +36,8 @@ enum { H_IDLE, H_MOVING, H_DOORS };
 enum { D_INGEN, D_OPENING, D_OPEN, D_CLOSING };          /* doorPhase (null = D_INGEN) */
 enum { M_NORMAL, M_RECALL, M_LOCKED, M_RESCUE, M_DEAD, M_LIFT, M_BROKEN, M_SERVICE, M_SNAPPED };
 enum { T_INGEN, T_STOP, T_HALT, T_PARK, T_RECALL, T_RESCUE };   /* targetKind */
+enum { RS_INGEN, RS_CLOSE, RS_MOVE, RS_OPEN };
+enum { SN_FALL, SN_TRAPPED, SN_EVAC };                          /* e.snap.ph */                  /* e.rs: återkallningens och nödsänkningens steg */
 extern const char *const h_lagen[3];
 
 /* last som personen bär (Cargo) */
@@ -83,7 +86,7 @@ typedef struct Person {
 	char guide, tour, guest, touring; int keys; char robber, caught, hostage, hero;
 	const char *sayLater; double sayUntil; int gripes; double talkedInc;
 	char party, cake; Last partyBag;
-	int dutyKind; int dutyF; /* duty (crew.js): DUTY_INGEN = ingen */
+	int dutyKind; int dutyF, dutyDesc; double dutyX; /* duty (crew.js): DUTY_INGEN = ingen; dutyX NaN = standard */
 	char jour, gondola, dog, chase;
 	/* bara grafiken (landPos i render.js): var personen syntes förra bildrutan; har = 0 är en ny person */
 	struct { char har, vis, fromDoor, win; int state, floor; double vx, x0, vx0; } syn;
@@ -105,6 +108,11 @@ typedef struct Hiss {
 	double distance; long trips; int lastOff, lastOn; int target, targetKind; double fullFlash;
 	int mode; char off, hijack; int rs; int rescueTarget;
 	char snapNext; double wear, wearTrips, wearDist; char hasFault;
+	/* felet som väntar på tekniker (e.fault): vilket (FEL_*), när, hur länge det tar och hur långt teknikern kommit */
+	struct { int what, kind; double t0, need, nextTalk, done; char trapped, cable, pano, harDone; int n, exitF;
+		struct { char finns, open, fire; int to; long by; } crank; } fault;   /* crank: vevas ner för hand (brand, panik) */
+	/* linbrottet (e.snap): fritt fall, instängda, utrymning genom takluckan */
+	struct { char finns; int ph; double t0, stopAt, caughtT; int exitF, n, out; double nextOut, climb; } snap;
 	char hold; double homeT; long techId; char breakNext; double serviceNeed, kw, kwh; int cap;
 	double heat; char hot, fan; double level, lvKg; char windLock, wetLock, serviceAsap, indep, medicHold;
 	int outWas; char vipLock, sleep, zoneLock, creak; double restartAt; char ffCar; double hotT0; char trapNext;
@@ -116,9 +124,10 @@ typedef struct Hiss {
 /* dygnets siffror (newStats), de som simuleringen räknar en lugn dag */
 typedef struct {
 	long served; double waitSum; long waitN; double waitMax, rideSum; long rideN; long angry;
-	long stairs, transfers, overloads, carsIn, deliveries, vips, wrongPress, ghostStops;
+	long stairs, transfers, overloads, carsIn, deliveries, vips, wrongPress, ghostStops, faults, repairs, extraTechs; double trappedSec;
 	long crowdSkips, closePresses, stumbles, doorFights, upperDeck, escalator, stairsChoice, learnedParks;
 	long trains, trainIn, trainOut, moves, moveLoads, relevels, heatStops, gripes, cups, holds, chats, serviced;
+	long incidents, smoked, evacuated, cables, stormFaults, panoStuck;
 	double energy, energyRun, regen, downSec, medicSec; long medical, moveBroken, serviceOrdered;
 	double etaErr, etaAbs; long etaN;
 } Siffror;
@@ -140,7 +149,37 @@ typedef struct {
 	int occ[V_FLOORS][32];                        /* S.occ: personens id per plats (0 = ledig) */
 	double weatherTemp, weatherCold;
 	double techCallAt;                            /* NaN = null */
+	struct { char finns; long by; double t0, until; int n; } techCall;   /* samtalet till hissjouren (extra tekniker) */
+	double extraAt;                               /* NaN = null */
+	struct { char finns; int car; double at; } foreman;
+	/* incidenterna (incidents.js, weather.js): dygnets tidtabell, förvarningen, brand, brandkår, strömavbrott, storm */
+	struct { double at; char night; } incPlan[16]; int nincPlan;
+	struct { char finns; int type, floor, car; double t0, until; } warn;          /* floor/car SAKNAS = saknas */
+	struct { char finns; int floor; double t0; int mode; double brigadeAt; char brigade; double outAt, attackBy;
+		int smoked, evac, assembled; long stairs0; } fire;                         /* outAt NaN = null */
+	struct { char finns; double t0; int car, floor; } brigade;                      /* car SAKNAS = ingen brandhiss */
+	struct { char finns; double t0, backAt, genAt; char gen, autoR; int busy, rescued; double nextTalk; } outage;   /* genAt NaN, busy SAKNAS */
+	double powerBack;                                                               /* NaN = null */
+	struct { char finns; double t0, len, peak; int mode, faults; double strikeAt, struck; } storm;   /* NaN = null */
+	struct { char finns; long id; int type; double t; } lastInc;
+	long incId; int heistDay, partyDay;
+	/* rulltrappan som stannat (S.rulltrappa): ph stopp → klar; mode: RT_WALK eller RT_CLOSE */
+	struct { char finns; int ph, mode, walked; long jan; double t0, fixT, fixLen; } rulltrappa;
+	/* panoramahissen som fastnat på fasaden (S.pano): stuck → rig → lower → done; how/setup: PH_ROPE eller PH_LADDER */
+	struct { char finns, crew; int car, ph, how, by, setup, n, out, toF, noted; double t0, crewAt, t, next, t1;
+		struct { char finns; long id; double t0, dur, y0, y1; int how; } rider; } pano;
 } Tillstand;
+
+/* incidenttyperna i registrets ordning (systems.js) */
+enum { INC_FIRE, INC_POWER, INC_FAULT, INC_STORM, INC_HEAT, INC_CABLE, INC_PANO, INC_HEIST, INC_GONDOLA, INC_DOG, INC_LEAK,
+	INC_CRASH, INC_TUNNEL, INC_PANIC, INC_PARTY, INC_RULLTRAPPA, INC_ANTAL };
+enum { FM_NONE, FM_RECALL, FM_ZONE };                    /* brandläget (S.fire.mode) */
+enum { SM_NONE, SM_SWAY };                               /* stormens läge (S.storm.mode) */
+enum { DUTY_INGEN, DUTY_LEAK, DUTY_RULLTRAPPA, DUTY_DOG, DUTY_GONDOLA };   /* vaktmästarens uppdrag (p.duty.kind) */
+enum { PA_STUCK, PA_RIG, PA_LOWER, PA_DONE };
+enum { RT_STOPP, RT_KLAR };
+enum { RT_INGEN, RT_WALK, RT_CLOSE };            /* S.pano.ph */
+enum { PH_INGEN, PH_ROPE, PH_LADDER };                   /* S.pano.how */
 
 extern Tillstand S;
 
@@ -149,7 +188,13 @@ enum { RUSH_INGEN, RUSH_UPP, RUSH_NED, RUSH_LUNCH };
 
 double hour(void);
 void newSim(unsigned long seed);   /* ett lugnt dygn: Smart, slumpen av, inga felknappar, ingen nattservice */
+/* inställningarna som i newSim(seed, opts) i JS: slumpen 0-3 = av, lugn, normal, kaos; felknappar 0-2 = av, lite, mycket;
+ * nattservice 0 = av (bara vid fel), 1 = natt; chiefStrat = driftchefen får byta till Rusning */
+void newSimOpt(unsigned long seed, int incLevel, int mistakes, int maint, int chiefStrat);
+enum { LAGE_LUGN, LAGE_NORMAL, LAGE_KAOS };
+void newSimLage(unsigned long seed, int lage);
 void step(double dt);
+void changeStrategy(int k);
 
 /* nästa mål (decideNext, roleNext, crewNext …): ok = 0 är null i JS; leaving -1 = standardvärdet i setTrip */
 typedef struct { int ok, f, leaving; const char *why; } Nasta;
@@ -172,6 +217,7 @@ void releaseSpot(Person *p);
 Person *spawnEmployee(double trainX);    /* NaN = genom entrén */
 Person *spawnVisitor(int floor, double x, int dest, const char *why);
 Person *spawnStaff(int role, int extra);
+Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, const char *name);
 void spawnPizza(void);
 void spawnDogOwner(void);
 void rerouteStranded(void);
@@ -217,6 +263,8 @@ Person *spawnCrew(int i, int atStart, int from);
 /* ---------- besok.c (visits.js), tag.c (train.js), takskena.c (hoist.js), chef.c (chief.js) ---------- */
 double moverTimer(Person *p);
 int moveBoard(Hiss *e, Person *p);
+void moverLeaves(Person *p);
+void moveWindChief(void);
 int movingResNext(Person *p, Nasta *n);
 int sysRole(Person *p, double h, Nasta *n);        /* 1 = rollen sköts av ett delsystem (tekniker, flyttgubbe …) */
 void visitsReset(void);
@@ -247,6 +295,9 @@ void restoreElevator(Hiss *e);
 int moveTo(Hiss *e, int target, double vmax, double dt);
 double vmaxOfPublic(Hiss *e);
 void liftStep(Hiss *e, double dt);
+void bounceBoarders(Hiss *e);
+void exitOne(Hiss *e, Person *p, int pf);
+void exitAll(Hiss *e, int f);
 double shaftCX(int i);
 
 /* ---------- styrning.c ---------- */
@@ -284,5 +335,7 @@ int trafficMode(double h);
 int sgn(double x);
 long jsround(double x);
 void log_(void);   /* (loggen kommer i steg 5) */
+
+#include "incidenter.h"
 
 #endif
