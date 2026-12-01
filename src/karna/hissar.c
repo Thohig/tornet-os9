@@ -86,7 +86,7 @@ static int shouldStop(Hiss *e, int g, int d)
 {
 	if (!har(e->stops, g)) return 0;
 	if (!allowedPos(e, g) && !(e->zoneLock && g == e->minF)) return 0;
-	/* STEG 4: crashRun (nödläget) */
+	if (crashRun(e)) return sweepStop(e, g) && (carCallsHas(e, g) || !isFull(e));   /* nödläget stannar på varje våning */
 	if (carCallsHas(e, g)) return 1;
 	if (isFull(e)) return 0;
 	if (assignedTo(e, g, d)) return 1;
@@ -122,6 +122,7 @@ static void arrive(Hiss *e, int f)
 	up = assignedTo(e, f, 1); dn = assignedTo(e, f, -1);
 	if (d == 0) d = up ? 1 : dn ? -1 : 0;
 	else if (!assignedTo(e, f, d) && !aheadOf(e, f, d)) d = (assignedTo(e, f, -d) || aheadOf(e, f, -d)) ? -d : 0;
+	if (crashRun(e)) { d = sweepDir(e, f); crashStop(); }
 	e->dir = d;
 	e->state = H_DOORS; e->doorPhase = D_OPENING; e->dwell = 0; e->dwellNeed = K_DWELL;
 	e->lastOff = 0; e->lastOn = 0; e->trips++; e->target = SAKNAS;
@@ -148,7 +149,7 @@ static void idleEval(Hiss *e, double dt)
 	int f = (int)jsround(e->pos), full, up, dn, s[64], n, i, near;
 	e->pos = f; e->v = 0; e->target = SAKNAS;
 	if (S.fire.finns && S.fire.mode == FM_ZONE && zoneReroute(e, f)) { arrive(e, f); return; }
-	/* (nödläget när Hiss-O-Matic kraschat: steg 4f) */
+	if (crashRun(e)) { e->idleTime = 0; e->parkTarget = SAKNAS; e->dir = sweepDir(e, f); if (e->dir) e->state = H_MOVING; return; }
 	full = isFull(e);
 	up = !full && assignedTo(e, f, 1);
 	dn = !full && assignedTo(e, f, -1);
@@ -283,7 +284,7 @@ static int fore(Person *a, Person *b)
 static void load(Hiss *e, int f)
 {
 	Person *waiting[MAXFOLK];
-	int nw = 0, i, j, boarded = 0;
+	int nw = 0, i, j, boarded = 0, sweep = crashRun(e);
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
@@ -301,8 +302,13 @@ static void load(Hiss *e, int f)
 		Person *p = waiting[i];
 		double n, w;
 		int room;
-		/* (KNAPPAR och nödläget: STEG 4) */
-		if (p->assigned != e->id) continue;
+		/* nödläget: man kliver på vilken hiss som helst som går hela vägen och öppnar åt rätt håll (KNAPPAR: inte porterat) */
+		{
+			int mine = sweep && !keyed(p) ? legsCoverPublic(e, p->floor, p->dest) && allowedDest(e, p) && elevatorAllows(e->def, p)
+				: p->assigned == e->id;
+			if (mine && sweep && dogBlocks(p)) continue;
+			if (!mine) continue;
+		}
 		if (e->dir != 0 && p->dir != e->dir) continue;
 		if (p->kickedE == e->id && p->kickedTrip == e->trips) continue;
 		if (p->crowdSkipE == e->id && p->crowdSkipTrip == e->trips) continue;

@@ -3,12 +3,13 @@
  * åker hem med tåget. Sista tåget går 00.30; sedan går de som tänkt åka tåg ut genom entrén.
  */
 #include <math.h>
+#include <string.h>
 
 #include "karna.h"
 
-static Strom *TA_, *BOARD_;               /* stream('tåg'), stream('påstigning') */
+static Strom *TA_, *BOARD_, *TU_;         /* stream('tåg'), stream('påstigning'), stream('tunnel') */
 
-void tag_init(void) { if (!TA_) { TA_ = strom("t\345g"); BOARD_ = strom("p\345stigning"); } }
+void tag_init(void) { if (!TA_) { TA_ = strom("t\345g"); BOARD_ = strom("p\345stigning"); TU_ = strom("tunnel"); } }
 
 #define FIRST_H 6.05
 #define LAST_H 24.5
@@ -99,7 +100,7 @@ static void depart(void)
 	}
 }
 
-static void toStreet(Person *p)
+void toStreet(Person *p)
 {
 	p->exitFloor = V_LOBBY;
 	if (p->state == P_PLATFORM) { p->toTrain = 0; p->boardAt = UNDEF; setTrip(p, V_LOBBY, 0, 1); }
@@ -115,6 +116,7 @@ static void lastTrainGone(void)
 }
 
 int trainIsDone(void) { return trainDone; }
+int trainsRunningNow(void) { return trainsRunning(hour()); }
 /* Rusning (dispatch.js): står ett tåg inne eller är det strax här? */
 int trainNear(void) { return V_STATION >= 0 && !trainDone && (T.finns ? T.state != TR_OUT : trainNext > 0 && trainNext - S.t < 4); }
 /* tåget står vid perrongen och folk kliver fortfarande av */
@@ -134,7 +136,7 @@ void trainTick(double dt)
 	if (!T.finns)
 	{
 		if (!trainsRunning(h) || h < FIRST_H) return;
-		if (S.t < trainNext) return;   /* (tåget i tunneln: STEG 4) */
+		if (S.t < trainNext || (S.tunnel.finns && S.tunnel.ph == TU_STUCK)) return;   /* (tåget står i tunneln) */
 		T.finns = 1; T.x = K_TRAIN_X0 - K_TRAIN_LEN; T.v = VMAX_T; T.state = TR_IN; T.t = 0; T.off = 0; T.spawned = 0; T.n = 0; T.emp = 0;
 		T.nextOff = UNDEF;
 		return;
@@ -165,6 +167,84 @@ void trainTick(double dt)
 		T.x += T.v * dt;
 		if (T.x >= K_TRAIN_X1) T.finns = 0;
 	}
+}
+
+/* ---------- tåget står i tunneln (tunnel.js) ---------- */
+static int onPlatform(Person **ut)
+{
+	int i, n = 0;
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_PLATFORM && !S.people[i]->dead) ut[n++] = S.people[i];
+	return n;
+}
+int tunnelOnPlatform(void) { Person *u[MAXFOLK]; return onPlatform(u); }
+static int toTrainP(Person *p) { return !p->dead && p->state != P_PLATFORM && p->exitFloor == V_STATION && p->leaving; }
+int tunnelPossible(void) { return !S.tunnel.finns && V_STATION >= 0 && trainsRunning(hour()) && !trainDone && !S.fire.finns && (!T.finns || T.state == TR_OUT); }
+
+int startTunnel(void)
+{
+	if (!tunnelPossible()) return 0;
+	memset(&S.tunnel, 0, sizeof(S.tunnel));
+	S.tunnel.finns = 1; S.tunnel.t0 = S.t; S.tunnel.ph = TU_STUCK; S.tunnel.mode = TU_INGEN; S.tunnel.until = S.t + s_rand(TU_, 110, 170);
+	incidentStarted();
+	return 1;
+}
+int setTunnelMode(int mode)
+{
+	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) return 0;
+	S.tunnel.mode = mode;
+	return 1;
+}
+static double *giveOf(long id)
+{
+	int i;
+	for (i = 0; i < S.tunnel.ngive; i++) if (S.tunnel.give[i].id == id) return &S.tunnel.give[i].at;
+	if (S.tunnel.ngive >= 128) return 0;
+	S.tunnel.give[S.tunnel.ngive].id = id; S.tunnel.give[S.tunnel.ngive].at = s_rand(TU_, 45, 90) + S.t;
+	return &S.tunnel.give[S.tunnel.ngive++].at;
+}
+void tunnelTick(double dt)
+{
+	Person *plat[MAXFOLK];
+	int n, i;
+	(void)dt;
+	if (!S.tunnel.finns) return;
+	if (S.tunnel.ph == TU_STUCK)
+	{
+		n = onPlatform(plat);
+		if (S.tunnel.mode == TU_BUS)
+		{
+			for (i = 0; i < n; i++) toStreet(plat[i]);
+			for (i = 0; i < S.npeople; i++) if (toTrainP(S.people[i])) toStreet(S.people[i]);
+		}
+		else
+			for (i = 0; i < n; i++)
+			{
+				double *at = giveOf(plat[i]->id);
+				if (at && S.t >= *at) toStreet(plat[i]);
+			}
+		if (S.t >= S.tunnel.until) { S.tunnel.ph = TU_COMING; trainNext = S.t; }
+		return;
+	}
+	if ((T.finns && T.state == TR_STOP) || !trainsRunning(hour()) || trainDone) { S.tunnel.finns = 0; incidentOver(INC_TUNNEL); }
+}
+void tunnelReset(void) { S.tunnel.finns = 0; }
+
+/* driftchefen: ersättningsbussar i rusningen eller när perrongen är full, annars vänta */
+static char decTunnel;
+void tunnelChiefTick(int on)
+{
+	double h;
+	int n, rush;
+	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) decTunnel = 0;
+	if (!on || !S.tunnel.finns || S.tunnel.ph != TU_STUCK || S.t - S.tunnel.t0 < 4) return;
+	n = tunnelOnPlatform(); h = hour(); rush = (h >= 15.5 && h < 18.5) || (h >= 7 && h < 9.5);
+	if (!decTunnel)
+	{
+		if ((n >= 10 || rush) && setTunnelMode(TU_BUS)) decTunnel = 1;
+		else if (setTunnelMode(TU_WAIT)) decTunnel = 1;
+		return;
+	}
+	if (S.tunnel.mode == TU_WAIT && n >= 18) setTunnelMode(TU_BUS);
 }
 
 /* för grafiken (pixhall.js): tåget, dörrarna och minuter till nästa tåg (-1 = inga fler i dag) */

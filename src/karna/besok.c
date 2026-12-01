@@ -40,6 +40,7 @@ static Hiss *freightCar(void)
 }
 
 int moveOn(void) { return M.finns && M.state == MV_ON; }
+int moveExists(void) { return M.finns; }
 /* driftchefen (moveTick i chief.js): blåsten stoppar balken – lasset vid luckan går i varuhissen om den går */
 void moveWindChief(void)
 {
@@ -235,6 +236,7 @@ static void moveTick(double dt)
 		if (hour() < M.at || S.fire.finns) return;
 		if (!V || V->mode != M_NORMAL || V->hold) { M.at += 0.25; return; }
 		if (truckAtDock()) { M.dockWait += dt; return; }
+		if (heistVanAtDock()) { M.dockWait += dt; return; }   /* (kuppens skåpbil står vid kajen) */
 		M.state = MV_ON; M.t0 = S.t;
 		M.crewAt = S.t + (M.blankets ? 10 : 0);
 		spawnMover(M.crew, 1);
@@ -630,7 +632,10 @@ int sysRole(Person *p, double h, Nasta *n)
 	case ROLL_HISSTEKNIKER: techNextPublic(p, n); return 1;
 	case ROLL_ARBETSLEDARE: foremanNextPublic(p, n); return 1;
 	case ROLL_BRANDMAN: ffNext(p, n); return 1;
-	case ROLL_RADDARE: if (!p->gondola) { rescueNext(p, n); return 1; } break;   /* (gondolens räddare: steg 4f) */
+	case ROLL_RANARE: robberNext(p, n); return 1;
+	case ROLL_HUND: dogNext(p, n); return 1;
+	case ROLL_HUNDFRISOR: groomerNext(p, n); return 1;
+	case ROLL_RADDARE: if (p->gondola) gondolaCrewNext(p, n); else rescueNext(p, n); return 1;
 	}
 	return 0;
 }

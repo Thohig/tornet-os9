@@ -55,7 +55,8 @@ int crewAlarm(void)
 {
 	int k;
 	if (S.fire.finns || S.outage.finns || S.storm.finns || S.warn.finns) return 1;
-	/* (gondolen som fastnat, läckan: steg 4f) */
+	if (S.leak.finns && !S.leak.shut) return 1;
+	if (gondolaStuck()) return 1;
 	for (k = 0; k < HISSAR; k++)
 	{
 		Hiss *e = &S.elevators[k];
@@ -279,8 +280,8 @@ void crewNext(Person *p, double h, Nasta *n)
 	int busy = alarm(), pf = postFloor(c->post), here, i;
 	const char *off;
 	n->ok = 0;
-	if (p->touring) return;       /* (kuppen: STEG 4) */
-	/* (fönsterputsaren fast i gondolen: STEG 4) */
+	if (p->touring || heistTied()) return;   /* (under kuppen sitter personalen still) */
+	if (c->post == POST_GONDOLA && gondolaStuck() && atPost(p)) return;   /* (sitter fast i gondolen) */
 	if (p->dutyKind) { p->onBreak = 0; p->breakWhere = MAL_INGEN; dutyNext(p, n); return; }
 	if (shiftOver(p, h, busy))
 	{

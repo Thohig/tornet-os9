@@ -37,7 +37,8 @@ Spåren är exakt lika steg för steg (`spar.mjs <frö> 1`) så här långt in i
 Ett helt dygn tar 0,4 s i C på macOS (JS: 1,4 s i Node).
 
 **På Mac OS 9:** `test/karnprov` kör ett lugnt dygn (frö 101) och skriver farten och en kontrollsumma till
-`Karnprov log`. `build-host/karnsumma 101` (`tools/karnsumma.c`) ger samma kontrollsumma på macOS.
+`Karnprov log`. `build-host/karnsumma` (`tools/karnsumma.c`) ger samma kontrollsumma på macOS. Sedan steg 4 kör
+båda också ett normalt dygn (frö 1) och ett kaosdygn (frö 15), se `docs/steg4.md`.
 
 | Dator | Steg/s | Dygnet | Längsta steget | Kontrollsumma |
 |---|---|---|---|---|

@@ -111,7 +111,6 @@ int isFull(Hiss *e) { return slotsFull(e) || loadKg(e) >= e->ratedKg * K_FULL_LO
 
 /* ---------- vem får åka vad ---------- */
 static int needsFreight(Person *p) { return p->cargo.kind && p->cargo.kg >= 22; }
-static int balloonFreight(Person *p) { (void)p; return 0; /* firmafesten: STEG 4 */ }
 static int mayUseFreight(Person *p) { return needsFreight(p) || p->kind == SORT_STAFF || balloonFreight(p); }
 
 int elevatorAllows(const Hissdata *d, Person *p)
@@ -126,6 +125,7 @@ static int legsCover(Hiss *e, int a, int b)
 	if (har(e->stops, a) && har(e->stops, b)) return 1;
 	return e->deck2 && har(e->upper, a) && har(e->upper, b);
 }
+int legsCoverPublic(Hiss *e, int a, int b) { return legsCover(e, a, b); }
 
 int keyed(Person *p) { return p->vip || p->medic || p->mover || p->ff || p->rescue; }
 int prio(Person *p) { return p->vip || p->medic || p->rescue; }
@@ -133,7 +133,7 @@ int prio(Person *p) { return p->vip || p->medic || p->rescue; }
 int canTake(Hiss *e, Person *p)
 {
 	return legsCover(e, p->floor, p->dest) && elevatorAllows(e->def, p) && (!e->indep || p->mover || p->medic || p->ff)
-		/* (sysBlocks: hunden – steg 4f) */
+		&& !dogBlocks(p)   /* (sysBlocks: hissarna på den lösa hundens våning) */
 		&& (!p->ff || e->ffCar || !ffCarRunning());   /* (brandmännen åker brandhissen när det finns en) */
 }
 int ffCarRunning(void)
@@ -166,20 +166,21 @@ int safeFloor(Hiss *e)
 int allowedDest(Hiss *e, Person *p) { return allowedPos(e, posOf(e, p->dest)); }
 
 /* ---------- tillgänglighet ---------- */
-enum { UT_INGEN, UT_MODE, UT_HOT, UT_WIND, UT_OFF, UT_HOLD, UT_LIFTWANT, UT_ZONE };
+enum { UT_INGEN, UT_MODE, UT_HOT, UT_WIND, UT_OFF, UT_HOLD, UT_LIFTWANT, UT_ZONE, UT_HIJACK, UT_WET };
 int outReason(Hiss *e)
 {
 	if (e->mode != M_NORMAL) return UT_MODE + 100 * e->mode;
 	if (e->hot) return UT_HOT;
 	if (e->windLock) return UT_WIND;
-	/* (sysOut: kapad, blött schakt – STEG 4) */
+	if (e->hijack) return UT_HIJACK;   /* (sysOut i registrets ordning: kapad av rånarna, blött schakt) */
+	if (e->wetLock) return UT_WET;
 	if (e->off) return UT_OFF;
 	if (e->hold) return UT_HOLD;
 	if (e->liftWant) return UT_LIFTWANT;
 	if (e->zoneLock) return UT_ZONE;
 	return UT_INGEN;
 }
-int benched(Hiss *e) { return e->off || e->windLock || e->hot; }
+int benched(Hiss *e) { return e->off || e->windLock || e->hot || e->hijack || e->wetLock; }
 int operational(Hiss *e) { return S.power && !outReason(e) && !e->sleep; }
 int servesNow(Hiss *e, Person *p) { return !outReason(e) && !(e->vipLock && !prio(p)) && canTake(e, p); }
 int outLong(Hiss *e) { return e->mode == M_BROKEN || e->mode == M_SNAPPED || e->mode == M_SERVICE || e->hold || benched(e); }
@@ -354,7 +355,7 @@ void dispatchPerson(Person *p)
 	Hiss *cands[HISSAR], *chosen;
 	int nc = 0, k, harAndra = 0;
 	double best;
-	/* (nödläget när Hiss-O-Matic kraschat: steg 4f) */
+	if (crashed()) return;   /* Hiss-O-Matic har kraschat: ingen fördelar hissarna */
 	if (!allowedFor(p, p->floor) || !allowedFor(p, p->dest)) { toStairs(p, 0); return; }
 	for (k = 0; k < HISSAR; k++)
 	{
@@ -419,7 +420,8 @@ void requestRide(Person *p)
 		if (!S.hasLearnToday) emptyLearn();
 		S.learnToday[learnBin(hour())][p->floor]++;
 	}
-	/* (KNAPPAR och nödläget: STEG 4) */
+	/* (KNAPPAR: hallknapparna) */
+	if (crashed()) return;   /* (styrsystemet ligger nere: man väntar på den första hissen som öppnar åt rätt håll) */
 	if (!keyed(p) && s_rng(ST_) < mistakeRate(0.04))
 	{
 		p->retypeAt = S.t + s_rand(ST_, 2, 4);

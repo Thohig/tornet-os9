@@ -59,6 +59,8 @@ void hoistReset(void)
 }
 
 int cleanerParked(void) { return C.parked; }
+double *cleanerYp(void) { return &C.y; }
+void cleanerNoScrub(void) { C.scrub = 0; }
 void cleanerRecall(void) { C.recall = 1; }
 int gondolaBusy(void) { return balkFas != 0 || moveNeedsRail(); }
 void satt_balkfas(int fas) { balkFas = fas; }
@@ -86,10 +88,10 @@ void hoistTick(double dt)
 	}
 	if (!aboard) C.recall = 0;
 	target = needRail || !aboard || C.recall ? PARK_Y : plan;
-	if (S.power) C.y = approach(C.y, target, CLEAN_V * dt);   /* (vinschen som kärvat: STEG 4) */
+	if (S.power && !gondolaStuck()) C.y = approach(C.y, target, CLEAN_V * dt);   /* (vinschen har kärvat: gondol.c) */
 	C.crew = aboard;
 	C.parked = fabs(C.y - PARK_Y) < 1e-6;
-	C.scrub = aboard && !C.recall && scrub && !needRail && fabs(C.y - plan) < 1;
+	C.scrub = aboard && !gondolaStuck() && !C.recall && scrub && !needRail && fabs(C.y - plan) < 1;
 	if (needRail && aboard && !C.waiting) C.waiting = 1;
 	if (!needRail && C.waiting) C.waiting = 0;
 	balkTick(dt, work, C.parked);

@@ -61,6 +61,98 @@ void rulltrappaTick(double dt);
 void rulltrappaReset(void);
 void rulltrappaChiefTick(int on);
 
+/* lacka.c (leak.js) */
+void lacka_init(void);
+int leakPossible(void);
+int wetFloor(int f);
+int wetIn(Hiss *e);
+int startLeak(void);
+void leakTick(double dt);
+void leakReset(void);
+void leakChiefTick(int on);
+
+/* krasch.c (crash.js) */
+void krasch_init(void);
+int crashPossible(void);
+int crashed(void);
+int crashRun(Hiss *e);
+int sweepDir(Hiss *e, int f);
+int sweepStop(Hiss *e, int g);
+void crashStop(void);
+int startCrash(void);
+void crashTick(double dt);
+void crashReset(void);
+void crashChiefTick(int on);
+int legsCoverPublic(Hiss *e, int a, int b);   /* styrning.c */
+
+/* panik.c (panic.js) */
+void panik_init(void);
+int panicPossible(void);
+int startPanic(void);
+void panicTick(double dt);
+void panicReset(void);
+void panicChiefTick(int on);
+
+/* fest.c (party.js) */
+void fest_init(void);
+int balloons(Person *p);
+int balloonFreight(Person *p);
+int partyPossible(void);
+int startParty(void);
+int partyNext(Person *p, Nasta *n);
+int partyArrive(Person *p);
+void partyTick(double dt);
+void partyReset(void);
+void partyChiefTick(int on);
+
+/* tag.c (tunnel.js) */
+int tunnelPossible(void);
+int startTunnel(void);
+void tunnelTick(double dt);
+void tunnelReset(void);
+void tunnelChiefTick(int on);
+void toStreet(Person *p);
+
+/* hund.c (dog.js) */
+void hund_init(void);
+int dogPossible(void);
+int startDog(void);
+void dogNext(Person *p, Nasta *n);
+void chaseNext(Person *p, Nasta *n);
+void groomerNext(Person *p, Nasta *n);
+const Plats *dogSpot(Person *p);
+const Plats *chaseSpot(Person *p);
+int dogArrive(Person *p);
+int dogBlocks(Person *p);
+void dogTick(double dt);
+void dogReset(void);
+void dogChiefTick(int on);
+const Plats *folk_egen(Person *p, double x, int k, int face, int win);   /* folk.c */
+
+/* gondol.c (gondola.js) */
+void gondol_init(void);
+int gondolaStuck(void);
+int gondolaCandidate(void);
+int triggerGondola(void);
+void gondolaCrewNext(Person *p, Nasta *n);
+void gondolaTick(double dt);
+void gondolaReset(void);
+void gondolaChiefTick(int on);
+
+/* kupp.c (heist.js) */
+void kupp_init(void);
+int heistOn(void);
+int heistTied(void);
+int heistVanAtDock(void);
+int heistPossible(void);
+int startHeist(int warned);
+void robberNext(Person *p, Nasta *n);
+const Plats *heistSpot(Person *p, int f);
+int hostageNext(Person *p, Nasta *n);
+void heistTick(double dt);
+void heistReset(void);
+int trainsRunningNow(void);               /* tag.c */
+
 /* personal.c (crew.js): vaktmästarens uppdrag */
 int onDuty(Person *p, int kind);
 Person *callJanitor(int kind, int f, double x, int desc);
@@ -81,6 +173,8 @@ void trappedTalk(Hiss *e);                 /* stamgaster.c */
 int trainTunnelOk(void);                   /* tag.c: tåget kan bli stående i tunneln */
 int liv_truck(double *x, int *state);      /* liv.c */
 void gondol_info(double *y, int *crew, int *scrub);   /* takskena.c */
+double *cleanerYp(void);
+void cleanerNoScrub(void);
 int cleanerParked(void);
 int crewAlarm(void);                       /* personal.c */
 

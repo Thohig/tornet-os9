@@ -131,7 +131,9 @@ void chiefTick(double dt)
 	if (!S.fire.finns) { C.decFire = 0; C.fireT0 = UNDEF; }
 	if (!S.outage.finns) C.decPower = 0;
 	panoChiefDone();
-	if (!S.chiefOn) { rulltrappaChiefTick(0); return; }
+	/* kuppen: polisens insatsledare bestämmer (standardvalen: vänta och gå in via garaget) och chefen sitter bunden;
+	 * på rast tar chefen inga beslut – registrets beslut rensas ändå när incidenten är över */
+	if (heistTied() || !S.chiefOn) { gondolaChiefTick(0); dogChiefTick(0); leakChiefTick(0); crashChiefTick(0); tunnelChiefTick(0); panicChiefTick(0); partyChiefTick(0); rulltrappaChiefTick(0); return; }
 	stormChief();
 	fireTick_();
 	powerTick();
@@ -140,5 +142,12 @@ void chiefTick(double dt)
 	strategyTick(dt);
 	moveWindChief();
 	panoChiefTick();   /* (registrets chief.tick i registrets ordning) */
+	gondolaChiefTick(1);
+	dogChiefTick(1);
+	leakChiefTick(1);
+	crashChiefTick(1);
+	tunnelChiefTick(1);
+	panicChiefTick(1);
+	partyChiefTick(1);
 	rulltrappaChiefTick(1);
 }

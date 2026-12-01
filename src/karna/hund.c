@@ -1,0 +1,227 @@
+/*
+ * Hunden som rymmer (dog.js): en pudel sliter sig ur kopplet (eller smiter ur kenneln på Vovve Spa) och åker hiss
+ * runt i huset. Ägaren eller hundfrisören och vaktmästaren jagar den och fångar den när den står still. Driftchefen
+ * kan spärra hissarna på våningen där hunden är.
+ */
+#include <string.h>
+
+#include "karna.h"
+
+static Strom *HU_;                        /* stream('hunden') */
+void hund_init(void) { if (!HU_) HU_ = strom("hunden"); }
+
+#define CATCH_T 2.5
+#define DOG_TIRED_S 200.0
+#define DOG_LOCK_S 60.0
+
+static int floorWithTag(unsigned long tag)
+{
+	int f;
+	for (f = 0; f < V_FLOORS; f++) if (vaningsdata[f].tags & tag) return f;
+	return -1;
+}
+#define SPA floorWithTag(TAG_SPA)
+
+int dogPossible(void) { return SPA >= 0 && !S.dog.finns && !S.fire.finns && S.power; }
+int dogStill(Person *p) { return p->state == P_OFFICE || p->state == P_WAIT; }
+int dogLockFloor(void) { return S.dog.finns && S.dog.ph == DG_LOOSE && S.dog.lock ? S.dog.f : -1; }
+
+/* hundens nästa beslut: en ny våning som en hiss härifrån går till direkt, eller stanna (n->ok = 0) */
+void dogNext(Person *p, Nasta *n)
+{
+	int k, f, opts[V_FLOORS], no = 0, here = p->floor;
+	char has[V_FLOORS];
+	NASTA_INGEN(n);
+	if (!S.dog.finns || S.dog.ph != DG_LOOSE || S.dog.lock || S.dog.tired) return;
+	memset(has, 0, sizeof(has));
+	for (k = 0; k < HISSAR; k++)
+	{
+		const Hissdata *d = S.elevators[k].def;
+		if (d->freight || !((S.elevators[k].stops >> here) & 1)) continue;
+		for (f = 0; f < V_FLOORS; f++) if (((S.elevators[k].stops >> f) & 1) && f != here && !inFireZone(f) && f != V_SKY) has[f] = 1;
+	}
+	for (f = 0; f < V_FLOORS; f++) if (has[f]) opts[no++] = f;
+	if (!no) return;
+	n->ok = 1; n->f = opts[s_pick(HU_, no)]; n->why = 0; n->leaving = 0;
+}
+/* hundens plats i hallen när den stannar (drar slumptal som dogSpot) */
+const Plats *dogSpot(Person *p)
+{
+	double x;
+	int face;
+	(void)s_pick(HU_, 8);   /* (vad den gör: SNIFF) */
+	x = s_rand(HU_, 380, 560);
+	face = s_rng(HU_) < 0.5 ? 1 : -1;
+	return folk_egen(p, x, PLATS_STAND, face, SYNS_HALL);
+}
+/* den som jagar hunden: dit hunden är (n->ok = 0: stanna) */
+void chaseNext(Person *p, Nasta *n)
+{
+	NASTA_INGEN(n);
+	if (!S.dog.finns || S.dog.ph != DG_LOOSE) { p->chase = 0; return; }
+	if (p->floor == S.dog.f || inFireZone(S.dog.f)) return;
+	n->ok = 1; n->f = S.dog.f; n->why = 0; n->leaving = 0;
+}
+const Plats *chaseSpot(Person *p)
+{
+	Person *dog = S.dog.finns ? personById(S.dog.dog) : 0;
+	double x = dog && dog->floor == p->floor ? (dog->x - 30 > 300 ? dog->x - 30 : 300) : 360;
+	return folk_egen(p, x, PLATS_STAND, 1, SYNS_HALL);
+}
+double dogTimer(void) { return s_rand(HU_, 4, 8) * (1 + (S.dog.finns ? S.dog.stops : 0) * 0.15); }
+void dogArrived(Person *p) { (void)p; if (S.dog.finns) S.dog.stops++; }
+
+int startDog(void)
+{
+	Person *owner = 0, *chaser, *dog;
+	int i, f;
+	Nasta first;
+	if (!dogPossible()) return 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (!p->dead && (p->cargo.kind == LAST_PUDEL || p->cargo.kind == LAST_RAGGIG) && (p->state == P_WAIT || p->state == P_TOQUEUE)
+			&& !p->role && !inFireZone(p->floor)) { owner = p; break; }
+	}
+	f = owner ? owner->floor : SPA;
+	(void)s_pick(HU_, 7);   /* (hundens namn: DOG_NAMES) */
+	dog = makePersonBlank(SORT_VIS, f, owner ? owner->x + 14 : 300);
+	dog->name = "Pudeln";
+	memset(&dog->look, 0, sizeof(dog->look));
+	dog->look.skin = dog->look.shirt = dog->look.pants = dog->look.hairC = 0xf2f2f2; dog->look.tieC = 0xff4fa3;
+	dog->kg = owner && owner->cargo.kind ? owner->cargo.kg : 8;
+	dog->fit = 0; dog->speedMul = 1.7; dog->depth = -1; dog->patience = 999; dog->space = 9; dog->polite = 0;
+	dog->role = ROLL_HUND; dog->dog = 1;
+	chaser = owner;
+	if (owner)
+	{
+		double x = owner->x;
+		owner->cargo.kind = LAST_INGEN; owner->cargo.kg = 0;
+		owner->chase = 1;
+		setTrip(owner, owner->floor, 0, 0); owner->x = x;
+	}
+	else
+	{
+		chaser = makePerson(SORT_STAFF, SPA, 420, 0);
+		chaser->role = ROLL_HUNDFRISOR; chaser->chase = 1; chaser->exitFloor = V_LOBBY;
+		chaser->state = P_OFFICE; chaser->timer = 0.5;
+		folk_egen(chaser, 420, PLATS_STAND, -1, SYNS_HALL);
+		folk_add(chaser);
+	}
+	folk_add(dog);
+	memset(&S.dog, 0, sizeof(S.dog));
+	S.dog.finns = 1; S.dog.t0 = S.t; S.dog.ph = DG_LOOSE; S.dog.dog = dog->id; S.dog.owner = chaser ? chaser->id : -1; S.dog.jan = -1;
+	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1;
+	dogNext(dog, &first);
+	setTrip(dog, first.ok ? first.f : V_LOBBY, 0, 0);
+	incidentStarted();
+	return 1;
+}
+
+int setDogLock(int lock)
+{
+	Person *dog;
+	if (!S.dog.finns || S.dog.ph != DG_LOOSE || S.dog.lock == !!lock) return 0;
+	S.dog.lock = (char)!!lock;
+	dog = personById(S.dog.dog);
+	if (lock && dog && dog->state == P_WAIT) setTrip(dog, dog->floor, 0, 0);
+	rebuildPicks();
+	return 1;
+}
+
+static void finish(Person *by, int caught)
+{
+	Person *dog = personById(S.dog.dog), *owner = personById(S.dog.owner), *jan = personById(S.dog.jan);
+	int i;
+	(void)by; (void)caught;
+	S.dog.ph = DG_DONE;
+	dutyDone(jan);
+	if (dog) { int queued = dog->state == P_WAIT; releaseSpot(dog); dog->dead = 1; dog->state = P_AWAY; if (queued) rebuildPicks(); }
+	if (owner)
+	{
+		owner->cargo.kind = LAST_PUDEL; owner->cargo.kg = 8;
+		owner->chase = 0;
+		if (owner->state == P_OFFICE) owner->timer = 0;
+	}
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->chase && S.people[i] != owner) S.people[i]->chase = 0;
+	incidentOver(INC_DOG);
+}
+
+static Person *callDog(void) { return callJanitor(DUTY_DOG, S.dog.f, UNDEF, 0); }
+
+void dogTick(double dt)
+{
+	Person *dog, *jan, *near = 0;
+	int was, i;
+	if (!S.dog.finns) return;
+	dog = personById(S.dog.dog);
+	if (S.dog.ph == DG_DONE)
+	{
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->chase && !S.people[i]->dead) return;
+		S.dog.finns = 0;
+		return;
+	}
+	if (!dog) { finish(0, 0); return; }
+	was = S.dog.f;
+	if (dog->state != P_RIDE && dog->state != P_BOARDING) S.dog.f = dog->floor;
+	if (dog->state == P_RIDE && dog->car && S.dog.outTrip != dog->trips) { S.dog.outTrip = dog->trips; S.dog.rides++; }
+	if (S.dog.f != was)
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->chase && S.people[i]->state == P_OFFICE) S.people[i]->timer = 0;
+	jan = personById(S.dog.jan);
+	if (!jan || jan->dutyKind != DUTY_DOG) { jan = callDog(); S.dog.jan = jan->id; }
+	else moveDuty(jan, S.dog.f, 0);
+	if (!S.dog.tired && S.t - S.dog.t0 > DOG_TIRED_S && dog->state != P_RIDE && dog->state != P_BOARDING)
+	{
+		S.dog.tired = 1;
+		if (dog->state == P_WAIT) { setTrip(dog, dog->floor, 0, 0); rebuildPicks(); }
+	}
+	if (dogStill(dog))
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *p = S.people[i];
+			if (!p->dead && p->floor == dog->floor && p->state == P_OFFICE && (p->chase || onDuty(p, DUTY_DOG))) { near = p; break; }
+		}
+	S.dog.catchT = near ? S.dog.catchT + dt : 0;
+	if (near && S.dog.catchT >= CATCH_T) finish(near, 1);
+}
+
+/* hundfrisörens nästa beslut: tillbaka till kenneln med hunden, sedan in i salongen */
+void groomerNext(Person *p, Nasta *n)
+{
+	if (p->chase) { chaseNext(p, n); return; }
+	NASTA_INGEN(n);
+	if (p->cargo.kind && SPA >= 0)
+	{
+		if (p->floor != SPA) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; return; }
+		p->cargo.kind = LAST_INGEN; p->cargo.kg = 0;
+		releaseSpot(p); p->dead = 1;
+		return;
+	}
+	if (SPA >= 0) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; }
+	else { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; }
+}
+void dogReset(void) { S.dog.finns = 0; }
+
+/* registrets delar för folket: arrive, blocks */
+int dogArrive(Person *p)
+{
+	if (p->dog) { p->timer = dogTimer(); dogArrived(p); return 1; }
+	if (p->chase || p->role == ROLL_HUNDFRISOR) { p->timer = 1.5; return 1; }
+	return 0;
+}
+int dogBlocks(Person *p)
+{
+	return p->floor == dogLockFloor() && p->state != P_RIDE && p->state != P_BOARDING && !p->chase && !p->dutyKind;
+}
+
+/* driftchefen: låter hunden springa, och spärrar hissarna på dess våning när den sprungit runt en stund */
+static char decDog;
+void dogChiefTick(int on)
+{
+	Person *dog;
+	if (!S.dog.finns || S.dog.ph == DG_DONE) decDog = 0;
+	if (!on || !S.dog.finns || S.dog.ph != DG_LOOSE || S.t - S.dog.t0 < 2) return;
+	if (!decDog) { decDog = 1; return; }
+	dog = personById(S.dog.dog);
+	if (!S.dog.lock && S.t - S.dog.t0 > DOG_LOCK_S && dog && dogStill(dog)) setDogLock(1);
+}

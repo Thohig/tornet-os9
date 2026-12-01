@@ -85,7 +85,7 @@ typedef struct Person {
 	char medic, mover, loader; int item; char rescue; int ropeF;
 	char guide, tour, guest, touring; int keys; char robber, caught, hostage, hero;
 	const char *sayLater; double sayUntil; int gripes; double talkedInc;
-	char party, cake; Last partyBag;
+	char party, cake, harPartyBag; Last partyBag;
 	int dutyKind; int dutyF, dutyDesc; double dutyX; /* duty (crew.js): DUTY_INGEN = ingen; dutyX NaN = standard */
 	char jour, gondola, dog, chase;
 	/* bara grafiken (landPos i render.js): var personen syntes förra bildrutan; har = 0 är en ny person */
@@ -165,6 +165,24 @@ typedef struct {
 	long incId; int heistDay, partyDay;
 	/* rulltrappan som stannat (S.rulltrappa): ph stopp → klar; mode: RT_WALK eller RT_CLOSE */
 	struct { char finns; int ph, mode, walked; long jan; double t0, fixT, fixLen; } rulltrappa;
+	/* vattenläckan (S.leak): de blöta våningarna, hissarna i blöta schakt, de som kortslöts */
+	struct { char finns, shut; int ph, mode, src, wet[V_FLOORS], nwet, shorts[HISSAR], nshorts, cars[HISSAR], ncars; long jan;
+		double t0, nextAt, shutAt, valveT; } leak;
+	/* Hiss-O-Matic har kraschat (S.crash) */
+	struct { char finns; int ph, mode, boots, failed, line, stops; double t0, until, bootEnd, nextLine; } crash;
+	/* panik i hissen (S.panic): wait → on → ride; pressed = våningarna som trycktes */
+	struct { char finns; int car, ph, mode, alarms, n, pressed[V_FLOORS], npressed; long who; double t0, level, nextAlarm, onT; } panic;
+	/* firmafesten (S.party): gästerna, budet med tårtan, stoppen där ballongerna redan fastnat (seen[hiss] = e.trips) */
+	struct { char finns, caked; int f, ph, mode, nguests; long guests[16], cake, seen[HISSAR]; double t0, endAt, homeAt; } party;
+	/* tåget står i tunneln (S.tunnel); give = när var och en på perrongen tröttnar */
+	struct { char finns; int ph, mode, ngive; double t0, until; struct { long id; double at; } give[128]; } tunnel;
+	/* hunden som är lös (S.dog): f = våningen den är på; outTrip = hissresan som räknats */
+	struct { char finns, lock, kennel, tired; int ph, f, stops, rides; long dog, owner, jan, outTrip; double t0, catchT; } dog;
+	/* fönsterputsaren som sitter fast i gondolen (S.gondola); ropeY NaN = inte i repet */
+	struct { char finns, crew, rigged; int ph, how, f, hatchF; long jan; double t0, t1, y0, crewAt, t, ropeY; } gondola;
+	/* kuppen på 5:an (S.heist): in → hold → flee → done; gänget, hjälten, borren, polisen och flyktvägen */
+	struct { char finns, police, signal, caught, tied, trainStop; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
+		long gang[8], hero, idFrom; double t0, vanX, heroT, holdT, policeAt, drill, drillOff, fleeT, stormAt, talkT; } heist;
 	/* panoramahissen som fastnat på fasaden (S.pano): stuck → rig → lower → done; how/setup: PH_ROPE eller PH_LADDER */
 	struct { char finns, crew; int car, ph, how, by, setup, n, out, toF, noted; double t0, crewAt, t, next, t1;
 		struct { char finns; long id; double t0, dur, y0, y1; int how; } rider; } pano;
@@ -178,6 +196,22 @@ enum { SM_NONE, SM_SWAY };                               /* stormens läge (S.st
 enum { DUTY_INGEN, DUTY_LEAK, DUTY_RULLTRAPPA, DUTY_DOG, DUTY_GONDOLA };   /* vaktmästarens uppdrag (p.duty.kind) */
 enum { PA_STUCK, PA_RIG, PA_LOWER, PA_DONE };
 enum { RT_STOPP, RT_KLAR };
+enum { LK_LEAK, LK_DONE };
+enum { KR_NOD, KR_BOOT };                                /* S.crash.ph */
+enum { KR_INGEN, KR_NODMODE, KR_BOOTMODE };              /* S.crash.mode */
+enum { PN_WAIT, PN_ON, PN_RIDE };
+enum { PN_INGEN, PN_TALK, PN_CRANK };
+enum { PF_ON, PF_HOME };
+enum { PF_INGEN, PF_VARU, PF_ALLA };
+enum { TU_STUCK, TU_COMING };
+enum { TU_INGEN, TU_WAIT, TU_BUS };
+enum { DG_LOOSE, DG_DONE };
+enum { GO_STUCK, GO_DONE };
+enum { GO_INGEN, GO_HATCH, GO_CRANK, GO_ROPE };
+enum { KU_IN, KU_HOLD, KU_FLEE, KU_DONE };
+enum { KV_IN, KV_PARK, KV_OUT, KV_GONE };
+enum { KP_GARAGE, KP_TAK };
+enum { LK_INGEN, LK_STOP, LK_RUN };
 enum { RT_INGEN, RT_WALK, RT_CLOSE };            /* S.pano.ph */
 enum { PH_INGEN, PH_ROPE, PH_LADDER };                   /* S.pano.how */
 

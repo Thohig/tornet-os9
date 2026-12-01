@@ -215,7 +215,15 @@ void step(double dt)
 	lifeTick(dt);
 	trainTick(dt);
 	visitsTick(dt);
+	heistTick(dt);
 	hoistTick(dt);
+	gondolaTick(dt);
+	dogTick(dt);
+	leakTick(dt);
+	crashTick(dt);
+	tunnelTick(dt);
+	panicTick(dt);
+	partyTick(dt);
 	rulltrappaTick(dt);
 	stormTick(dt);
 	nightModeTick(dt);
@@ -238,7 +246,7 @@ void step(double dt)
 	for (k = 0; k < HISSAR; k++) updateElevator(&S.elevators[k], dt);
 	serviceTick(dt);
 	if (S.strategy == STRAT_PEAK) S.peakMode = trafficMode(hour()); else S.peakMode = RUSH_INGEN;
-	if (costBased() && S.power)
+	if (costBased() && S.power && !crashed())
 	{
 		S.reoptT -= dt;
 		if (S.reoptT <= 0) { S.reoptT = 1.5; reoptimize(); }
@@ -257,7 +265,7 @@ static void init(void)
 	/* (strömmarna skapas en gång, som stream() överst i varje modul) */
 	EMP_ = strom("anst\344llda"); VIS_ = strom("bes\366kare"); DOG_ = strom("hund\344gare"); TOUR_ = strom("turister");
 	GYM_ = strom("kv\344llspass"); WEAR_ = strom("slitage");
-	hissar_init(); styrning_init(); drift_init(); stamgaster_init(); folk_init(); liv_init(); besok_init(); tag_init(); takskena_init(); incidenter_init(); fasad_init(); rulltrappa_init();
+	hissar_init(); styrning_init(); drift_init(); stamgaster_init(); folk_init(); liv_init(); besok_init(); tag_init(); takskena_init(); incidenter_init(); fasad_init(); rulltrappa_init(); lacka_init(); krasch_init(); panik_init(); fest_init(); hund_init(); gondol_init(); kupp_init();
 }
 
 static void resetDay(void)
@@ -276,7 +284,15 @@ static void resetDay(void)
 	lifeReset();
 	trainReset();
 	visitsReset();
+	heistReset();
 	hoistReset();
+	gondolaReset();
+	dogReset();
+	leakReset();
+	crashReset();
+	tunnelReset();
+	panicReset();
+	partyReset();
 	rulltrappaReset();
 	weatherReset();
 	planIncidents(6);   /* (sist: tidtabellen slumpas när allt annat är på plats) */

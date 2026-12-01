@@ -64,63 +64,6 @@ static Hiss *panoCar(void)
 int panoCandidate(Hiss *e) { return e && e->facade && e->mode == M_NORMAL && !e->hold && !e->indep && !e->panoNext; }
 
 /* ---------- registrets villkor för incidenterna som inte är porterade än (de pågår aldrig här) ---------- */
-static int heistPossible(void)
-{
-	double x; int st;
-	return floorWithTag(TAG_BANK) >= 0 && V_DOCK >= 0 && V_CAFE >= 0 && V_CONTROL >= 0 && !S.fire.finns && S.power
-		&& !liv_truck(&x, &st) && !moveOn();
-}
-static int gondolaCandidate(void)
-{
-	double y; int crew, scrub;
-	gondol_info(&y, &crew, &scrub);
-	return HAS_TOWER && crew && !cleanerParked() && S.power && !S.fire.finns;
-}
-static int dogPossible(void) { return floorWithTag(TAG_SPA) >= 0 && !S.fire.finns && S.power; }
-static int crashPossible(void) { return S.power && !S.fire.finns; }
-static int tunnelPossible(void) { return V_STATION >= 0 && trainTunnelOk() && !S.fire.finns; }
-static int panicPossible(void)
-{
-	int k;
-	if (!S.power || S.fire.finns) return 0;
-	for (k = 0; k < HISSAR; k++)
-	{
-		Hiss *e = &S.elevators[k];
-		if (e->mode == M_NORMAL && !e->facade && !e->trapNext && e->state == H_MOVING && e->npass >= 3 && !e->indep && !e->vipLock) return 1;
-	}
-	return 0;
-}
-static int invitable(int f)
-{
-	int i, n = 0;
-	for (i = 0; i < S.npeople; i++)
-	{
-		Person *p = S.people[i];
-		if (p->kind == SORT_EMP && !p->role && p->crewId < 0 && !p->dead && !p->leaving && p->state == P_OFFICE
-			&& p->floor == p->home && p->home != f && !p->party && p->cast < 0) n++;
-	}
-	return n;
-}
-static int partyHosts(double h)
-{
-	int off[V_FLOORS], n = officeFloors(off), i, j;
-	for (i = 0; i < n; i++)
-	{
-		int f = off[i];
-		if (f == V_LOBBY || !floorOpen(f, h) || !floorOpen(f, h + 1.5)) continue;
-		for (j = 0; j < S.npeople; j++)
-		{
-			Person *p = S.people[j];
-			if (p->kind == SORT_EMP && p->home == f && p->floor == f && !p->dead) return 1;
-		}
-	}
-	return 0;
-}
-static int partyPossible(void)
-{
-	double h = hour();
-	return S.partyDay != S.day && S.power && !S.fire.finns && h >= 13 && h < 18.5 && partyHosts(h) && invitable(-1) >= 4;
-}
 
 /* ---------- dygnets tidtabell ---------- */
 static double incWeight(double h)
@@ -188,7 +131,7 @@ static double weightOf(int type)
 	case INC_HEIST: return heistPossible() && S.heistDay != S.day ? (S.incLevel == 3 ? 0.5 : 0.2) : 0;
 	case INC_GONDOLA: return gondolaCandidate() ? 0.35 : 0;
 	case INC_DOG: return dogPossible() && floorOpen(floorWithTag(TAG_SPA), hour()) ? 0.4 : 0;
-	case INC_LEAK: return 0.5;   /* (källorna och lastkajen finns alltid i huset) */
+	case INC_LEAK: return leakPossible() ? 0.5 : 0;
 	case INC_CRASH: return crashPossible() ? 0.3 : 0;
 	case INC_TUNNEL: return tunnelPossible() && hour() >= 7 && hour() < 21 ? 0.3 : 0;
 	case INC_PANIC: return panicPossible() ? 0.3 : 0;
@@ -274,6 +217,14 @@ static void fireWarn(int type, int floor, int car)
 	case INC_HEAT: if (e) triggerHeat(e); break;
 	case INC_CABLE: if (!e) break; e->creak = 0; if (cableCandidate(e)) triggerCable(e); break;
 	case INC_PANO: if (e && panoCandidate(e) && !S.pano.finns) e->panoNext = 1; break;
+	case INC_HEIST: if (startHeist(1)) S.heistDay = (int)S.day; break;
+	case INC_GONDOLA: triggerGondola(); break;
+	case INC_DOG: startDog(); break;
+	case INC_LEAK: startLeak(); break;
+	case INC_CRASH: startCrash(); break;
+	case INC_TUNNEL: startTunnel(); break;
+	case INC_PANIC: startPanic(); break;
+	case INC_PARTY: startParty(); break;
 	case INC_RULLTRAPPA: startRulltrappa(); break;
 	default: break;   /* registrets incidenter: steg 4f */
 	}

@@ -181,7 +181,7 @@ static void truckTick(double dt)
 	if (!truck.finns && h >= 8 && h < 11.5)
 	{
 		if (moveOn()) return;
-		/* (kuppens skåpbil: STEG 4) */
+		if (heistVanAtDock()) return;   /* (kuppens skåpbil står vid kajen) */
 		truck.finns = 1; truck.x = -260; truck.state = BIL_IN; truck.sent = 0;
 		return;
 	}

@@ -1,0 +1,384 @@
+/*
+ * Kuppen på 5:an (heist.js): ett rånargäng backar in vid lastkajen, tar driftcentralen och kapar hissarna (alla
+ * utom varuhissen, som gänget själva åker), borrar i valvet och håller gisslan i Sky Café. Den som blev över (en
+ * boende, en tekniker …) smyger i trapporna, slår av strömmen till borren och signalerar till polisen från taket.
+ * Polisens insatsledare väntar ut dem och går in via garaget. Gänget flyr den väg som inte är spärrad eller grips.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "karna.h"
+
+static Strom *KU_;                        /* stream('kuppen') */
+void kupp_init(void) { if (!KU_) KU_ = strom("kuppen"); }
+
+#define POLICE_S 30.0
+#define STORM_S 190.0
+#define DRILL_S 270.0
+#define DRILL_PAUSE 75.0
+#define SIGNAL_S 55.0
+#define HEIST_MAX 720.0
+#define FLEE_MAX 240.0
+#define HERO_WORK 10.0
+#define GOLD 412
+
+enum { J_LEDARE, J_BORR, J_VAKT, J_BIL };
+static const struct { const char *name; int job; } GANG[5] = {
+	{ "Ronny", J_LEDARE }, { "Roger", J_BORR }, { "Tompa", J_BORR }, { "Benke", J_VAKT }, { "Jojje", J_BIL } };
+static const unsigned long SKIN[5] = { 0xf6c48f, 0xffdbb8, 0xd9a066, 0xe0ac7a, 0xffe4c8 };
+enum { R_VAN, R_HELI, R_TRAIN };
+
+static int floorWithTag(unsigned long tag)
+{
+	int f;
+	for (f = 0; f < V_FLOORS; f++) if (vaningsdata[f].tags & tag) return f;
+	return -1;
+}
+#define BANK floorWithTag(TAG_BANK)
+static int elecFloor(void) { return BANK - 1 > V_LOBBY ? BANK - 1 : BANK + 1; }
+static int routeFloor(int r) { return r == R_VAN ? V_DOCK : r == R_HELI ? (V_ROOF >= 0 ? V_ROOF : V_TOP) : V_STATION; }
+
+static void speak(Person *p) { if (p) p->sayUntil = S.t + 8; }
+int heistOn(void) { return S.heist.finns && S.heist.ph != KU_DONE; }
+int heistTied(void) { return S.heist.finns && S.heist.tied; }
+int heistVanAtDock(void) { return S.heist.finns && S.heist.van != KV_GONE; }
+
+static int gangList(Person **ut)
+{
+	int i, n = 0;
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->robber && !S.people[i]->dead) ut[n++] = S.people[i];
+	return n;
+}
+static int gangIndex(Person *p)
+{
+	int i;
+	for (i = 0; i < 5; i++) if (strcmp(GANG[i].name, p->name) == 0) return i;
+	return -1;
+}
+static int jobOf(Person *p) { int i = gangIndex(p); return GANG[i < 0 ? 0 : i].job; }
+static Person *robber(int job)
+{
+	Person *g[16];
+	int n = gangList(g), i;
+	for (i = 0; i < n; i++) { int k = gangIndex(g[i]); if (g[i]->task && k >= 0 && GANG[k].job == job) return g[i]; }
+	return 0;
+}
+static int there(Person *p, int f) { return p->floor == f && p->state == P_OFFICE; }
+static int postOf(int job) { return job == J_LEDARE ? V_CONTROL : job == J_BORR ? BANK : job == J_VAKT ? V_CAFE : V_DOCK; }
+
+int heistPossible(void)
+{
+	double x; int st;
+	return BANK >= 0 && V_DOCK >= 0 && V_CAFE >= 0 && V_CONTROL >= 0 && !S.heist.finns && !S.fire.finns && S.power && !liv_truck(&x, &st) && !moveOn();
+}
+
+int startHeist(int warned)
+{
+	if (!heistPossible()) return 0;
+	memset(&S.heist, 0, sizeof(S.heist));
+	S.heist.finns = 1; S.heist.ph = KU_IN; S.heist.t0 = S.t; S.heist.van = KV_IN; S.heist.vanX = warned ? 70 : -260;
+	S.heist.hero = -1; S.heist.gold = GOLD; S.heist.route = -1; S.heist.fleeF = -1; S.heist.idFrom = S.nextId;
+	S.heist.plan = KP_GARAGE; S.heist.trainStop = 0;
+	incidentStarted();
+	return 1;
+}
+
+static void spawnGang(void)
+{
+	int i;
+	for (i = 0; i < 5; i++)
+	{
+		Person *p = makePersonBlank(SORT_STAFF, V_DOCK, 150 + i * 16);
+		p->name = GANG[i].name; p->kg = 88; p->fit = 0.6; p->speedMul = 1.05; p->walkPhase = i * 1.7; p->depth = -2 - i;
+		p->patience = 10; p->space = 9; p->polite = 0;
+		memset(&p->look, 0, sizeof(p->look));
+		p->look.skin = SKIN[i]; p->look.shirt = p->look.pants = 0x5b6b3a; p->look.hairC = 0x1b1033; p->look.tieC = 0xffe14d;
+		p->look.stripe = 1; p->look.acc = 4;
+		p->role = ROLL_RANARE; p->robber = 1; p->exitFloor = V_DOCK; p->task = GANG[i].name;
+		if (GANG[i].job == J_BORR) { p->cargo.kind = LAST_VERKTYGSLADA; p->cargo.kg = 14; }
+		folk_add(p);
+		S.heist.gang[S.heist.ngang++] = p->id;
+		setTrip(p, postOf(GANG[i].job), 0, 0);
+	}
+	speak(robber(J_LEDARE));
+}
+
+/* vad en rånare bestämmer i ett rum: heistTick flyttar gänget, här står man kvar */
+void robberNext(Person *p, Nasta *n)
+{
+	NASTA_INGEN(n);
+	if (!S.heist.finns || S.heist.ph == KU_DONE)
+	{
+		n->ok = 1; n->why = 0; n->leaving = 1;
+		n->f = p->caught ? V_LOBBY : p->exitFloor;
+	}
+}
+const Plats *heistSpot(Person *p, int f)
+{
+	int j = jobOf(p), i = gangIndex(p);
+	double x = K_DOOR_X + (j == J_BORR && f == BANK ? 22 + i * 22 : j == J_LEDARE && f == V_CONTROL ? 70 : j == J_VAKT && f == V_CAFE ? 30
+		: j == J_BIL && f == V_DOCK ? 120 : 40 + i * 18);
+	return folk_egen(p, x, PLATS_STAND, j == J_BORR ? -1 : 1, SYNS_HALL);
+}
+
+static void hijack(int on) { int k; for (k = 0; k < HISSAR; k++) if (!S.elevators[k].freight) S.elevators[k].hijack = (char)on; }
+static int eligible(Person *p)
+{
+	return !p->dead && (p->kind == SORT_EMP || p->kind == SORT_VIS) && !p->role && !p->vip && !p->guest && !p->touring && !p->robber && !p->hero
+		&& !p->leaving && p->state != P_AWAY && p->state != P_INCAR && p->state != P_PLATFORM && p->state != P_ASSEMBLY;
+}
+static void roundUp(void)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		double t;
+		if (!eligible(p) || p->hostage) continue;
+		p->hostage = 1; S.heist.hostages++;
+		t = 0.3 + (p->id % 9) * 0.2;
+		if (p->state == P_OFFICE && t < p->timer) p->timer = t;
+	}
+}
+/* gisslan: till Sky Café och stanna där (0 = som vanligt) */
+int hostageNext(Person *p, Nasta *n)
+{
+	if (!heistOn()) { p->hostage = 0; return 0; }
+	NASTA_INGEN(n);
+	if (p->floor == V_CAFE) return 1;
+	n->ok = 1; n->f = V_CAFE; n->why = 0; n->leaving = 0;
+	return 1;
+}
+static void newcomers(void)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->id < S.heist.idFrom || p->hostage || !eligible(p) || p->trips > 0) continue;
+		if (!S.heist.police) { p->hostage = 1; S.heist.hostages++; continue; }
+		if (p->state != P_TOQUEUE && p->state != P_WAIT) continue;
+		setTrip(p, p->exitFloor, 0, 1);
+	}
+}
+
+/* ---------- hjälten: den som rånarna missade ---------- */
+static Person *pickHero(void)
+{
+	int i;
+	Person *best = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->kind == SORT_RES && p->state == P_OFFICE && p->floor == p->home && !p->sleeping && !p->dead) return p;
+	}
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->role == ROLL_HISSTEKNIKER && p->job == SAKNAS && p->state == P_OFFICE && !p->dead) return p;
+	}
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->role == ROLL_VAKTARE && p->state == P_OFFICE && !p->dead) return p;
+	}
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (!eligible(p) || p->state != P_OFFICE || p->floor == V_CAFE || p->floor == BANK || p->floor == V_CONTROL) continue;
+		if (!best || p->floor > best->floor || (p->floor == best->floor && p->id < best->id)) best = p;
+	}
+	return best;
+}
+static void heroGo(Person *p, int f)
+{
+	if (inFireZone(f)) return;
+	if (p->state != P_OFFICE || p->floor == f) return;
+	p->x = p->spot ? p->spot->x : p->x;
+	releaseSpot(p);
+	setTrip(p, f, 0, 0);
+	if (p->state == P_TOQUEUE) toStairs(p, 0);
+}
+static void heroTick(void)
+{
+	Person *p = personById(S.heist.hero);
+	if (!p) return;
+	if (S.heist.heroStep == 1)
+	{
+		heroGo(p, elecFloor());
+		if (there(p, elecFloor())) { S.heist.heroStep = 2; S.heist.heroT = S.t + HERO_WORK; speak(p); }
+	}
+	else if (S.heist.heroStep == 2 && S.t >= S.heist.heroT) { S.heist.drillOff = S.t + DRILL_PAUSE; S.heist.heroStep = 3; speak(p); }
+	else if (S.heist.heroStep == 3)
+	{
+		int top = V_ROOF >= 0 ? V_ROOF : V_TOP;
+		heroGo(p, top);
+		if (there(p, top)) { S.heist.heroStep = 4; S.heist.heroT = S.t + HERO_WORK; speak(p); }
+	}
+	else if (S.heist.heroStep == 4 && S.t >= S.heist.heroT)
+	{
+		S.heist.heroStep = 5; S.heist.signal = 1;
+		if (S.heist.police) S.heist.stormAt = S.t + 15 > S.heist.stormAt - SIGNAL_S ? S.t + 15 : S.heist.stormAt - SIGNAL_S;
+		speak(p);
+	}
+}
+
+/* ---------- förloppet ---------- */
+static void hold(void)
+{
+	Person *h;
+	S.heist.ph = KU_HOLD; S.heist.holdT = S.t; S.heist.tied = 1;
+	hijack(1);
+	h = pickHero();
+	if (h) h->hero = 1;
+	roundUp();
+	speak(robber(J_LEDARE));
+	if (h) { S.heist.hero = h->id; S.heist.heroStep = 1; speak(h); }
+}
+static int blocked(int r)
+{
+	if (r == R_VAN) return S.heist.police && S.heist.plan == KP_GARAGE;
+	if (r == R_HELI) return (S.heist.police && S.heist.plan == KP_TAK) || S.storm.finns;
+	if (r == R_TRAIN) return S.heist.trainStop || !trainsRunningNow() || V_STATION < 0;
+	return 1;
+}
+static void end(void);
+static void caught(void)
+{
+	Person *g[16];
+	int n, i;
+	if (S.heist.ph == KU_DONE) return;
+	S.heist.caught = 1;
+	n = gangList(g);
+	for (i = 0; i < n; i++) { g[i]->caught = 1; g[i]->exitFloor = V_LOBBY; g[i]->cargo.kind = LAST_INGEN; g[i]->cargo.kg = 0; }
+	S.heist.gold = GOLD;
+	end();
+}
+static void flee(void)
+{
+	int open[3], no = 0, r, i, n;
+	Person *g[16];
+	S.heist.ph = KU_FLEE; S.heist.fleeT = S.t;
+	for (r = 0; r < 3; r++) if (!blocked(r) && routeFloor(r) >= 0) open[no++] = r;
+	if (!no) { caught(); return; }
+	S.heist.route = no == 1 ? open[0] : open[s_pick(KU_, no)];
+	S.heist.fleeF = routeFloor(S.heist.route);
+	S.heist.gold = 0;
+	speak(robber(J_LEDARE));
+	n = gangList(g);
+	for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR) { g[i]->cargo.kind = LAST_VERKTYGSLADA; g[i]->cargo.kg = 14; }
+}
+static void escaped(void)
+{
+	Person *g[16];
+	int n = gangList(g), i;
+	for (i = 0; i < n; i++) { releaseSpot(g[i]); g[i]->dead = 1; }
+	if (S.heist.route == R_VAN) S.heist.van = KV_OUT;
+	end();
+}
+static void end(void)
+{
+	Person *g[16];
+	int n, i;
+	S.heist.ph = KU_DONE; S.heist.tied = 0;
+	hijack(0);
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->hostage) { double t = 0.5 + (p->id % 11) * 0.3; p->hostage = 0; if (p->state == P_OFFICE && t < p->timer) p->timer = t; }
+		if (p->hero) p->hero = 0;
+	}
+	n = gangList(g);
+	for (i = 0; i < n; i++)
+		if (g[i]->state == P_OFFICE)
+		{
+			Nasta r;
+			releaseSpot(g[i]);
+			robberNext(g[i], &r);
+			if (r.ok) setTrip(g[i], r.f, 0, r.leaving);
+		}
+	incidentOver(INC_HEIST);
+}
+
+static void talk(void)
+{
+	int n = S.heist.talkN++, i, nh = 0;
+	Person *host[MAXFOLK], *dj = 0, *guard = robber(J_VAKT);
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->hostage && p->floor == V_CAFE && p->state == P_OFFICE) host[nh++] = p;
+		if (!dj && p->role == ROLL_NATTDJ && p->state == P_OFFICE) dj = p;
+	}
+	switch (n % 4)
+	{
+	case 0: if (nh) speak(host[n % nh]); break;
+	case 1: if (guard) speak(guard); break;
+	case 2: if (dj) speak(dj); break;
+	case 3: if (S.heist.drill > 0 && S.heist.ph == KU_HOLD && robber(J_BORR)) speak(robber(J_BORR)); break;
+	}
+}
+
+void heistTick(double dt)
+{
+	Person *g[16];
+	int n, i;
+	if (!S.heist.finns) return;
+	if (S.heist.van == KV_IN)
+	{
+		S.heist.vanX = S.heist.vanX + 150 * dt < 70 ? S.heist.vanX + 150 * dt : 70;
+		if (S.heist.vanX >= 70) { S.heist.van = KV_PARK; if (S.heist.ph == KU_IN && !S.heist.ngang) spawnGang(); }
+	}
+	else if (S.heist.van == KV_OUT) { S.heist.vanX -= 150 * dt; if (S.heist.vanX < -300) S.heist.van = KV_GONE; }
+	if (S.heist.ph == KU_DONE)
+	{
+		if (!gangList(g)) { if (S.heist.van == KV_PARK) S.heist.van = KV_OUT; else if (S.heist.van != KV_IN) S.heist.finns = 0; }
+		return;
+	}
+	n = gangList(g);
+	for (i = 0; i < n; i++)
+	{
+		Person *p = g[i];
+		int want;
+		if (p->state != P_OFFICE) continue;
+		want = S.heist.ph == KU_FLEE ? S.heist.fleeF : postOf(jobOf(p));
+		if (p->floor != want) { releaseSpot(p); setTrip(p, want, 0, 0); }
+	}
+	if (S.heist.ph == KU_IN)
+	{
+		Person *L = robber(J_LEDARE);
+		if (L && there(L, V_CONTROL)) hold();
+		else if (S.t - S.heist.t0 > 150 && S.heist.ngang) hold();
+		return;
+	}
+	roundUp();
+	newcomers();
+	heroTick();
+	if (!S.heist.police && S.t - S.heist.holdT >= POLICE_S)
+	{
+		S.heist.police = 1; S.heist.policeAt = S.t; S.heist.stormAt = S.t + STORM_S - (S.heist.signal ? SIGNAL_S : 0);
+	}
+	S.heist.talkT -= dt;
+	if (S.heist.talkT <= 0) { S.heist.talkT = 14; talk(); }
+	if (S.heist.ph == KU_HOLD)
+	{
+		int drillers = 0;
+		n = gangList(g);
+		for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR && there(g[i], BANK)) drillers++;
+		if (!S.power && drillers) { double d = S.heist.drill + dt * drillers / 2.0 / (DRILL_S / 5); S.heist.drill = d < 1 ? d : 1; }
+		else if (drillers && S.t >= S.heist.drillOff) { double d = S.heist.drill + dt * drillers / 2.0 / DRILL_S; S.heist.drill = d < 1 ? d : 1; }
+		if (S.heist.drill >= 1) { flee(); return; }
+	}
+	if (S.heist.police && S.t >= S.heist.stormAt) { caught(); return; }
+	if (S.t - S.heist.t0 > HEIST_MAX) { caught(); return; }
+	if (S.heist.ph == KU_FLEE)
+	{
+		int all = 1;
+		if (blocked(S.heist.route)) { caught(); return; }
+		n = gangList(g);
+		for (i = 0; i < n; i++) if (!there(g[i], S.heist.fleeF)) all = 0;
+		if (n && all) { escaped(); return; }
+		if (S.t - S.heist.fleeT > FLEE_MAX) caught();
+	}
+}
+void heistReset(void) { S.heist.finns = 0; }

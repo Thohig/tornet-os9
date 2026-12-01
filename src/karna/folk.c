@@ -380,6 +380,7 @@ void setTrip(Person *p, int goal, const char *why, int leaving)
 void setTripDefault(Person *p, int goal, const char *why) { setTrip(p, goal, why, goal == p->exitFloor); }
 static void setTripN(Person *p, Nasta *n) { if (n->leaving < 0) setTripDefault(p, n->f, n->why); else setTrip(p, n->f, n->why, n->leaving); }
 
+const Plats *folk_egen(Person *p, double x, int k, int face, int win);
 void releaseSpot(Person *p)
 {
 	const Plats *s = p->spot;
@@ -395,6 +396,7 @@ static const Plats *egen(Person *p, double x, int k, int face, int win)
 	p->egen.aktiv = 1;
 	return &p->egen.p;
 }
+const Plats *folk_egen(Person *p, double x, int k, int face, int win) { return egen(p, x, k, face, win); }
 
 /* platsen som en ur personalen (crewSpot) eller en boende (homeSpot) valde: kopieras om den är tillfällig */
 static const Plats *ta(Person *p, const Plats *s)
@@ -415,7 +417,11 @@ static const Plats *pickSpot(Person *p, int f)
 	if (p->crewId >= 0) return ta(p, crewSpot(p, f));
 	s = dutySpot(p, f);
 	if (s) return ta(p, s);
-	/* (sysSpot, visningSpot: STEG 4) */
+	/* sysSpot i registrets ordning (kuppens gäng: steg 4f; hunden och de som jagar den) */
+	if (p->robber) return heistSpot(p, f);
+	if (p->dog) return dogSpot(p);
+	if (p->chase) return chaseSpot(p);
+	/* (visningSpot: rundvisningen är spelarens) */
 	if (p->kind == SORT_RES && f == p->home) return homeSpot(p);
 	if (p->role) for (i = 0; i < list->n; i++) if (list->p[i].roll == p->role) return &list->p[i];
 	if (p->rescue || p->gondola) return egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL);   /* (räddningstjänsten syns i hallen) */
@@ -518,8 +524,7 @@ int liftsAvailable(void)
 {
 	int k;
 	if (!S.power || (S.fire.finns && S.fire.mode == FM_RECALL)) return 0;
-	/* (kapad av rånarna: steg 4f) */
-	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL && !S.elevators[k].off) return 1;
+	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL && !S.elevators[k].off && !S.elevators[k].hijack) return 1;
 	return 0;
 }
 
@@ -717,7 +722,10 @@ void exitDone(Person *p)
 		p->timer = s_rand(FO_, 0.3, 1);
 	else if (p->kind == SORT_RES) p->timer = p->floor == p->home ? s_rand(FO_, 12, 25) : s_rand(FO_, 25, 45);
 	else if (p->floor == V_STATION && !p->role) p->timer = s_rand(FO_, 0.3, 1.2);
-	/* (sysArrive: hunden, kuppens gäng – STEG 4) */
+	/* (sysArrive i registrets ordning: kuppens gäng, hunden – steg 4f; festen) */
+	else if (p->robber) p->timer = 3;
+	else if (dogArrive(p)) { }
+	else if (partyArrive(p)) { }
 	else if (p->role == ROLL_BUD) { p->timer = s_rand(FO_, 8, 15); S.stats.deliveries++; }
 	else if (p->role == ROLL_FLYTTGUBBE) p->timer = moverTimer(p);
 	else if (p->role == ROLL_AMBULANS) p->timer = s_rand(FO_, 5, 8);
@@ -805,7 +813,11 @@ static void decideNext(Person *p, Nasta *n)
 	if (inFireZone(p->floor) && p->crewId >= 0) { p->onBreak = 0; satt(n, V_LOBBY, 0, 0); return; }
 	if (inFireZone(p->floor) && p->role == ROLL_HISSTEKNIKER && fireCrank(p)) return;
 	if (inFireZone(p->floor) && !p->ff) { p->evac = 1; p->evacFrom = p->floor; satt(n, evacFloor(p), 0, 1); return; }
-	/* (sysNext: kuppens hjälte och gisslan, hunden – STEG 4) */
+	/* sysNext i registrets ordning (kuppens hjälte och gisslan, hunden: steg 4f; festen) */
+	if (p->hero && heistOn()) { NASTA_INGEN(n); return; }
+	if (p->hostage && hostageNext(p, n)) return;
+	if (p->chase && !p->role) { chaseNext(p, n); return; }
+	if (partyNext(p, n)) return;
 	if (p->touring && p->role && p->crewId < 0) return;
 	if (p->role) { roleNext(p, h, n); return; }
 	if (p->collapsed) { p->timer = 1e9; return; }
