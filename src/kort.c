@@ -108,7 +108,9 @@ static void varme(void)
 		k = nytt(nyckel, 1, Tx("Motorn i hiss {0} \212r \232verhettad", e->name));
 		if (!k) return;
 		k->hiss = j;
-		rad(k, Tx("\205verhettningsskyddet har l\232st ut ({0} \241C): {1} k\232r klart sina passagerare men tar inga nya f\232rr\212n motorn har svalnat.", taltext(jsround(35 + e->heat * 65)), e->name));
+		/* (två mallar runt temperaturen, som textnoderna i incui.js) */
+		rad(k, Tx("{0}{1}{2}", "\205verhettningsskyddet har l\232st ut (", taltext(jsround(35 + e->heat * 65)),
+			T_in(Tx("\241C): {0} k\232r klart sina passagerare men tar inga nya f\232rr\212n motorn har svalnat.", e->name))));
 		k->fraga = Tx("Starta extrafl\212kten?");
 		if (e->fan) knapp(k, GK_FLAKT, j, Tx("Extrafl\212kten g\214r"), 1, 1);
 		else knapp(k, GK_FLAKT, j, Tx("Starta extrafl\212kt"), 0, 0);
