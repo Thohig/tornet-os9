@@ -36,8 +36,7 @@ nätet, eller en enkel webbserver på den moderna datorn (`python3 -m http.serve
 Expander (följer med Mac OS 9 under *Internet Utilities*) eller dubbelklicka på den. Ut kommer programmet
 **Tornet** med tornets ikon; dubbelklicka för att starta.
 
-Någon skivavbild finns inte för spelet: det formatet som Disk Copy i Mac OS 9 monterar rymmer högst 1440 kB,
-och Tornet är större.
+Spelet är större än en diskett (1440 kB), så det finns bara som `.hqx` och `.bin`, inte som skivavbild.
 
 Det går också i en emulator som kör Mac OS 9.2.2: för över `.hqx` på det sätt emulatorn erbjuder, till exempel
 en delad mapp eller en CD-avbild, och dra den till StuffIt Expander.
@@ -51,11 +50,11 @@ Tornet kan visa skyskrapan på hela skärmen när datorn har stått orörd en st
 det som händer i huset. Flytta musen eller tryck på en tangent, så försvinner den. Mac OS 9 har ingen egen
 skärmsläckare, så den består av tre små program:
 
-| Program | Vad | Var det ska ligga |
-|---|---|---|
-| **Tornet vakt** | märker när datorn står orörd och startar Tornet vila (några hundra kB) | Systemmappen: Tillägg |
-| **Tornet skärmsläckare** | inställningarna: väntetid, heta hörn och dimning | Systemmappen: Kontrollpaneler |
-| **Tornet vila** | Tornet på hela skärmen, utan panel (8 MB när den visas) | var som helst |
+| Program | Vad | Var det ska ligga | Minne |
+|---|---|---|---|
+| **Tornet vakt** | märker när datorn står orörd och startar Tornet vila | Systemmappen: Tillägg | 322 kB, alltid |
+| **Tornet skärmsläckare** | inställningarna: väntetid, heta hörn och dimning | Systemmappen: Kontrollpaneler | 630 kB när den är öppen |
+| **Tornet vila** | Tornet på hela skärmen, utan panel | var som helst | 8 MB när den visas |
 
 Under Releases finns de på en egen diskett, `Tornet-skarmslackare-<version>.dsk`, och som BinHex-filer
 (`Tornet-vakt-`, `Tornet-skarmslackare-panel-` och `Tornet-vila-<version>.hqx`). Disketten har en *Läs mig*.
@@ -73,12 +72,18 @@ BinHex-filerna i stället.
 4. Ställ in tiden och hörnen i kontrollpanelen. Ändringar gäller direkt.
 
 Skärmsläckaren startar inte när ett spel eller en film visas i helskärm, eller när QuickTime Player är öppen.
-Dimningen fungerar inte i alla emulatorer. Ta bort den genom att ta bort de tre programmen och *Tornet vakt prefs* i
-Preferences, och starta om. Hur den är byggd står i `docs/skarmslackare.md`.
+Dimningen fungerar inte i alla emulatorer.
+
+Ta bort skärmsläckaren genom att ta bort de tre programmen och *Tornet vakt prefs* i Preferences, och starta om.
+Hur den är byggd står i `docs/skarmslackare.md`.
 
 ## Bygga och prova
 
-Det behövs [Retro68](https://github.com/autc04/Retro68) byggt för PowerPC:
+Det behövs [Retro68](https://github.com/autc04/Retro68) byggt för PowerPC med Apples *Universal Interfaces*. Retro68
+bygger annars med de fria Multiversal-gränssnitten, och i dem saknas bland annat `QDOffscreen.h`, `Folders.h` och
+`Controls.h`. Universal Interfaces följer med Apples MPW och får inte läggas i repot; hur Retro68 byggs med dem står
+i dess README. Retro68:s Docker-avbild har dem inte, och därför kan GitHub Actions inte bygga Tornet.
+
 
 ```bash
 mkdir build && cd build
@@ -89,7 +94,9 @@ cmake --build .
 Programmet skriver sin logg till `Tornet log` i Preferences. Hur det provas under utvecklingen står i
 `docs/utveckla.md`.
 
-En utgåva släpps med ett kommando, från `main` när allt är committat och pushat:
+En utgåva släpps med ett kommando, från `main` när allt är committat och pushat. Skriptet behöver
+[GitHub CLI](https://cli.github.com) (`gh`, inloggad) och Retro68 i `~/git/Retro68-build`, eller där variabeln
+`RETRO68` pekar (`RETRO68=<Retro68-build>/toolchain`):
 
 ```bash
 tools/slapp.sh --prova     # bygg och paketera i dist/<version>/, utan tagg och release
@@ -103,14 +110,19 @@ kärnans kontrollsummor, bygger i `build-release/` och skriver releasetexten med
 (`dist/<version>/release.md`, som går att redigera före svaret). Paketeringen sköts av `tools/paketera.sh`, som också
 går att köra för sig efter `cmake --build build`.
 
-Ritkoden (`src/rita.c`, `src/rita_liv.c`) och kärnan (`src/karna`) är ren C utan Toolbox och går att prova på
-macOS. `tools/stillbild.c` skriver huset till en bild och `tools/ogonblick.c` ett ögonblick ur dygnet med korgar och
-folk (`build-host/ogonblick 101 8.5 > build-host/ogonblick.ppm`, frö och klockslag):
+Ritkoden (`src/rita*.c`), beskrivningarna (`src/beskriv.c`) och kärnan (`src/karna`) är ren C utan Toolbox och går
+att prova på macOS. `tools/stillbild.c` skriver huset till en bild (timmen 6–30), och `tools/ogonblick.c` ett ögonblick
+ur ett dygn med korgar, folk och incidenter (frö, klockslag och läget `lugn`, `normal` eller `kaos`):
 
 ```bash
 mkdir -p build-host
-cc -std=gnu89 -Wall -Isrc -o build-host/stillbild tools/stillbild.c src/rita.c -lm
+cc -std=gnu89 -Wall -ffp-contract=off -Isrc -Isrc/karna -o build-host/stillbild tools/stillbild.c src/rita.c src/karna/[a-z]*.c -lm
 build-host/stillbild 12 > build-host/huset.ppm && sips -s format png build-host/huset.ppm --out build-host/huset.png
+```
+
+```bash
+cc -std=gnu89 -ffp-contract=off -Isrc -Isrc/karna -o build-host/ogonblick tools/ogonblick.c src/rita*.c src/beskriv.c src/karna/[a-z]*.c -lm
+build-host/ogonblick 1 15.1 normal > build-host/ogonblick.ppm
 ```
 
 ## Generera ur JS-versionen
@@ -118,14 +130,19 @@ build-host/stillbild 12 > build-host/huset.ppm && sips -s format png build-host/
 Data som finns i JS-versionen skrivs inte om för hand, utan genereras till headers i `src/` som checkas in.
 Bygget behöver därför varken Node eller JS-versionen.
 
-JS-versionen ligger i `tornet/`, som git ignorerar. Repot är arkiverat, så `main` ändras inte; vilken commit
+JS-versionen ligger i `tornet/`, som git ignorerar. JS-repot är arkiverat, så dess `main` ändras inte; vilken commit
 headers genererades ur står överst i dem.
 
 ```bash
 gh repo clone Thohig/tornet tornet      # en gång
 node tools/palett.mjs                   # src/palett.h: paletten och de andra färgerna
 node tools/huset.mjs                    # src/huset.h: mått, våningar, hissar, himlen och typsnittet
+node tools/data.mjs                     # src/karna/data.h och data.c: konstanterna, platserna, personalen, stamgästerna
+node tools/musik.mjs                    # src/musikdata.h: husmusiken och hissmusiken
+node tools/sprak.mjs                    # src/sprak_en.h: den engelska översättningstabellen
 ```
+
+`node tools/textprov.mjs` visar svenska texter i C-koden som saknas i den engelska tabellen.
 
 JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://localhost:8123>), till exempel
 `?seed=1&h=12&follow=E` för att jämföra med samma klockslag.
@@ -135,11 +152,11 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | Steg | Mål |
 |---|---|
 | 0 | Repot, bygget och ett fönster med paletten ✓ |
-| 1 | Huset står: stillbild av alla 19 våningar från `BUILDING`, rullning ✓ |
+| 1 | Huset står: stillbild av alla 19 våningar ur JS-versionens data, rullning ✓ |
 | 2 | Kärnan: ett lugnt dygn i C, exakt som JS för samma frö (plan och läge i `docs/steg2.md`) ✓ |
 | 3 | Kärnan och skalet tillsammans: huset lever, följa, paus och hastighet ✓ |
 | 4 | Incidenterna: 100 normala och 30 kaosdygn exakt som JS, och i bilden (plan och läge i `docs/steg4.md`) ✓ |
-| 5 | Driftchefen, regissören, HUD:en, svenska och engelska (plan och läge i `docs/steg5.md`) ✓ |
+| 5 | Driftchefen, regissören, panelen, svenska och engelska (plan och läge i `docs/steg5.md`) ✓ |
 | 6 | Ljud, musik och tal (läge i `docs/steg6.md`) ✓ |
 | – | Genomgången mot JS-versionen efter steg 6: panelen, starten, loggen, utgåvan (`docs/efter-steg6.md`) ✓ |
 | – | Utgåvorna 0.9a, 0.9b … med `tools/slapp.sh`, fram till 1.0 ✓ |

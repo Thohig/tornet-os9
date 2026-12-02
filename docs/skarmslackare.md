@@ -68,7 +68,7 @@ format som MacBinary, för prov utan panelen.
 
 **Utgåvan:** `tools/paketera.sh` gör `Tornet-skarmslackare-<version>.dsk` (Disk Copy 4.2, 1440 kB) med de tre
 programmen under sina svenska namn och *Läs mig*. Den gör också en BinHex-fil per program. Skärmsläckaren får en egen
-avbild, eftersom Tornet (1,2 MB) och Tornet vila (1,06 MB) inte får plats på samma.
+avbild, eftersom Tornet (1,45 MB) och Tornet vila (1,15 MB) inte får plats på samma.
 
 ## Provat i UTM (Mac OS 9.2.1, 800 × 600)
 

@@ -1,6 +1,6 @@
 /* Ritar huset på macOS och skriver bilden som PPM, så att grafiken går att granska utan Mac OS 9.
  *
- *   cc -std=gnu89 -Wall -Isrc -o build-host/stillbild tools/stillbild.c src/rita.c -lm
+ *   cc -std=gnu89 -Wall -ffp-contract=off -Isrc -Isrc/karna -o build-host/stillbild tools/stillbild.c src/rita.c src/karna/[a-z]*.c -lm
  *   build-host/stillbild 12 > build-host/huset.ppm      (timmen: 6-30)
  */
 #include <stdio.h>

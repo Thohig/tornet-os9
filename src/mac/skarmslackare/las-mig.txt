@@ -30,4 +30,4 @@ Inställningar
 
 Ta bort
 
-Ta bort "Tornet vakt" ur Tillägg, "Tornet skärmsläckare" ur Kontrollpaneler, "Tornet vila" och "Tornet vakt prefs" ur Preferences. Starta om datorn.
+Ta bort "Tornet vakt" ur Tillägg, "Tornet skärmsläckare" ur Kontrollpaneler, "Tornet vila" där du lade den och "Tornet vakt prefs" ur Preferences. Starta om datorn.
