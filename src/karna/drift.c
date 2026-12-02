@@ -102,7 +102,7 @@ static const double FEL_NEED[7][2] = { { 10, 16 }, { 18, 26 }, { 6, 10 }, { 12, 
 const char *const FEL_TEXT[8] = { "d\232rrfel \320 d\232rrarna g\214r inte att st\212nga", "motorn \232verhettad", "styrkortet h\212nger sig",
 	"niv\214fel \320 korgen stannar oj\212mnt", "bromsen k\212rvar", "vajerlarm", "vajerlarm \320 linorna slog i schaktet i stormen", "linbrott" };
 /* felets text (fault.what i JS): panoramahissens hydraulventil har ingen plats i FEL_TEXT */
-static const char *felText(Hiss *e) { return e->fault.what >= 0 ? FEL_TEXT[e->fault.what] : "hydraulventilen har l\214st sig \320 korgen h\212nger fast p\214 fasaden"; }
+const char *hissFelText(Hiss *e) { return e->fault.what >= 0 ? FEL_TEXT[e->fault.what] : "hydraulventilen har l\214st sig \320 korgen h\212nger fast p\214 fasaden"; }
 #define FAULT_K 0.034
 #define TRAP_CHANCE 0.45
 
@@ -548,7 +548,7 @@ void techNextPublic(Person *p, Nasta *n)
 	p->job = e->id; e->techId = p->id; p->workT = e->hasFault && e->fault.harDone && e->fault.done ? e->fault.done : 0;
 	if (e->mode == M_SNAPPED) folk_task(p, T_in(Tx("R\212ddar {0} inst\212ngda ur hiss {1} (linbrott)", taltext(e->npass), e->name)));
 	else if (e->mode == M_BROKEN)
-		folk_task(p, e->fault.cable ? T_in(Tx("Byter b\212rlinor i hiss {0}", e->name)) : T_in(Tx("Lagar hiss {0}: {1}", e->name, felText(e))));
+		folk_task(p, e->fault.cable ? T_in(Tx("Byter b\212rlinor i hiss {0}", e->name)) : T_in(Tx("Lagar hiss {0}: {1}", e->name, hissFelText(e))));
 	else
 	{
 		e->hold = 1;
@@ -682,11 +682,11 @@ static void workTick(Person *t, double dt)
 				e->passengers[i]->trapT = 0;
 			}
 			incidentOverT(INC_FAULT, Tx("De inst\212ngda i {0} \212r fria", e->name), Tx("{0} satt fast mellan tv\214 v\214ningar i {1} s tills {2} fick ig\214ng hissen ({3}).",
-				taltext(e->fault.n), taltext(jsround(down)), t->name, FEL_TEXT[e->fault.what]), -1, e->id);
+				taltext(e->fault.n), taltext(jsround(down)), t->name, hissFelText(e)), -1, e->id);
 		}
 		S.stats.repairs++; S.stats.downSec += S.t - e->fault.t0;
 		e->wear = e->wear * 0.8 > 0.1 ? e->wear * 0.8 : 0.1;
-		logg(LOGG_ALERT, e->id, -1, "{0} \212r lagad efter {1} s ({2})", e->name, taltext(jsround(down)), FEL_TEXT[e->fault.what]);
+		logg(LOGG_ALERT, e->id, -1, "{0} \212r lagad efter {1} s ({2})", e->name, taltext(jsround(down)), hissFelText(e));
 		pev(t, "Hiss {0} \212r lagad", e->name);
 		e->hasFault = 0;
 	}

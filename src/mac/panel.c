@@ -1113,7 +1113,7 @@ static const char *kostrad(Person *p, int vald)
 	}
 	return s;
 }
-extern const char *const FEL_TEXT[8];
+const char *hissFelText(Hiss *e);   /* drift.c: felets text, också panoramahissens hydraulventil */
 enum { HK_DRIFT, HK_SERVICE, HK_NODSANK, HK_FEL, HK_VARME, HK_LINA, HK_PANO };   /* PK_HISS: arg = hiss * 10 + HK_* */
 /* text på en färgad yta: mörk på ljust, vit på mörkt (PAL.on i pixpal.js) */
 static unsigned long ljus_text(unsigned long c)
@@ -1290,7 +1290,7 @@ static Text varfor(Hiss *e)
 		if (!min) who = Tx("v\212ntar p\214 hisstekniker");
 		else if (t->state == P_OFFICE && t->floor == e->floor) who = Tx("{0} lagar den ({1} %)", t->name, taltext(jsround(100 * (t->workT / e->fault.need < 1 ? t->workT / e->fault.need : 1))));
 		else who = Tx("{0} \212r p\214 v\212g", t->name);
-		return Tx("Trasig p\214 {0}: {1} \341 {2}", vaning_et(e->floor), e->hasFault ? FEL_TEXT[e->fault.what & 7] : "", T_in(who));
+		return Tx("Trasig p\214 {0}: {1} \341 {2}", vaning_et(e->floor), e->hasFault ? hissFelText(e) : "", T_in(who));
 	}
 	if (e->mode == M_SERVICE) return Tx("{0} p\214 {1} \320 slitaget nollst\212lls", svc, vaning_et(e->home));
 	if (e->hold) { strcpy(buf, oversatt(svc)); gemener(buf); return Tx("Ska p\214 {0} \320 tar inga nya resen\212rer och k\232r hem till {1}", e->serviceAsap ? "best\212lld service" : "nattservice", vaning_et(e->home)); }
