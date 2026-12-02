@@ -6,7 +6,7 @@ Formatet är VaktPrefs i src/mac/skarmslackare/vaktprefs.h (resursen 'TvPr' 128,
     tools/vaktprefs.py ut.bin [--vanta 300] [--horn 0,0,0,0] [--dimning 0] [--dimniva 30] [--undantag TVOD,...]
 
 Hörnen är uppe vänster, uppe höger, nere vänster, nere höger: 0 = inget, 1 = starta nu, 2 = aldrig.
-Skicka filen till Macen med: ssh utm 'cd "HD:System Folder:Preferences" && unbin - "Tornet vakt prefs"' < ut.bin
+Skicka filen till Macen med: ssh -F ~/code/system9ssh/ssh_config utm 'cd "HD:System Folder:Preferences" && unbin - "Tornet vakt prefs"' < ut.bin
 """
 import argparse
 import struct

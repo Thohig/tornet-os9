@@ -1,5 +1,5 @@
 # Karnprov: kör ett lugnt dygn i C-kärnan på Mac OS 9 och mäter farten (steg 2h).
-#   cd test/karnprov && mac9 --utm --seconds 60
+#   cd test/karnprov && mac9 utm --seconds 60
 cmake_minimum_required(VERSION 3.10)
 project(Karnprov C)
 

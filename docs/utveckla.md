@@ -4,11 +4,13 @@ Tornet provas med testbänken i [system9ssh](https://github.com/Thohig/system9ss
 installerar och kör programmet på en Mac med Mac OS 9 som nås över ssh, tar en skärmbild och hämtar loggen.
 
 ```bash
-mac9 --utm                  # bygg, installera och kör i emulatorn, skärmbild och logg i out/
-mac9 --utm --seconds 20     # kör längre före skärmbilden
+mac9 utm                    # bygg, installera och kör i emulatorn, skärmbild och logg i out/
+mac9 utm --seconds 20       # kör längre före skärmbilden
+mac9 g4 --relay             # på en riktig Mac, via reläet
 ```
 
-`mac9` utan `--utm` kör på en riktig Mac. Loggen (`Tornet log` i Preferences) hamnar i `out/log.txt`.
+Macen anges med sitt namn i system9ssh:s `tools/macs.txt`, där det också står vems den är och hur den nås. Utan
+namn kör `mac9` på den som är märkt `default` där. Loggen (`Tornet log` i Preferences) hamnar i `out/log.txt`.
 
 Ett provbygge kan börja i ett bestämt dygn, framspolat till ett klockslag, till exempel för att se en incident:
 
@@ -28,8 +30,8 @@ Bara `tools/slapp.sh` bygger utgåvor (`-DTORNET_UTGAVA=ON`), och de heter som t
 
 ## Ordningen på Macarna
 
-Emulatorn (UTM) och G4:an har samma ordning, så att det som provas i UTM installeras och körs på samma sätt som på
-G4:an:
+Alla Macar som Tornet provas på har samma ordning, så att det som provas i emulatorn installeras och körs på samma
+sätt på en riktig Mac:
 
 | Var | Vad |
 |---|---|
@@ -41,8 +43,9 @@ G4:an:
 Utgåvan och utvecklingsbyggena delar *Tornet inställningar* och *Tornet log* i Preferences, så loggen är från det
 som kördes senast. Skärmsläckaren är inte installerad.
 
-Gången är densamma på båda: utvecklingsbyggen provas med `mac9` i Test Apps, utgåvan med `tools/slapp.sh --prova`
-och `.hqx` från `dist/<version>/`, och en publicerad utgåva installeras först i UTM och sedan på G4:an.
+Gången är densamma på alla: utvecklingsbyggen provas med `mac9` i Test Apps, utgåvan med `tools/slapp.sh --prova`
+och `.hqx` från `dist/<version>/`, och en publicerad utgåva installeras först i UTM och sedan på de andra Macarna
+(på en lånad Mac bara med ägarens ok).
 
 ### Installera en utgåva över ssh
 
@@ -53,6 +56,8 @@ ssh -F ~/code/system9ssh/ssh_config utm 'trash "HD:Applications (Mac OS 9):Torne
 ssh -F ~/code/system9ssh/ssh_config utm 'trash "HD:Desktop Folder:Tornet"'
 ssh -F ~/code/system9ssh/ssh_config utm 'debinhex - "HD:Applications (Mac OS 9):Tornet:Tornet"' < $H
 ```
+
+På en annan Mac: byt `utm` mot dess namn, och `HD` mot dess startskiva.
 
 Aliaset måste göras om vid varje utgåva. Ett alias letar först efter filens ID och först sedan efter sökvägen, så
 ett gammalt alias startar den förra utgåvan ur papperskorgen. Gör det nya i Findern: öppna mappen *Tornet*,

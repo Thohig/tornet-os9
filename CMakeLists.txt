@@ -4,7 +4,7 @@
 #   cmake .. -DCMAKE_TOOLCHAIN_FILE=$HOME/git/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
 #   cmake --build .
 #
-# Eller: mac9 --utm i den här mappen (bygger, installerar, kör och tar en skärmbild).
+# Eller: mac9 utm i den här mappen (bygger, installerar, kör och tar en skärmbild).
 #
 # Provbygge som börjar i ett bestämt dygn, framspolat till ett klockslag (en incident):
 #   cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.5      (tillbaka: cmake .. -UPROV_FRO -UPROV_TIMME)

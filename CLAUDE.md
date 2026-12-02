@@ -9,11 +9,14 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
   JS-versionen, men utan å, ä och ö.
 - JS-repot är facit och ändras aldrig. Data som finns där genereras med `tools/*.mjs` till `src/*.h`.
   Generera om i stället för att rätta en genererad fil för hand.
-- Prova i UTM med `mac9 --utm`, men kolla först att UTM är igång
+- Prova i UTM med `mac9 utm`, men kolla först att UTM är igång
   (`ssh -F ~/code/system9ssh/ssh_config -o ConnectTimeout=5 utm 'sshd status'`).
-- Klicka och skriv i UTM över ssh: `mac9 --utm --keep`, sedan `ssh -F ~/code/system9ssh/ssh_config utm 'click x y'`
+- Klicka och skriv i UTM över ssh: `mac9 utm --keep`, sedan `ssh -F ~/code/system9ssh/ssh_config utm 'click x y'`
   (skärmbildens koordinater; `key`, `drag`, `screenshot -` – se *Mus och tangentbord på distans* i system9ssh:s README).
-- **Fråga alltid innan du ansluter till G4:an** (`g4`, `g4-relay`, `mac9` utan `--utm`).
+- Macarna, vems de är och hur de nås står i `~/code/system9ssh/tools/macs.txt`. **Fråga alltid innan du
+  ansluter till en Mac märkt `borrowed`**, också via dess `relay=`-värd. Ange alltid en Mac till `mac9`:
+  utan namn går det till den som är märkt `default`, och den kan vara lånad. Det Claude ändrar på
+  Macarna över ssh loggas (se *Ändringar på Macarna* i system9ssh:s README).
 - Fråga innan du pushar: repot är publikt, och allt som pushas syns för alla.
 - Utgåvor släpps med `tools/slapp.sh` (0.9a, 0.9b … tills användaren säger att 1.0 är redo). `--prova` går bra,
   men fråga innan skriptet körs utan det: det taggar, pushar och publicerar.
@@ -24,8 +27,8 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
   eller verktygen som bygger filerna), annars att vänta. Släpp som utkast, byt releasetexten mot en kort lista för spelare och
   publicera sedan.
 - När en utgåva är publicerad: installera den i UTM i *Applications (Mac OS 9):Tornet* (ersätt den gamla;
-  skrivbordets alias *Tornet* pekar dit), och fråga sedan om den ska installeras likadant på G4:an. UTM och G4:an
-  har samma ordning, och utvecklingsbyggen hör hemma i *Test Apps* (`mac9`), se `docs/utveckla.md`.
+  skrivbordets alias *Tornet* pekar dit), och fråga sedan om den ska installeras likadant på de andra Macarna (en lånad bara med
+  ägarens ok). Alla Macar har samma ordning, och utvecklingsbyggen hör hemma i *Test Apps* (`mac9`), se `docs/utveckla.md`.
 - Dokumentationen för spelare (README:s början, Läs mig, releasetexten) nämner bara Mac OS 9.2.2: inte UTM,
   emulatorer vid namn eller G4:an.
 - Testbänkens kommandon och kodregler för Mac OS 9 står i `~/code/system9ssh/CLAUDE.md`: läs dem i stället
