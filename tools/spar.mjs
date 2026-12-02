@@ -62,8 +62,13 @@ const rad = () => {
   const folk = S.people.map(p => `${p.id}:${p.state}:${p.floor}:${p.dest}:${p.assigned ?? '-'}`).join(' ');
   console.log(`${n} h=${f6(hour())} p=${S.people.length} # ${hissar} # ${folk}`);
 };
+// BUSS=10.5: spelaren skickar Stadsturen klockan 10.30 (act('bus'))
+const buss = process.env.BUSS ? Number(process.env.BUSS) : null;
+const { spawnBus } = await import(src + 'tour.js');
+let bussSkickad = false;
 rad();
 while (!S.summaryShown) {
+  if (buss !== null && !bussSkickad && hour() >= buss) { bussSkickad = true; spawnBus(); }
   step(DT); n++;
   if (n % every === 0) rad();
 }

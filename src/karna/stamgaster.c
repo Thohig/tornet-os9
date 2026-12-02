@@ -4,6 +4,7 @@
  * steg 5, då den visas.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "drift.h"
@@ -27,6 +28,13 @@ void speak_v(Person *p, const char *text, const char *v)
 	strncpy(p->sayV, v ? v : "", sizeof(p->sayV) - 1); p->sayV[sizeof(p->sayV) - 1] = 0;
 }
 void speak(Person *p, const char *text) { speak_v(p, text, 0); }
+/* två värden ({0} och {1}), åtskilda av \037 i sayV */
+void speak_v2(Person *p, const char *text, const char *a, const char *b)
+{
+	char v[64];
+	snprintf(v, sizeof(v), "%s\037%s", a, b);
+	speak_v(p, text, v);
+}
 static const char *const TALK_FIRE[4] = { "S\214g du brandbilarna?", "Jag luktar fortfarande r\232k.", "Tur att larmet tog ner hissarna.", "Vi stod ute i en evighet!" };
 static const char *const TALK_POWER[3] = { "Satt du ocks\214 fast i m\232rkret?", "Jag trodde aldrig att str\232mmen skulle komma tillbaka!", "Hela huset blev svart!" };
 static const char *const TALK_STORM[3] = { "K\212nde du hur huset svajade?", "Panoramahissen \212r inget f\232r mig i bl\214st.", "Vilket ov\212der!" };

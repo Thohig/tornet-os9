@@ -103,7 +103,19 @@ void replik(char *ut, int max, const char *namn, const char *mall, const char *v
 		if (*m == '{')
 		{
 			const char *e = strchr(m, '}');
-			if (e) { const char *q = v; while (*q && k < max - 2) ut[k++] = *q++; m = e; continue; }
+			if (e)
+			{
+				/* {1} = andra värdet (åtskilda av \037); värdet översätts för sig */
+				char ett[64];
+				int nr = m[1] >= '0' && m[1] <= '9' ? m[1] - '0' : 0, j = 0;
+				const char *q = v, *o;
+				while (nr > 0 && *q) { if (*q++ == '\037') nr--; }
+				while (*q && *q != '\037' && j < 63) ett[j++] = *q++;
+				ett[j] = 0;
+				for (o = oversatt(ett); *o && k < max - 2; o++) ut[k++] = *o;
+				m = e;
+				continue;
+			}
 		}
 		ut[k++] = *m;
 	}

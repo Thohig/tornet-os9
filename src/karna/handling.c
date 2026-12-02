@@ -169,6 +169,7 @@ int act_framkalla(int typ)
 	case TRIG_KYLA: return setWeather(1);
 	case TRIG_VARME: return setWeather(0);
 	case TRIG_KAOS: return startChaos();
+	case TRIG_BUSS: return spawnBus() > 0;
 	}
 	return 0;
 }

@@ -72,6 +72,8 @@ int main(int argc, char **argv)
 	rad();
 	while (!S.summaryShown)
 	{
+		static int bussSkickad;   /* BUSS=10.5: spelaren skickar Stadsturen klockan 10.30 */
+		if (getenv("BUSS") && !bussSkickad && hour() >= atof(getenv("BUSS"))) { bussSkickad = 1; spawnBus(); }
 		step(DT);
 		n++;
 		if (n % every == 0) rad();

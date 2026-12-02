@@ -25,6 +25,7 @@ double politeHold(Hiss *e, int f);
 void say(Person *p, int nyckel, int later);
 void speak(Person *p, const char *text);
 void speak_v(Person *p, const char *text, const char *v);
+void speak_v2(Person *p, const char *text, const char *a, const char *b);
 void flushSay(Person *p);
 void castWaitTick(Person *p);
 void castBoard(Person *p, Hiss *e);

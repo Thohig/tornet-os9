@@ -84,7 +84,7 @@ typedef struct Person {
 	int job; double workT; char extra; int route[MAXRUTT], nroute; int ri;
 	char medic, mover, loader; int item; char rescue; int ropeF;
 	char guide, tour, guest, touring; int keys; char robber, caught, hostage, hero;
-	const char *sayLater, *sayText; char sayV[24]; double sayUntil; int gripes; double talkedInc;   /* sayText: repliken (mall) */
+	const char *sayLater, *sayText; char sayV[64]; double sayUntil; int gripes; double talkedInc;   /* sayText: repliken (mall) */
 	char party, cake, harPartyBag; Last partyBag;
 	int dutyKind; int dutyF, dutyDesc; double dutyX; /* duty (crew.js): DUTY_INGEN = ingen; dutyX NaN = standard */
 	char jour, gondola, dog, chase;
@@ -185,6 +185,9 @@ typedef struct {
 	/* kuppen på 5:an (S.heist): in → hold → flee → done; gänget, hjälten, borren, polisen och flyktvägen */
 	struct { char finns, police, signal, caught, tied, trainStop; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
 		long gang[8], hero, idFrom; double t0, vanX, heroT, holdT, policeAt, drill, drillOff, fleeT, stormAt, talkT; } heist;
+	/* Stadsturen (S.tour): bussen, rutten (stops, si), gruppen (members, guide) och avgången; ph: TB_* */
+	struct { char finns, honked, hurried; int ph, stops[3], nstops, si, nmem, n0, nlost, nmissed, aboard; long members[16], guide;
+		double x, stay, waitT, graceT, departH, honkT, t0, arriveH, backH; } tour;
 	/* panoramahissen som fastnat på fasaden (S.pano): stuck → rig → lower → done; how/setup: PH_ROPE eller PH_LADDER */
 	struct { char finns, crew; int car, ph, how, by, setup, n, out, toF, noted; double t0, crewAt, t, next, t1;
 		struct { char finns; long id; double t0, dur, y0, y1; int how; } rider; } pano;
@@ -216,7 +219,8 @@ enum { KP_GARAGE, KP_TAK };
 enum { KH_CUT, KH_WAIT, KH_GARAGE, KH_TAK, KH_STOP, KH_GO, KH_STORM };   /* polisens val (heistChoice) */
 enum { LK_INGEN, LK_STOP, LK_RUN };
 enum { RT_INGEN, RT_WALK, RT_CLOSE };            /* S.pano.ph */
-enum { PH_INGEN, PH_ROPE, PH_LADDER };                   /* S.pano.how */
+enum { PH_INGEN, PH_ROPE, PH_LADDER };
+enum { TB_IN, TB_GO, TB_AT, TB_BACK, TB_OUT };           /* S.tour.ph */                   /* S.pano.how */
 
 extern Tillstand S;
 
@@ -239,6 +243,16 @@ int moveNow(void);
 int medicalNow(void);
 int strikeNow(void);
 int setWeather(int kall);
+/* stadstur.c (tour.js) */
+#define TOUR_N 14
+#define BUS_STOP_X (1198 + 22.0)   /* BX1 + 22 */
+#define BUS_LEN 132.0
+int spawnBus(void);
+double busFrom(double h);
+void tourTick(double dt);
+void tourReset(void);
+int tourSpotX(Person *p, int f, double *x, int *face);
+void stadstur_init(void);
 int moveReady(void);
 int startChaos(void);
 int chaosReady(void);
@@ -246,7 +260,7 @@ void chaosTick(double dt);
 void chaosReset(void);
 void kaos_init(void);
 int delayTrainPublic(void);
-enum { TRIG_BLIXT = 100, TRIG_AMBULANS, TRIG_FLYTT, TRIG_VIP, TRIG_TAG, TRIG_KYLA, TRIG_VARME, TRIG_KAOS };
+enum { TRIG_BLIXT = 100, TRIG_AMBULANS, TRIG_FLYTT, TRIG_VIP, TRIG_TAG, TRIG_KYLA, TRIG_VARME, TRIG_KAOS, TRIG_BUSS };
 /* knappar.c (buttons.js): styrlogiken KNAPPAR */
 int buttonsMode(void);
 void knappar_init(void);

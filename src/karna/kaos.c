@@ -91,7 +91,7 @@ static void run(int i)
 		got(triggerFault(0), K_FAULT); got(triggerCable(0), K_CABLE); got(triggerPano(), K_PANO); got(triggerGondola(), K_GONDOLA);
 		got(startLeak(), K_LEAK); got(startCrash(), K_CRASH); got(startPanic(), K_PANIC);
 		break;
-	case 5: missed(K_BUS); got(startDog(), K_DOG); got(startTunnel(), K_TUNNEL); got(startParty(), K_PARTY); got(startRulltrappa(), K_RULLTRAPPA); break;
+	case 5: got(spawnBus() > 0, K_BUS); got(startDog(), K_DOG); got(startTunnel(), K_TUNNEL); got(startParty(), K_PARTY); got(startRulltrappa(), K_RULLTRAPPA); break;
 	case 6:
 	{
 		int off[V_FLOORS], no = officeFloors(off);

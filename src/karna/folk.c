@@ -425,7 +425,13 @@ static const Plats *pickSpot(Person *p, int f)
 	if (p->kind == SORT_RES && f == p->home) return homeSpot(p);
 	if (p->role) for (i = 0; i < list->n; i++) if (list->p[i].roll == p->role) return &list->p[i];
 	if (p->rescue || p->gondola) return egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL);   /* (räddningstjänsten syns i hallen) */
-	/* (Stadsturen: tourSpot – steg 4f) */
+	/* (Stadsturen står ute på takterrassen och syns, stadstur.c) */
+	if (p->tour)
+	{
+		double x;
+		int face;
+		if (tourSpotX(p, f, &x, &face)) return egen(p, x, PLATS_STAND, face, SYNS_HALL);
+	}
 	if (p->role)
 	{
 		double x = DEF(p->nearX) ? p->nearX : s_rand(FO_, 150, 470);
@@ -822,7 +828,13 @@ static void decideNext(Person *p, Nasta *n)
 	if (p->role) { roleNext(p, h, n); return; }
 	if (p->collapsed) { p->timer = 1e9; return; }
 	if (p->kind == SORT_RES) { resNext(p, h, n); return; }
-	/* (Stadsturen och rundvisningen: STEG 4) */
+	if (p->tour || p->guide)   /* (Stadsturen: guiden säger till när gruppen går vidare) */
+	{
+		if (p->tour && S.tour.finns) return;
+		satt(n, p->exitFloor, 0, -1);
+		return;
+	}
+	/* (rundvisningen: STEG 4) */
 	if (h >= 27.5) { satt(n, p->exitFloor, 0, -1); return; }
 	if (p->kind == SORT_VIS)
 	{

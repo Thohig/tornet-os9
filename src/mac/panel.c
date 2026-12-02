@@ -250,7 +250,7 @@ static void foljer(const PanelLage *L)
 }
 
 /* Framkalla (trig i incui.js): incidenten bryter ut direkt */
-#define NTRIG 24
+#define NTRIG 25
 static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ INC_FIRE, "Brand" },
 	{ INC_POWER, "Str\232mavbrott" },
@@ -275,6 +275,7 @@ static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ TRIG_TAG, "T\214gst\232rning" },
 	{ TRIG_KYLA, "Kyla" },
 	{ TRIG_VARME, "V\212rmeb\232lja" },
+	{ TRIG_BUSS, "Turistbuss" },
 	{ TRIG_KAOS, "Murphys lag" },
 };
 static void framkalla(void)
