@@ -44,6 +44,7 @@
 #include "../ljud.h"
 #include "ljud_mac.h"
 #include "tal_mac.h"
+#include "start_mac.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -72,6 +73,8 @@ static int kan_spola(void) { return hour() >= SPOLA_FRAN && hour() < SPOLA_TILL 
 static double fartx(void) { return spola ? SPOLA_FART : FARTER[fart]; }
 static int bio;            /* biografläget (H): bara bilden och textskylten */
 static short bild_x0 = PANEL_B;   /* bildens vänsterkant i fönstret */
+static int forra_nollstall;   /* (efter en ruta: räkna inte tiden den stod öppen) */
+static Val val;           /* spelarens val, sparade mellan gångerna (start_mac.c) */
 static int senast_typ;     /* det kameran senast följde (F kopplar på igen): 1 hiss, 2 person, 3 våning */
 static long senast_id;
 static double acc, anim, ram_dt;   /* ram_dt: simuleringstid sedan förra bildrutan */
@@ -508,6 +511,24 @@ static void ljudet(void)
 	ljud_bildruta(&v);
 }
 
+/* spara spelarens val när de ändras (rememberPrefs i start.js) */
+static void minns_val(void)
+{
+	Val nu = val;
+	nu.v[VAL_STRATEGI] = S.strategy; nu.v[VAL_SLUMPEN] = S.incLevel; nu.v[VAL_CHEFEN] = S.chiefOn; nu.v[VAL_FELKNAPPAR] = S.mistakes;
+	nu.v[VAL_UNDERHALL] = S.maint == 1; nu.v[VAL_REGI] = regi_pa; nu.v[VAL_SPRAK] = sprak_en;
+	if (memcmp(&nu, &val, sizeof(val))) { val = nu; val_spara(&val); }
+}
+/* Hjälp (? eller Om Tornet): välkomstrutan, spelet pausar under tiden; "Be Berit visa runt" beställer en rundvisning */
+static void hjalpen(void)
+{
+	int var = paus;
+	paus = 1;
+	if (start_valkomst(win, 1, guideName()) == 1 && visning_fas() < 0) { erbjud = 0; orderVisning(1); }
+	paus = var;
+	forra_nollstall = 1;
+}
+
 /* N: spola fram natten, eller sluta spola (toggleSkip) */
 static void byt_spola(void)
 {
@@ -560,7 +581,7 @@ static void meny(long val)
 	short m = HiWord(val), rad = LoWord(val);
 	if (m == kAppleMenu)
 	{
-		if (rad == kOm) SysBeep(10);
+		if (rad == kOm) hjalpen();
 		else
 		{
 			Str255 namn;
@@ -734,6 +755,7 @@ static void tangent(EventRecord *ev)
 	case 's': case 'S': if (ev->what == keyDown) act_styrlogik((S.strategy + 1) % 6); break;
 	case 't': case 'T': if (ev->what == keyDown) rita_brickor = !rita_brickor; break;
 	case 'h': case 'H': if (ev->what == keyDown) byt_bio(!bio); break;
+	case '?': case '/': if (ev->what == keyDown) hjalpen(); break;
 	case 0x1B: if (bio) byt_bio(0); else manuellt(); break;        /* Esc (i biografläget: tillbaka) */
 	case 0x1E: manuellt(); rulla_till(rulla - 16); break;          /* pil upp */
 	case 0x1F: manuellt(); rulla_till(rulla + 16); break;          /* pil ner */
@@ -789,6 +811,10 @@ int main(void)
 	DrawMenuBar();
 
 	if (!ny_gworld(&bakgrund) || !ny_gworld(&ram) || !panel_init(skarm.bottom - skarm.top)) { SysBeep(10); return 1; }
+	val_las(&val);
+	sprak_en = val.v[VAL_SPRAK];
+	regi_pa = val.v[VAL_REGI]; regi_aktiv = regi_pa;
+	erbjud = !val.v[VAL_RUNDVISNING];   /* (Berit erbjuder en rundvisning första gången) */
 	{
 		unsigned long sek;
 		GetDateTime(&sek);
@@ -800,7 +826,11 @@ int main(void)
 		newSimLage(PROV_FRO, LAGE_NORMAL);
 		while (hour() < PROV_TIMME) step(DT);
 #else
-		newSimLage(sek % 100000, LAGE_NORMAL);   /* (spelets vanliga dygn: slumpen normal; spelarens val och ?seed= kommer i steg 5) */
+		/* spelarens val från förra gången (prefs i start.js) */
+		sim_strategi = val.v[VAL_STRATEGI];
+		newSimOpt(sek % 100000, val.v[VAL_SLUMPEN], val.v[VAL_FELKNAPPAR], val.v[VAL_UNDERHALL], 1);
+		S.chiefOn = (char)val.v[VAL_CHEFEN];
+		sim_strategi = STRAT_SMART;
 #endif
 		logga("dygnet: fr\232 %lu", S.seed);
 	}
@@ -817,6 +847,11 @@ int main(void)
 	placera_lista();
 	ShowWindow(win);
 	logga("f\x9Anstret %dx%d, skala %d", win->portRect.right, win->portRect.bottom, skala);
+	/* första gången: uppstarten i DOS-svart och välkomstrutan (startGame i start.js) */
+	if (!val.v[VAL_UPPSTART]) { val.v[VAL_UPPSTART] = 1; val_spara(&val); start_uppstart(win); }
+	if (!val.v[VAL_VALKOMST]) { val.v[VAL_VALKOMST] = 1; val_spara(&val); visa(); panel_nu(); DrawControls(win); start_valkomst(win, 0, guideName()); }
+	if (erbjud) { val.v[VAL_RUNDVISNING] = 1; val_spara(&val); }
+	logg(LOGG_SYS, -1, -1, "Dag 1 b\232rjar \320 d\232rrarna \232ppnas!");
 
 	forra = matt0 = sekunder();
 	while (!klar)
@@ -846,6 +881,7 @@ int main(void)
 		}
 		if (ljud_paslaget) { double l0 = sekunder(); ljud_pumpa(); ljudsek += sekunder() - l0; }
 		nu = sekunder();
+		if (forra_nollstall) { forra = nu; forra_nollstall = 0; }
 		/* en bildruta högst 30 gånger i sekunden */
 		if (nu - forra >= 1.0 / 30)
 		{
@@ -858,7 +894,7 @@ int main(void)
 			spola_tick();
 			titel();
 			visa();
-			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; }
+			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); }
 		}
 		if (nu - matt0 >= 60)
 		{

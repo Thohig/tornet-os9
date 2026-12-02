@@ -41,6 +41,7 @@ add_application(Tornet
     src/ljud.c
     src/mac/ljud_mac.c
     src/mac/tal_mac.c
+    src/mac/start_mac.c
     ${KARNA}
     src/mac/tornet.r
     src/mac/ikon.r
