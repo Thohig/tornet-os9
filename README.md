@@ -14,6 +14,51 @@ maskinrummet och masten, terrassen, gondolen, hissbalken, VIP-helikoptern, snön
 fotgängare, bilarna på rampen och bilarna vid lastkajen finns också. Incidenterna, bubblorna, ljud och panelen
 saknas än.
 
+## Installera
+
+**Krav:** Mac OS 9.2.1 eller 9.2.2 på en PowerPC-Mac (G3 eller G4), eller i en emulator som kör Mac OS 9.2.
+Programmet vill ha 8 MB minne (minst 6 MB) och en skärm på 800×600 eller mer, helst i tusentals färger.
+
+Under [Releases](https://github.com/Thohig/tornet-os9/releases) finns samma program i tre former:
+
+| Fil | Vad | Passar |
+|---|---|---|
+| `Tornet-<version>.hqx` | BinHex, ren text | En riktig Mac: tål alla överföringar |
+| `Tornet-<version>.bin` | MacBinary | En riktig Mac, om filen förs över oförändrad |
+| `Tornet-<version>.dsk` | HFS-skiva med programmet | Emulatorer, eller Disk Copy på Macen |
+| `Tornet-<version>.sha256` | Kontrollsummor | |
+
+### 1. Ladda ner på en modern dator
+
+Webbläsarna i Mac OS 9 klarar inte GitHubs https, så hämta filen på en vanlig dator och för över den
+därifrån. Packa inte upp `.hqx` eller `.bin` på den moderna datorn: då försvinner resursgrenen och ikonen.
+
+### 2. En riktig Mac
+
+För över `.hqx` (eller `.bin`) som den är, till exempel med en USB-sticka eller CD, en FTP- eller AFP-server på
+nätet, eller en enkel webbserver på den moderna datorn (`python3 -m http.server` i mappen, och sedan
+`http://<datorns adress>:8000/` i Internet Explorer eller Netscape på Macen). Dra filen till StuffIt
+Expander (följer med Mac OS 9 under *Internet Utilities*) eller dubbelklicka på den. Ut kommer programmet
+**Tornet** med tornets ikon; dubbelklicka för att starta.
+
+Har du hellre skivan: för över `.dsk` och öppna den med Disk Copy (*Utilities*). Första gången frågar Disk
+Copy om licensen. Skivan **Tornet** kommer upp på skrivbordet; kopiera programmet till hårddisken.
+
+### 3. En emulator
+
+- **SheepShaver:** lägg `.dsk` i listan över skivor i inställningarna (*Volumes*) och starta om
+  SheepShaver, eller för över `.hqx` via den delade mappen (*Unix Root*) och packa upp med StuffIt Expander.
+- **QEMU** (`-M mac99`): enklast är att lägga `.hqx` på en CD-skiva som Mac OS 9 kan läsa
+  (`hdiutil makehybrid -hfs -o tornet.iso mapp/` på macOS) och starta med `-cdrom tornet.iso`, och sedan
+  packa upp med StuffIt Expander. `.dsk` saknar partitionstabell och läses inte alltid som hårddisk i QEMU,
+  men går att öppna med Disk Copy inifrån Mac OS 9.
+- **UTM:** som QEMU (UTM kör QEMU). Lägg till ISO-filen som CD-enhet under *Drives*, eller hämta `.hqx`
+  från den moderna datorn med webbläsaren i Mac OS 9 (värddatorn nås på `http://10.0.2.2:8000/` med
+  `python3 -m http.server`).
+
+Ikonen syns inte? Findern bygger då om skrivbordsdatabasen om du håller ned Kommando och Alternativ
+när Macen startar.
+
 ## Bygga och prova
 
 Det behövs Retro68 för PPC i `~/git/Retro68-build` och testbänken i `~/code/system9ssh` (se dess README).
@@ -26,6 +71,16 @@ mac9 --utm --seconds 20     # kör längre före skärmbilden
 `mac9` utan `--utm` kör på G4:an (9.2.2).
 
 Programmet skriver sin logg till `Tornet log` i Preferences, och `mac9` hämtar den till `out/log.txt`.
+
+Paketet för en release (`.bin`, `.hqx` och `.dsk` med versionen i namnet, i `dist/`) görs ur bygget:
+
+```bash
+cmake --build build && tools/paketera.sh 1.0
+```
+
+Skriptet kontrollerar att skivan och BinHex-filen innehåller samma program som `build/Tornet.bin`, med
+`hasBundle` satt så att ikonen syns. `docs/release-flode.yml` är ett förslag till GitHub Actions som gör
+samma sak när en tagg pushas.
 
 Ritkoden (`src/rita.c`, `src/rita_liv.c`) och kärnan (`src/karna`) är ren C utan Toolbox och går att prova på
 macOS. `tools/stillbild.c` skriver huset till en bild och `tools/ogonblick.c` ett ögonblick ur dygnet med korgar och
