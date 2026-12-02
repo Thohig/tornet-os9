@@ -128,12 +128,18 @@ static void regin(const PanelLage *L)
 	const char *rn = oversatt("Regiss\232ren");
 	short w = bredd(rn, (int)strlen(rn)) + 10;
 	knapp(KANT + 4, w, rn, PK_REGI, 0, regi_pa);
+	{
+		const char *lj = oversatt("Ljud"), *mu = oversatt("Musik");
+		short wm = bredd(mu, (int)strlen(mu)) + 10, wl = bredd(lj, (int)strlen(lj)) + 10;
+		knapp(PANEL_B - KANT - 4 - wm, wm, mu, PK_MUSIK, 0, L->musik);
+		knapp(PANEL_B - KANT - 7 - wm - wl, wl, lj, PK_LJUD, 0, L->ljud);
+	}
+	y += 17;
 	if (L->regi) snprintf(s, sizeof(s), "\245 LIVE \341 %s", regi_vem());
 	else snprintf(s, sizeof(s), "%s", oversatt(regi_pa ? "Du har kameran" : "Fri kamera \320 du scrollar sj\212lv"));
 	TextFace(bold);
-	skriv(KANT + 8 + w, y + 11, s, L->regi ? 0xc81e3a : 0x404040);
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, L->regi ? 0xc81e3a : 0x404040);
 	TextFace(normal);
-	y += 17;
 	if (t) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t->why), 0x000000);
 	if (L->regi) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, regi_tanke(), 0x606060);
 	else if (regi_pa) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("S\212g till n\212r jag ska ta \232ver bilden igen (A)."), 0x606060);

@@ -41,6 +41,8 @@
 #include "panel.h"
 #include "../kort.h"
 #include "../regi.h"
+#include "../ljud.h"
+#include "ljud_mac.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -64,12 +66,13 @@ static int ljus = -1;      /* nattsteget som bakgrunden ritades för */
 static int folj_hiss = -1, folj_vaning = -1;
 static long folj_person = -1;
 static int minut = -1;
+static int ljud_paslaget, musik_paslagen;   /* (av från början, som i JS) */
 static int regi_aktiv = 1;   /* regissören har kameran (VIEW.auto) */
 static double regi_fri;      /* verkliga sekunder sedan spelaren tog kameran */
 
 /* bildfrekvensen (loggas en gång i minuten) */
 static long bilder, steg;
-static double matt0, ritsek, simsek, panelsek;
+static double matt0, ritsek, simsek, panelsek, ljudsek;
 
 /* ------------------------------------------------------------------ */
 /* logg: Preferences:Tornet log                                        */
@@ -363,6 +366,28 @@ static void kameran(double dt)
 	satt_lista();
 }
 
+/* ljudet: Sound Manager-kanalen öppnas första gången det slås på */
+static void byt_ljud(int lj, int mu)
+{
+	if (lj && !ljud_mac_start()) { logga("ljudet: ingen ljudkanal"); lj = 0; }
+	ljud_paslaget = lj; musik_paslagen = mu;
+	ljud_satt(lj, mu);
+	logga("ljud %s, musik %s", lj ? "p\x8C" : "av", mu ? "p\x8C" : "av");
+}
+/* varje bildruta: vad som syns och vilken hiss man lyssnar på (den man följer, eller den personen åker i) */
+static void ljudet(void)
+{
+	LjudVy v;
+	if (!ljud_paslaget) return;
+	v.camY = rulla * (double)PX; v.viewH = synliga_rader() * (double)PX; v.paus = paus; v.lyssna = folj_hiss;
+	if (v.lyssna < 0 && folj_person >= 0)
+	{
+		Person *p = personById(folj_person);
+		if (p && p->state == P_RIDE && p->car) v.lyssna = p->car->id;
+	}
+	ljud_bildruta(&v);
+}
+
 static void byt_fart(int d)
 {
 	fart += d;
@@ -443,6 +468,8 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_VISA_HISS) { manuellt(); folj_hiss = k->arg; }
 	else if (k->handling == PK_VISA_VANING) { manuellt(); folj_vaning = k->arg; }
 	else if (k->handling == PK_REGI) byt_regi();
+	else if (k->handling == PK_LJUD) byt_ljud(!ljud_paslaget, musik_paslagen);
+	else if (k->handling == PK_MUSIK) byt_ljud(ljud_paslaget || !musik_paslagen, !musik_paslagen);
 	else if (k->handling == PK_NOTIS) notis_stang(k->arg);
 	else if (k->handling == PK_GARDAGEN) panel_stang_gardagen();
 	panel_t = 0;
@@ -451,6 +478,7 @@ static void panel_nu(void)
 {
 	PanelLage L;
 	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person; L.regi = regi_aktiv;
+	L.ljud = ljud_paslaget; L.musik = musik_paslagen;
 	panel_rita(win, &L);
 }
 
@@ -515,6 +543,7 @@ static void tangent(EventRecord *ev)
 	case '1': case '-': if (ev->what == keyDown) byt_fart(-1); break;
 	case '2': case '+': if (ev->what == keyDown) byt_fart(1); break;
 	case 'a': case 'A': if (ev->what == keyDown) byt_regi(); break;
+	case 'm': case 'M': if (ev->what == keyDown) byt_ljud(!ljud_paslaget, musik_paslagen); break;
 	case 0x1B: manuellt(); break;                                  /* Esc */
 	case 0x1E: manuellt(); rulla_till(rulla - 16); break;          /* pil upp */
 	case 0x1F: manuellt(); rulla_till(rulla + 16); break;          /* pil ner */
@@ -623,6 +652,7 @@ int main(void)
 				break;
 			}
 		}
+		if (ljud_paslaget) { double l0 = sekunder(); ljud_pumpa(); ljudsek += sekunder() - l0; }
 		nu = sekunder();
 		/* en bildruta högst 30 gånger i sekunden */
 		if (nu - forra >= 1.0 / 30)
@@ -632,18 +662,20 @@ int main(void)
 			if (!paus) { framat(dt); anim += dt * FARTER[fart]; ram_dt += dt * FARTER[fart]; }
 			if (nattsteg(hour()) != ljus) rita_bakgrunden();
 			kameran(dt);
+			{ double l0 = sekunder(); ljudet(); ljudsek += sekunder() - l0; }
 			titel();
 			visa();
 			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; }
 		}
 		if (nu - matt0 >= 60)
 		{
-			logga("kl %.2f, %d personer: %.1f bilder/s, %.0f steg/s; ritning %.1f ms och simulering %.1f ms per bild; panelen %.1f ms per sekund",
-			      hour(), S.npeople, bilder / (nu - matt0), steg / (nu - matt0), ritsek * 1000 / (bilder ? bilder : 1), simsek * 1000 / (bilder ? bilder : 1), panelsek * 1000 / (nu - matt0));
-			bilder = 0; steg = 0; ritsek = 0; simsek = 0; panelsek = 0; matt0 = nu;
+			logga("kl %.2f, %d personer: %.1f bilder/s, %.0f steg/s; ritning %.1f ms och simulering %.1f ms per bild; panelen %.1f ms och ljudet %.1f ms per sekund",
+			      hour(), S.npeople, bilder / (nu - matt0), steg / (nu - matt0), ritsek * 1000 / (bilder ? bilder : 1), simsek * 1000 / (bilder ? bilder : 1), panelsek * 1000 / (nu - matt0), ljudsek * 1000 / (nu - matt0));
+			bilder = 0; steg = 0; ritsek = 0; simsek = 0; panelsek = 0; ljudsek = 0; matt0 = nu;
 		}
 	}
 
+	ljud_mac_stopp();
 	DisposeGWorld(ram);
 	DisposeGWorld(bakgrund);
 	logga("=== slut");

@@ -313,6 +313,7 @@ int fireReturn(Person *p);
 void resNext(Person *p, double h, Nasta *n);
 const Plats *homeSpot(Person *p);
 int autoPlats(int autoId, int *floor, double *x);  /* bilens våning och x, 0 om den är borta */
+int hoistWorking(void);                             /* hissbalken jobbar (takskena.c) */
 int moveOn(void);                                   /* flyttdagen pågår (S.move.state === 'on') */
 void lifeReset(void);
 void lifeTick(double dt);

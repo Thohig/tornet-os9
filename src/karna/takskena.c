@@ -64,6 +64,8 @@ void cleanerNoScrub(void) { C.scrub = 0; }
 void cleanerRecall(void) { C.recall = 1; }
 int gondolaBusy(void) { return balkFas != 0 || moveNeedsRail(); }
 void satt_balkfas(int fas) { balkFas = fas; }
+int hoistHalt(void);
+int hoistWorking(void) { return balkFas != 0 && !hoistHalt(); }   /* (husmusikens tubatema) */
 /* varför balken står still just nu (hoistHalt): 0 = den kan köra, 1 = strömavbrott, 2 = brand, 3 = blåst */
 #define WIND_STOP_ 0.45
 int hoistHalt(void) { return !S.power ? 1 : S.fire.finns ? 2 : windAt() > WIND_STOP_ ? 3 : 0; }
