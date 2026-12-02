@@ -14,7 +14,8 @@ musik och tal, och finns på svenska och engelska.
 **Krav:** Mac OS 9.2.2 på en PowerPC-Mac.
 Programmet vill ha 8 MB minne (minst 6 MB) och en skärm på 800×600 eller mer, helst i tusentals färger.
 
-Under [Releases](https://github.com/Thohig/tornet-os9/releases) finns samma program i två former:
+Den senaste utgåvan finns under [Releases](https://github.com/Thohig/tornet-os9/releases/latest). Fram till 1.0 får
+utgåvorna en bokstav efter versionen (0.9a, 0.9b …); ta den senaste. Spelet finns i två former:
 
 | Fil | Vad | Passar |
 |---|---|---|
@@ -141,6 +142,7 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 5 | Driftchefen, regissören, HUD:en, svenska och engelska (plan och läge i `docs/steg5.md`) ✓ |
 | 6 | Ljud, musik och tal (läge i `docs/steg6.md`) ✓ |
 | – | Genomgången mot JS-versionen efter steg 6: panelen, starten, loggen, utgåvan (`docs/efter-steg6.md`) ✓ |
+| – | Utgåvorna 0.9a, 0.9b … med `tools/slapp.sh`, fram till 1.0 ✓ |
 | 7 | Prov på en riktig Mac, fart, en färdig version |
 
 Allt utom mobilläget ska med. Fönstret är byggt för 800×600 eller mer.

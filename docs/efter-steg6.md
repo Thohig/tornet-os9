@@ -86,6 +86,12 @@ kaosdygn.
   Disk Copy 6.3 monterar av det vi kan göra här, rymmer 1440 kB, och Tornet är 1,45 MB. Att bygga med `-Os` gav
   1,27 MB men prövades bort: farten på en riktig Mac går före en skiva som sällan används. Skärmsläckaren får plats
   och har en egen skiva.
+- Utgåvorna efter 0.9 får en bokstav, 0.9a, 0.9b och så vidare, tills `project()` höjs till 1.0 (`TORNET_BOKSTAV`,
+  som också blir `vers`-resursens nonRelRev). `tools/slapp.sh` släpper nästa utgåva: provar kärnans
+  kontrollsummor, bygger i `build-release/`, paketerar i `dist/<version>/`, skriver releasetexten och taggar och
+  lägger upp releasen med `gh` efter en fråga. GitHub Actions kan inte bygga spelet: Retro68:s Docker-avbild har
+  Multiversal i stället för Apples Universal Interfaces, och där saknas bland annat `QDOffscreen.h`, `Folders.h`
+  och `Controls.h`. Universal Interfaces får inte läggas i repot, så utgåvorna byggs lokalt.
 
 ## Kvar
 

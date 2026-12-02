@@ -1,6 +1,6 @@
 # Tornet för Mac OS 9
 
-Porten av Tornet (JS i `tornet/`, Thohig/tornet, ignoreras av git) till Mac OS 9.2.1/9.2.2 på PowerPC. README.md
+Porten av Tornet (JS i `tornet/`, Thohig/tornet, ignoreras av git) till Mac OS 9.2.2 på PowerPC (provas i UTM med 9.2.1). README.md
 beskriver bygget och planen. Upprepa inte README, hänvisa dit.
 
 ## Arbetssätt
@@ -15,6 +15,10 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
   (skärmbildens koordinater; `key`, `drag`, `screenshot -` – se *Mus och tangentbord på distans* i system9ssh:s README).
 - **Fråga alltid innan du ansluter till G4:an** (`g4`, `g4-relay`, `mac9` utan `--utm`).
 - Fråga innan du pushar: repot är publikt, och allt som pushas syns för alla.
+- Utgåvor släpps med `tools/slapp.sh` (0.9a, 0.9b … tills användaren säger att 1.0 är redo). `--prova` går bra,
+  men fråga innan skriptet körs utan det: det taggar, pushar och publicerar.
+- Dokumentationen för spelare (README:s början, Läs mig, releasetexten) nämner bara Mac OS 9.2.2: inte UTM,
+  emulatorer vid namn eller G4:an.
 - Testbänkens kommandon och kodregler för Mac OS 9 står i `~/code/system9ssh/CLAUDE.md`: läs dem i stället
   för att gissa.
 

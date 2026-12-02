@@ -15,3 +15,6 @@ Ett provbygge kan börja i ett bestämt dygn, framspolat till ett klockslag, til
 ```bash
 cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.5      # tillbaka: cmake .. -UPROV_FRO -UPROV_TIMME
 ```
+
+En utgåva provas före släppet med `tools/slapp.sh --prova`: filerna i `dist/<version>/` är desamma som releasen
+får, så `.hqx` kan föras över och packas upp på Macen som en spelare gör.
