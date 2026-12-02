@@ -227,7 +227,8 @@ static void huvud(const PanelLage *L)
 	}
 	y += RAD + 2;
 	knapp(KANT + 4, 34, L->paus ? ">" : "||", PK_PAUS, 0, L->paus);
-	for (i = 0; i < 4; i++) knapp(KANT + 42 + i * 30, 28, FART[i], PK_FART, i, !L->paus && L->fart == i);
+	for (i = 0; i < 4; i++) knapp(KANT + 42 + i * 30, 28, FART[i], PK_FART, i, !L->paus && !L->spola && L->fart == i);
+	if (L->spola || L->kanSpola) knapp(KANT + 163, 22, ">>", PK_SPOLA, 0, L->spola);   /* (spola fram natten, N) */
 	knapp(PANEL_B - KANT - 34, 30, sprak_en ? "SV" : "EN", PK_SPRAK, 0, 0);
 	y += 17;
 	regin(L);

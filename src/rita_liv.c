@@ -594,13 +594,19 @@ static const int TANKE_UPP[9] = { 0, -11, -22, -33, -44, -55, -66, -77, -88 };
 static const int BRICKA_STEG[2] = { 0, -10 };
 
 /* tankebubblan: målet och den tilldelade hissen (n = hur många som tänker samma sak) */
+int rita_brickor;   /* namnbrickor på alla (S.tags, tangenten T) */
 static void tanke(Person *p, long x, long y, int n)
 {
-	Hiss *e = p->assigned != SAKNAS ? &S.elevators[p->assigned] : 0;
-	char txt[16], many[8];
+	/* KNAPPAR: personen vet bara vilken knapp hen tryckt – ingen hiss är "hens" */
+	int buttons = buttonsMode() && !p->vip;
+	Hiss *e = !buttons && p->assigned != SAKNAS ? &S.elevators[p->assigned] : 0;
+	char txt[64], many[8];
 	long tw, chip, mw, w, h = 9, bx, y0 = y - h, by;
-	int sel = p->id == folj_p;
-	txt[0] = 3; txt[1] = 0; strcat(txt, vaning_et(p->dest));
+	int sel = p->id == folj_p, k;
+	txt[0] = 0;
+	if (rita_brickor) { strncat(txt, p->name, 30); strcat(txt, " "); }
+	if (buttons) strcat(txt, p->fixAt ? "?! " : p->dir > 0 ? "^ " : "v ");
+	k = (int)strlen(txt); txt[k] = 3; txt[k + 1] = 0; strcat(txt, vaning_et(p->dest));
 	many[0] = 0;
 	if (n > 1) { many[0] = 'x'; strcpy(many + 1, taltext(n)); }
 	tw = text_w(txt); chip = e ? text_w(e->name) + 4 : 0; mw = many[0] ? text_w(many) + 3 : 0;
@@ -651,26 +657,27 @@ static void hallText(Person **lista, Syns *syns, int n)
 		Person *p = lista[i];
 		int lead = i, cnt = 0;
 		if (grupp[i] || p->state != P_WAIT || p->id == folj_p) continue;
-		for (j = i; j < n; j++)
+		for (j = i; j < n && (j == i || !rita_brickor); j++)   /* (med namnbrickorna har var och en sin bubbla) */
 		{
 			Person *q = lista[j];
-			if (grupp[j] || q->state != P_WAIT || q->id == folj_p || q->floor != p->floor || q->dest != p->dest || q->assigned != p->assigned) continue;
+			if (grupp[j] || q->state != P_WAIT || q->id == folj_p || q->floor != p->floor || q->dest != p->dest || q->assigned != p->assigned
+				|| (buttonsMode() && (q->dir != p->dir || !q->fixAt != !p->fixAt))) continue;
 			grupp[j] = 1; cnt++;
 			if (syns[j].x > syns[lead].x) lead = j;
 		}
 		tanke(lista[lead], X(syns[lead].x) + 3, Y(SURF(lista[lead]->floor) + lista[lead]->depth * 0.6) - 30, cnt);
 	}
-	/* namnbrickor: stamgästerna, med en stjärna */
+	/* namnbrickor: alla med T, stamgästerna alltid (med en stjärna) */
 	for (i = 0; i < n; i++)
 	{
 		Person *p = lista[i];
 		char s[32];
 		long w, cx, y;
-		if (p->cast < 0 || p->state == P_WAIT || syns[i].a <= 0.5 || pratar(p)) continue;
-		strcpy(s, "* "); strncat(s, p->name, 28);
+		if ((p->cast < 0 && !rita_brickor) || p->state == P_WAIT || syns[i].a <= 0.5 || pratar(p)) continue;
+		strcpy(s, p->cast >= 0 ? "* " : ""); strncat(s, p->name, 28);
 		w = text_w(s) + 5; cx = X(syns[i].x);
 		y = plats_hitta(cx - w / 2, Y(SURF(p->floor) + p->depth * 0.6) - 36, w, 9, BRICKA_STEG, 2);
-		if (y != -9999) { pill(cx - w / 2, y, w, 9, 0xffe14d); rtext(cx - w / 2 + 3, y + 1, s, INK, VANSTER, -1); }
+		if (y != -9999) { pill(cx - w / 2, y, w, 9, p->cast >= 0 ? 0xffe14d : 0xffffff); rtext(cx - w / 2 + 3, y + 1, s, INK, VANSTER, -1); }
 	}
 }
 
