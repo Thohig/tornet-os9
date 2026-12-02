@@ -40,6 +40,25 @@ add_custom_command(TARGET Tornet_APPL POST_BUILD
 set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
 set_target_properties(Tornet PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
 target_link_libraries(Tornet m SpeechLib)
+
+# Tornet vila: skärmsläckaren (docs/skarmslackare.md). Samma kärna, ritning och regissör, ett tunnare skal.
+add_application(TornetVila
+    src/mac/vila.c
+    src/rita.c
+    src/rita_liv.c
+    src/rita_hall.c
+    src/rita_tak.c
+    src/rita_inc.c
+    src/rita_text.c
+    src/regi.c
+    ${KARNA}
+    src/mac/vila.r
+    CREATOR "TrnV"
+)
+set_target_properties(TornetVila PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
+set_target_properties(TornetVila PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
+target_link_libraries(TornetVila m MenusLib)
+
 if(DEFINED PROV_FRO AND DEFINED PROV_TIMME)
     target_compile_definitions(Tornet PRIVATE PROV_FRO=${PROV_FRO} PROV_TIMME=${PROV_TIMME})
 endif()
