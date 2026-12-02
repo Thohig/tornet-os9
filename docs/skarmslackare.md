@@ -8,9 +8,9 @@ UTM eller på G4:an. Det som är belagt har en källa. Det som inte är belagt s
 
 Ja, men inte i första hand som en After Dark-modul. Den säkraste vägen är ett eget litet program, **Tornet vila**.
 Det byggs av samma källfiler som Tornet med ett tunnare skal i stället för `src/mac/main.c`. Det som startar
-Tornet vila när ingen rört datorn är MacDim (freeware från Ibrium HB, 1999). MacDim kör vanliga program som moduler
-och avslutar dem med `aevt`/`quit`. MacDim följer inte med i repot; README hänvisar dit (se *Licens* nedan). En
-egen vakt behövs inte från början. Arbetet blir ungefär 1½–2½ dagar. Proven på G4:an tillkommer.
+Tornet vila när ingen rört datorn är en egen liten vakt, **Tornet vakt**, ett bakgrundsprogram i Startobjekt.
+Båda är byggda och fungerar i UTM (avsnitt 5). MacDim provades först men startade inget i UTM och valdes bort.
+Proven på G4:an återstår.
 
 ## 1. Vilka vägar finns i Mac OS 9.2?
 
@@ -298,5 +298,24 @@ Skalet är byggt: `src/mac/vila.c`, `src/mac/vila.r` och målet `TornetVila` (sk
 - Programmet avslutades när musen flyttades (`mouse 400 300`), vid `quit` (Apple-händelsen) och vid en tangent
   (`key a`). Menyraden och markören kom tillbaka.
 
-Inte provat än: MacDim som startar Tornet vila (det kräver att MacDim läggs i Systemmappen och en omstart av UTM),
-skala 2 på en bredare skärm, och G4:an.
+### MacDim i UTM: fungerade inte, valt bort
+
+MacDim 2.2.1 lades i Kontrollpaneler och UTM startades om. Panelen gick att öppna (med ritfel), och Tornet vila
+lades till under programstart med väntetiden 3 minuter. På 3½ minut hände ingenting, varken dimning eller start,
+och testknappen startade inte heller något. Orsaken är okänd. Användaren valde därefter bort MacDim, och den är
+avstängd i UTM igen (`ext off MacDim`, ligger i Control Panels (Disabled)).
+
+### Tornet vakt: en egen vakt, provad i UTM
+
+`src/mac/vakt.c` och `src/mac/vakt.r`, målet `TornetVakt` (skapare `TrnW`, 61 kB, 322 kB minne). Ett
+bakgrundsprogram (`onlyBackground`) som läggs i Startobjekt. Var tionde tick läser det musens läge
+(`LMGetMouseLocation`), tangentbordet (`GetKeys`) och musknappen, och frågar `GetLastActivity(UsrActivity)` om
+Power Manager svarar. När ingenting hänt på väntetiden (sekunder i textfilen Preferences:"Tornet vakt", förval
+300) startar det `TornetVila` i samma mapp med `LaunchApplication`. Medan Tornet vila kör räknar det inte.
+
+I UTM med väntetiden 30 s: Power Manager svarade (`gestaltPowerMgrAttr` 0x1f). Vakten startade Tornet vila efter
+30 s, Tornet vila avslutade sig när musen flyttades, och vakten startade den igen 30 s senare. Power Manager
+märkte inte musflyttningarna från sshd (`CursorDeviceMoveTo`), men vaktens egen kontroll av musen gjorde det. Om
+Power Manager märker riktig mus och riktiga tangenter är inte provat, och därför räknar vakten med båda.
+
+Inte provat än: skala 2 på en bredare skärm, och G4:an.
