@@ -400,6 +400,11 @@ static const Plats *egen(Person *p, double x, int k, int face, int win)
 	return &p->egen.p;
 }
 const Plats *folk_egen(Person *p, double x, int k, int face, int win) { return egen(p, x, k, face, win); }
+const char *folk_task(Person *p, const char *task)
+{
+	if (task != p->taskBuf) { strncpy(p->taskBuf, task, sizeof(p->taskBuf) - 1); p->taskBuf[sizeof(p->taskBuf) - 1] = 0; }
+	return p->task = p->taskBuf;
+}
 const Plats *folk_desc(Person *p, const char *desc)
 {
 	if (!desc) p->egen.p.desc = 0;
@@ -895,7 +900,7 @@ static void decideNext(Person *p, Nasta *n)
 	if (p->tour || p->guide)   /* (Stadsturen: guiden säger till när gruppen går vidare) */
 	{
 		if (p->tour && S.tour.finns) return;
-		satt(n, p->exitFloor, 0, -1);
+		satt(n, p->exitFloor, p->guide ? "Turen \212r slut \320 g\214r hem" : T_in(Tx("Har tappat bort {0} \320 g\214r ut p\214 egen hand", "Stadsturen")), -1);
 		return;
 	}
 	if (p->guest) { guestNext(p, n); return; }   /* (rundvisningen: guiden säger till när de går vidare) */

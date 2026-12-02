@@ -206,20 +206,33 @@ const char *pnamn(Person *p) { char *ut = nasta(); snprintf(ut, 512, "%s (%ld)",
 
 /* ---------- inbäddade texter: en mall som värde i en annan (sv`… ${sv`…`}` i JS) ----------
  * Värdet blir "\001nr\002svensk text": nr pekar in i en ring av texter, och den svenska texten (kortad) står
- * kvar om ringen hunnit runt. */
-#define INRE_MAX 256
-static Text inre[INRE_MAX];
+ * kvar om ringen hunnit runt. Ringen sparar värdena kompakt (efter varandra, åtskilda av \037, som dagböckerna),
+ * så att den räcker länge: styrlogikens förklaringar tar de flesta platserna, och en tekniker har samma uppdrag
+ * (med hissens namn) en lång stund. */
+#define INRE_MAX 1024
+#define INRE_V 232
+static struct { const char *mall; char v[INRE_V]; } inre[INRE_MAX];
 static long inre_nr[INRE_MAX], inre_n;
 const char *T_in(Text t)
 {
 	char *ut = nasta();
-	int i = (int)(inre_n % INRE_MAX);
-	inre[i] = t; inre_nr[i] = ++inre_n;
+	int i = (int)(inre_n % INRE_MAX), n = antal(t.mall), j, k = 0, kort = 0, len = 0;
+	if (n > TEXT_VARDEN) n = TEXT_VARDEN;
+	for (j = 0; j < n; j++) len += (int)strlen(t.v[j]) + 1;
+	kort = len > INRE_V;   /* (för långt: inbäddade värden behåller bara sitt nr, inte den svenska texten) */
+	inre[i].mall = t.mall; inre_nr[i] = ++inre_n;
+	for (j = 0; j < n; j++)
+	{
+		const char *v = t.v[j], *slut = kort && v[0] == '\001' ? strchr(v, '\002') : 0;
+		if (j && k < INRE_V - 1) inre[i].v[k++] = '\037';
+		while (*v && k < INRE_V - 1 && (!slut || v <= slut)) inre[i].v[k++] = *v++;
+	}
+	inre[i].v[k] = 0;
 	sprintf(ut, "\001%ld\002", inre_n);
 	{
-		int k = (int)strlen(ut), was = sprak_en;
+		int m = (int)strlen(ut), was = sprak_en;
 		sprak_en = 0;
-		strncpy(ut + k, T_str(&t), TEXT_VARDE - 1 - k); ut[TEXT_VARDE - 1] = 0;
+		strncpy(ut + m, T_str(&t), TEXT_VARDE - 1 - m); ut[TEXT_VARDE - 1] = 0;
 		sprak_en = was;
 	}
 	return ut;
@@ -233,7 +246,20 @@ static const char *varde(const char *v)
 	if (v[0] != '\001') return oversatt(v);
 	nr = atol(v + 1);
 	s = strchr(v, '\002');
-	if (nr > 0 && inre_nr[(nr - 1) % INRE_MAX] == nr) return T_str(&inre[(nr - 1) % INRE_MAX]);
+	if (nr > 0 && inre_nr[(nr - 1) % INRE_MAX] == nr)
+	{
+		Text t;
+		const char *q;
+		int j = 0, m = 0;
+		t.mall = inre[(nr - 1) % INRE_MAX].mall;
+		memset(t.v, 0, sizeof(t.v));
+		for (q = inre[(nr - 1) % INRE_MAX].v; *q; q++)
+		{
+			if (*q == '\037') { j++; m = 0; if (j >= TEXT_VARDEN) break; continue; }
+			if (m < TEXT_VARDE - 1) t.v[j][m++] = *q;
+		}
+		return T_str(&t);
+	}
 	return s ? s + 1 : "";
 }
 

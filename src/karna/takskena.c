@@ -64,6 +64,7 @@ double *cleanerYp(void) { return &C.y; }
 void cleanerNoScrub(void) { C.scrub = 0; }
 int cleanerRecall(void) { int ny = !C.recall; C.recall = 1; return ny; }   /* (1 = nyss beordrad upp) */
 int gondolaBusy(void) { return balkFas != 0 || moveNeedsRail(); }
+int hoistBusy(void) { return balkFas != 0; }
 void satt_balkfas(int fas) { balkFas = fas; }
 int hoistHalt(void);
 int hoistWorking(void) { return balkFas != 0 && !hoistHalt(); }   /* (husmusikens tubatema) */

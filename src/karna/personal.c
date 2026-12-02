@@ -12,6 +12,7 @@
 int cleanerParked(void);
 int cleanerRecall(void);
 int gondolaBusy(void);       /* hissbalken har takskenan, eller flytten behöver den */
+int hoistBusy(void);         /* hissbalken har takskenan */
 int moveHoistDone(void);     /* !S.move || flytten klar || utan hissbalk (lastarens pass) */
 int visningDone(void);       /* !S.visning || rundvisningen klar */
 
@@ -233,7 +234,8 @@ const Plats *crewSpot(Person *p, int f)
 static const char *gondolaOff(void)
 {
 	if (windAt() > 0.45 * 0.8) return "Bl\214sigt \320 gondolen hissas upp, v\212ntar i personalrummet";
-	if (gondolaBusy()) return "Hissbalken har takskenan \320 v\212ntar i personalrummet";
+	if (hoistBusy()) return "Hissbalken har takskenan \320 v\212ntar i personalrummet";
+	if (gondolaBusy()) return "Hissbalken beh\232ver takskenan \320 v\212ntar i personalrummet";
 	return 0;
 }
 
@@ -253,15 +255,18 @@ static int relief(int ci)
 }
 static int relieved(int ci) { int nx = relief(ci); return nx < 0 || crewPerson(nx) != 0; }
 
-static const char *offReason(Person *p, double h)
+/* (offReasonT med text = 1 bygger hela texten med klockslaget, som resans skäl; annars räcker att det finns ett) */
+static const char *offReasonT(Person *p, double h, int text)
 {
 	const Personal *c = &personal[p->crewId];
-	if (c->post == POST_CHIEF && !S.chiefOn) return "G\214r p\214 rast";
-	if (h < c->from && !(p->shiftEnd && !relieved(p->crewId))) return "H\212nger av sig jackan i personalrummet";
-	if (p->offDuty) return "Av passet";
+	if (c->post == POST_CHIEF && !S.chiefOn) return "G\214r p\214 rast \320 du f\214r ta besluten s\214 l\212nge";
+	if (h < c->from && !(p->shiftEnd && !relieved(p->crewId)))
+		return text ? T_in(Tx("H\212nger av sig jackan i personalrummet \320 passet b\232rjar kl {0}", taltext((long)floor(c->from)))) : "H\212nger av sig jackan i personalrummet";
+	if (p->offDuty) return c->post == POST_GONDOLA ? "Tar inte gondolen mer i dag \320 kaffe i personalrummet" : "Av passet \320 v\212ntar i personalrummet";
 	if (c->post == POST_GONDOLA) return gondolaOff();
 	return 0;
 }
+static const char *offReason(Person *p, double h) { return offReasonT(p, h, 0); }
 
 static int deskRelief(int ci, double h)
 {
@@ -355,7 +360,7 @@ void crewNext(Person *p, double h, Nasta *n)
 		there(p, n, f, p->breakWhy);
 		return;
 	}
-	off = offReason(p, h);
+	off = offReasonT(p, h, 1);
 	if (off)
 	{
 		if (!mayLeave(p)) return;
@@ -401,12 +406,13 @@ void crewNext(Person *p, double h, Nasta *n)
 		if (taken || !ok(pf))
 		{
 			if (p->floor == V_BREAK || p->floor == V_LOBBY || !ok(V_BREAK)) return;
-			satt(n, V_BREAK, "V\212ntar i personalrummet", 0);
+			satt(n, V_BREAK, "V\212ntar i personalrummet p\214 att f\214 ta \232ver", 0);
 			return;
 		}
 	}
 	if (p->floor == pf) { sitDown(p, pf, n); return; }
-	satt(n, pf, "Tillbaka till jobbet", 0);
+	satt(n, pf, busy && c->urgent ? "Larm! Skyndar tillbaka till kontrollrummet"
+		: p->floor == V_BREAK ? "Tillbaka till jobbet" : c->post == POST_GONDOLA ? "Tillbaka till jobbet p\214 taket" : "Tillbaka till jobbet p\214 posten", 0);
 }
 
 /* ---------- skiftet ---------- */

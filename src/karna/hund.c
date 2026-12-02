@@ -50,7 +50,7 @@ void dogNext(Person *p, Nasta *n)
 	}
 	for (f = 0; f < V_FLOORS; f++) if (has[f]) opts[no++] = f;
 	if (!no) return;
-	n->ok = 1; n->f = opts[s_pick(HU_, no)]; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = opts[s_pick(HU_, no)]; n->why = T_in(Tx("Springer till {0}", vaning_et(n->f))); n->leaving = 0;
 }
 /* hundens plats i hallen när den stannar (drar slumptal som dogSpot) */
 const Plats *dogSpot(Person *p)
@@ -69,7 +69,7 @@ void chaseNext(Person *p, Nasta *n)
 	NASTA_INGEN(n);
 	if (!S.dog.finns || S.dog.ph != DG_LOOSE) { p->chase = 0; return; }
 	if (p->floor == S.dog.f || inFireZone(S.dog.f)) return;
-	n->ok = 1; n->f = S.dog.f; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = S.dog.f; n->why = T_in(Tx("Jagar {0} \320 hunden \212r p\214 {1}", dogName(), vaning_et(S.dog.f))); n->leaving = 0;
 }
 const Plats *chaseSpot(Person *p)
 {
@@ -133,7 +133,7 @@ int startDog(void)
 	S.dog.finns = 1; S.dog.t0 = S.t; S.dog.ph = DG_LOOSE; S.dog.dog = dog->id; S.dog.owner = chaser ? chaser->id : -1; S.dog.jan = -1;
 	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1; S.dog.namn = namn; S.dog.floors = 1UL << f;
 	dogNext(dog, &first);
-	setTrip(dog, first.ok ? first.f : V_LOBBY, 0, 0);
+	setTrip(dog, first.ok ? first.f : V_LOBBY, first.ok ? first.why : "Springer!", 0);
 	fx(dog->x, 0, "VOFF!", 0xffffff, 1.4, 0);
 	if (owner) logg(LOGG_ALERT, -1, dog->id, "{0} sliter sig ur kopplet hos {1} p\214 {2} \320 hunden \212r l\232s i huset!", dog->name, pnamn(owner), vaning_et(f));
 	else logg(LOGG_ALERT, -1, dog->id, "Pudeln {0} smiter ut ur kenneln p\214 Vovve Spa ({1}) \320 hunden \212r l\232s i huset!", dog->name, vaning_et(f));
@@ -231,14 +231,14 @@ void groomerNext(Person *p, Nasta *n)
 	NASTA_INGEN(n);
 	if (p->cargo.kind && SPA >= 0)
 	{
-		if (p->floor != SPA) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; return; }
+		if (p->floor != SPA) { n->ok = 1; n->f = SPA; n->why = T_in(Tx("B\212r tillbaka {0} till kenneln", last_text(p))); n->leaving = 0; return; }
 		p->cargo.kind = LAST_INGEN; p->cargo.kg = 0;
 		pev(p, "Pudeln \212r tillbaka i kenneln \320 och d\232rren \212r L\201ST");
 		releaseSpot(p); p->dead = 1;
 		return;
 	}
-	if (SPA >= 0) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; }
-	else { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; }
+	if (SPA >= 0) { n->ok = 1; n->f = SPA; n->why = "Tillbaka till salongen"; n->leaving = 0; }
+	else { n->ok = 1; n->f = p->exitFloor; n->why = "Tillbaka till jobbet"; n->leaving = -1; }
 }
 void dogReset(void) { S.dog.finns = 0; }
 

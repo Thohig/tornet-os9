@@ -424,8 +424,8 @@ static void spawnFirefighter(int tf, int i, int walk)
 /* brandmannens nästa beslut (rollogiken) */
 void ffNext(Person *p, Nasta *n)
 {
-	if (!S.fire.finns) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
-	if (p->floor < S.fire.floor) { p->ffStairs = 1; n->ok = 1; n->f = S.fire.floor; n->why = 0; n->leaving = -1; return; }
+	if (!S.fire.finns) { n->ok = 1; n->f = p->exitFloor; n->why = "Branden \212r sl\212ckt \320 tillbaka till brandbilen"; n->leaving = -1; return; }
+	if (p->floor < S.fire.floor) { p->ffStairs = 1; n->ok = 1; n->f = S.fire.floor; n->why = "Springer de sista v\214ningarna upp till branden"; n->leaving = -1; return; }
 	NASTA_INGEN(n);
 }
 

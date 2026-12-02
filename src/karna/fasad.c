@@ -101,10 +101,10 @@ int setPanoHow(int how, int by)
 void rescueNext(Person *p, Nasta *n)
 {
 	int want;
-	if (!S.pano.finns || S.pano.ph == PA_DONE) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	if (!S.pano.finns || S.pano.ph == PA_DONE) { n->ok = 1; n->f = p->exitFloor; n->why = "Alla \212r ute \320 tillbaka till r\212ddningsbilen"; n->leaving = -1; return; }
 	want = S.pano.how == PH_ROPE ? V_ROOF : V_LOBBY;
 	if (inFireZone(want) || p->floor == want) { NASTA_INGEN(n); return; }
-	n->ok = 1; n->f = want; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = want; n->why = S.pano.how == PH_ROPE ? "R\212ddningstj\212nsten: upp p\214 taket med repet" : "R\212ddningstj\212nsten: ut till stegbilen"; n->leaving = 0;
 }
 
 static void spawnRescuer(int i)

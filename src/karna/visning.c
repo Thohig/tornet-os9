@@ -187,7 +187,7 @@ int keyNext(Person *p, Nasta *n)
 {
 	if (V.finns && V.unlock.finns && V.unlock.by == -1 && p->keys == V.unlock.f) V.unlock.by = p->id;
 	if (!V.finns || !V.unlock.finns || V.unlock.by != p->id) { p->keys = SAKNAS; return -1; }
-	if (p->floor != V.unlock.f) { n->ok = 1; n->f = V.unlock.f; n->why = 0; n->leaving = 0; return 1; }
+	if (p->floor != V.unlock.f) { n->ok = 1; n->f = V.unlock.f; n->why = T_in(Tx("L\214ser upp {0} \214t rundvisningen", placeName(V.unlock.f))); n->leaving = 0; return 1; }
 	NASTA_INGEN(n);
 	return 0;
 }
@@ -734,7 +734,7 @@ int visningSpotX(Person *p, int f, double *x, int *face, const char **desc)
 int guestNext(Person *p, Nasta *n)
 {
 	if (p->touring && V.finns) { NASTA_INGEN(n); return 1; }
-	n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1;
+	n->ok = 1; n->f = p->exitFloor; n->why = "Tackar f\232r rundvisningen och g\214r"; n->leaving = -1;
 	return 1;
 }
 const char *visning_stopTitle(void)

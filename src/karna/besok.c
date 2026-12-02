@@ -282,7 +282,7 @@ static void spawnMover(int i, int loader)
 	else
 	{
 		Text t = Tx("Lyft & B\212r: flyttar ut fr\214n {0}", vaning_et(M.floor));
-		p->task = "B\212r ut bohaget";
+		folk_task(p, T_in(Tx("B\212r ut bohaget fr\214n {0}", vaning_et(M.floor))));
 		setTripDefault(p, M.floor, T_str(&t));
 	}
 	S.people[S.npeople++] = p;
@@ -520,7 +520,7 @@ static void moverNext(Person *p, Nasta *n)
 		it->st = ST_CARRIED;
 		p->cargo.kind = LAST_MOBEL; p->cargo.kg = it->kg; p->cargo.figur = bohag[it->key].sprite;
 		last_namn(p, lassNamn(it));
-		p->task = "B\212r ett lass";
+		folk_task(p, T_in(Tx("B\212r {0}", lassNamn(it))));
 		{ Text t = Tx("B\212r ner {0} till flyttbilen", lassNamn(it)); sattW(n, V_DOCK, T_str(&t), 0); }
 		return;
 	}

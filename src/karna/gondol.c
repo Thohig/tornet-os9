@@ -89,9 +89,9 @@ int setGondolaHow(int how)
 /* räddarens nästa beslut: upp på taket, hem när Hasse är nere */
 void gondolaCrewNext(Person *p, Nasta *n)
 {
-	if (!S.gondola.finns || S.gondola.ph == GO_DONE || S.gondola.how != GO_ROPE) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	if (!S.gondola.finns || S.gondola.ph == GO_DONE || S.gondola.how != GO_ROPE) { n->ok = 1; n->f = p->exitFloor; n->why = "F\232nsterputsaren \212r nere \320 tillbaka till r\212ddningsbilen"; n->leaving = -1; return; }
 	if (inFireZone(V_ROOF) || p->floor == V_ROOF) { NASTA_INGEN(n); return; }
-	n->ok = 1; n->f = V_ROOF; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = V_ROOF; n->why = "R\212ddningstj\212nsten: upp p\214 taket med repet"; n->leaving = 0;
 }
 
 static void spawnRescuer(int i)

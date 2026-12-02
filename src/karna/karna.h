@@ -68,7 +68,7 @@ typedef struct Person {
 	const char *why; char whyBuf[80]; int trips; double totalWait, totalRide;   /* (why pekar på whyBuf: setTrip kopierar texten) */
 	double patience, kg; Last cargo; int exitFloor; double fit; int space; char polite;
 	/* valfria (undefined i JS) */
-	int role; const char *title, *task; char vip, child; int quirk; int cast; int crewId;
+	int role; const char *title, *task; char taskBuf[112]; char vip, child;   /* (taskBuf: uppdraget när det byggs med namn, folk_task) */ int quirk; int cast; int crewId;
 	char onBreak; double breakUntil; const char *breakWhy; int breakWhere; int breakF;
 	int nbreaks; Personalrast breaks[8];
 	char offDuty, shiftEnd, overtime; int homeSpot; double watch;
@@ -93,7 +93,8 @@ typedef struct Person {
 	struct { char har, vis, fromDoor, win; int state, floor; double vx, x0, vx0; } syn;
 } Person;
 void last_namn(Person *p, const char *namn);   /* sätt lastens namn (cargo.name) för den last personen bär nu */
-const Plats *folk_desc(Person *p, const char *desc);   /* sätt den egna platsens text (kopieras), ger platsen */
+const Plats *folk_desc(Person *p, const char *desc);
+const char *folk_task(Person *p, const char *task);   /* sätt p->task till en kopia (texter med namn, T_in), ger den */   /* sätt den egna platsens text (kopieras), ger platsen */
 
 /* en hämtning: personer på våningen f (korgens läge) som ska åt hållet d (e.pick['3u']) */
 typedef struct { int f, d, n; } Hamtning;
