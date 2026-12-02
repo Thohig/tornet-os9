@@ -27,13 +27,14 @@ add_application(Tornet
     src/regi.c
     src/ljud.c
     src/mac/ljud_mac.c
+    src/mac/tal_mac.c
     ${KARNA}
     src/mac/tornet.r
     CREATOR "TrnT"
 )
 set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
 set_target_properties(Tornet PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
-target_link_libraries(Tornet m)
+target_link_libraries(Tornet m SpeechLib)
 if(DEFINED PROV_FRO AND DEFINED PROV_TIMME)
     target_compile_definitions(Tornet PRIVATE PROV_FRO=${PROV_FRO} PROV_TIMME=${PROV_TIMME})
 endif()

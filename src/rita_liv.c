@@ -710,6 +710,12 @@ static void rita_hallfolk(void)
 		maskNu = masked(p); bygg(&f, &p->look, 0, frame, p->mood, blinkOf(p), p->child);
 		rita_figur(fx - PERSON_W / 2, fy - PERSON_H + 1, &f, dir, lp->a, 1);
 		if (L && p->cargo.kind != LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
+		if (p->guide)   /* (guiden på Stadsturen håller upp flaggan som gruppen följer) */
+		{
+			long px = fx + (dir > 0 ? 6 : -7), fw = dir > 0 ? 1 : -6;
+			int wv = sin(anim * 6 + p->id) > 0 ? 1 : 0;
+			R(px, fy - 33, 1, 23, 0xc8a46e); box(px + fw, fy - 34 + wv, 7, 5, 0xff8c42);
+		}
 		if (p->id == folj_p) ants(fx - PERSON_W / 2 - 2, fy - PERSON_H - 1, PERSON_W + 4, PERSON_H + 3, 0xffe14d);
 		if (p->mood == 2)
 			for (j = 0; j < 2; j++)

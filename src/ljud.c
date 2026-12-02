@@ -84,6 +84,8 @@ static double kassLp = 1400, kassLpMal = 1400, kassPan, kassPanMal, kassFade, ka
 static Biquad kassQ[2];
 
 static double tid;                    /* syntens klocka (sekunder) */
+static int introPa, talarNu;          /* rundvisningen pågår, guiden pratar */
+void ljud_rundvisning(int intro, int talar) { introPa = intro; talarNu = talar; }
 static int pa, musik, initierad;
 
 double ljud_tid(void) { return tid; }
@@ -484,6 +486,7 @@ static int current(void)
 	double h = hour();
 	int rush = trafficMode(h);
 	if (S.heist.finns && S.heist.ph != KU_DONE) return S_RAG;   /* (kuppens ragtime, sound.piece i incui.js) */
+	if (introPa) return S_HUM;   /* (Berit nynnar huvudtemat på rundvisningen) */
 	if (moveOn() && hoistWorking()) return S_TUBA;
 	if (rush == RUSH_UPP || rush == RUSH_NED) return S_RAG;
 	if (rush == RUSH_LUNCH) return S_JAZZ;
@@ -565,9 +568,17 @@ static void updateScore(int live, int house, double stationY, const LjudVy *v)
 		int target = k == want;
 		if (target) slot[k].lvl = slot[k].lvl + dt / FADE_S < 1 ? slot[k].lvl + dt / FADE_S : 1;
 		else slot[k].lvl = slot[k].lvl - dt / (now < hushUntil ? 0.4 : FADE_S) > 0 ? slot[k].lvl - dt / (now < hushUntil ? 0.4 : FADE_S) : 0;
-		slotMal[k] = slot[k].lvl * slot[k].lvl;
+		slotMal[k] = slot[k].lvl * slot[k].lvl * (talarNu ? 0.3 : 1);
 		if (!live || (slot[k].lvl == 0 && !target)) { slot[k].harNext = 0; continue; }
 		schedule(k, now);
+	}
+	/* Stadsturen: guiden visslar när gruppen är i bild */
+	{
+		static double whistleAt;
+		Person *g = S.tour.finns ? personById(S.tour.guide) : 0;
+		int seen = g && g->guide && g->state != P_OFFICE && g->state != P_AWAY && K_FLOOR_Y(g->floor) > v->camY && K_FLOOR_Y(g->floor) - K_FLOOR_H < v->camY + v->viewH;
+		if (live && seen) { if (now >= whistleAt) { cue(C_WHISTLE, now + 0.05); whistleAt = now + vrand(9, 15); } }
+		else { double w = now + vrand(0.5, 2); if (w > whistleAt) whistleAt = w; }
 	}
 	/* tunnelbanan: tåget som stannar vid perrongen ger signal på slaget, och musiken svarar */
 	{
@@ -644,7 +655,7 @@ static void updateMusic(Hiss *e, double panTo, double hush)
 	wowMal = slow + dip + flutter;
 	kassLpMal = e->doorPhase != D_INGEN ? 5000 : 1300;
 	kassPanMal = panTo;
-	kassFadeMal = KVOL * (tape * 2 < 1 ? tape * 2 : 1) * hush; kassFadeTau = hush ? 0.2 : 0.08;
+	kassFadeMal = KVOL * (tape * 2 < 1 ? tape * 2 : 1) * hush * (talarNu ? 0.3 : 1); kassFadeTau = hush ? 0.2 : 0.08;
 	k = pow(2, (e->freight ? -5 : e->express ? 2 : 0) / 12.0);
 	while (tape > 0.08 && kNext < now + KAHEAD)
 	{

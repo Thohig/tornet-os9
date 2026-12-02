@@ -55,7 +55,11 @@ static double departure(double h, const int *stops, int n)
 static const char *route(void)
 {
 	if (S.tour.nstops <= 2) return place(S.tour.stops[0]);
-	return T_in(Tx("{0} och {1}", place(S.tour.stops[0]), place(S.tour.stops[1])));
+	{
+		static char s[48];   /* (route i tour.js: platserna ihop med " och ") */
+		snprintf(s, sizeof(s), "%s och %s", place(S.tour.stops[0]), place(S.tour.stops[1]));
+		return s;
+	}
 }
 
 /* första kvarten från h då bussen har något att visa; -1 = inte mer i dag */
@@ -80,7 +84,7 @@ int spawnBus(void)
 	S.tour.stops[n] = V_LOBBY; S.tour.nstops = n + 1;
 	S.tour.finns = 1; S.tour.ph = TB_IN; S.tour.x = BUS_FROM; S.tour.si = -1; S.tour.guide = -1;
 	S.tour.departH = departure(h, S.tour.stops, n); S.tour.t0 = S.t; S.tour.arriveH = h;
-	logg(LOGG_SYS, -1, -1, "Stadsturen sv\212nger in mot h\214llplatsen \320 en guidad tur med {0} turister", taltext(TOUR_N));
+	logg(LOGG_SYS, -1, -1, "{0} sv\212nger in mot h\214llplatsen \320 en guidad tur med {1} turister", "Stadsturen", taltext(TOUR_N));
 	return TOUR_N + 1;
 }
 
@@ -122,14 +126,14 @@ static void arrive(void)
 	S.tour.guide = g->id; S.tour.n0 = TOUR_N + 1; S.tour.si = 0; S.tour.ph = TB_GO;
 	speak_v(g, "V\212lkomna till Tornet! F\232lj flaggan \320 f\232rst {0}!", place(S.tour.stops[0]));
 	notis(NOTIS_INFO, Tx("Stadsturen"), Tx("{0} turister och guiden {1} ska se {2}. Bussen g\214r {3}.", taltext(TOUR_N), g->name, route(), klocka(S.tour.departH)), V_LOBBY, -1);
-	logg(LOGG_SYS, -1, -1, "Stadsturen st\214r vid h\214llplatsen: guiden {0} och {1} turister ska se {2} \320 bussen g\214r {3}", g->name, taltext(TOUR_N), route(), klocka(S.tour.departH));
+	logg(LOGG_SYS, -1, -1, "{0} st\214r vid h\214llplatsen: guiden {1} och {2} turister ska se {3} \320 bussen g\214r {4}", "Stadsturen", g->name, taltext(TOUR_N), route(), klocka(S.tour.departH));
 }
 
 static void gathered(Person **live, int n)
 {
 	int f = S.tour.stops[S.tour.si];
 	Person *g = guideOf(live, n);
-	char a[8], b[8];
+	char a[16], b[16];
 	S.tour.ph = TB_AT; S.tour.waitT = 0;
 	S.tour.stay = STAY[stopKind(f)];
 	if (g)
@@ -185,7 +189,7 @@ static int leaveBehind(Person **live, int n)
 		if (!first) first = p;
 		len += snprintf(namn + len, len < 64 ? 64 - len : 0, "%s%s", left > 1 ? " och " : "", p->name);
 		if (len > 63) len = 63;
-		pev(p, "Tappade bort Stadsturen \320 f\214r klara sig sj\212lv");
+		pev(p, "Tappade bort {0} \320 f\214r klara sig sj\212lv", "Stadsturen");
 	}
 	if (g && left)
 	{
@@ -200,7 +204,7 @@ static void honk(Person **live, int n)
 	if (!S.tour.honked)
 	{
 		S.tour.honked = 1;
-		logg(LOGG_SYS, -1, -1, "Stadsturen tutar \320 det \212r avg\214ng och {0} \212r inte ombord \212n", taltext(n));
+		logg(LOGG_SYS, -1, -1, "{0} tutar \320 det \212r avg\214ng och {1} \212r inte ombord \212n", "Stadsturen", taltext(n));
 	}
 	for (i = 0; i < n; i++) if (!live[i]->hurry) { live[i]->hurry = 1; live[i]->speedMul *= 1.6; pev(live[i], "Bussen tutar \320 springer!"); }
 }
@@ -209,14 +213,14 @@ static void depart(Person **live, int n)
 	int i;
 	long late = jsround((hour() - S.tour.departH) * 60);
 	const char *when, *miss, *lost;
-	for (i = 0; i < n; i++) { live[i]->tour = 0; S.tour.nmissed++; pev(live[i], "Missade bussen \320 Stadsturen gick utan hen"); }
+	for (i = 0; i < n; i++) { live[i]->tour = 0; S.tour.nmissed++; pev(live[i], "Missade bussen \320 {0} gick utan hen", "Stadsturen"); }
 	S.tour.ph = TB_OUT;
 	when = late > 2 ? T_in(Tx("{0} min sent", taltext(late))) : "i tid";
 	miss = S.tour.nmissed ? T_in(Tx(" \320 {0} missade bussen", taltext(S.tour.nmissed))) : "";
 	lost = S.tour.nlost ? T_in(Tx(", {0} tappades bort p\214 v\212gen", taltext(S.tour.nlost))) : "";
-	logg(LOGG_SYS, -1, -1, "Stadsturen g\214r {0} med {1} av {2} ombord{3}", when, taltext(S.tour.aboard), taltext(S.tour.n0), miss);
-	dag_handelse(NOTIS_INFO, Tx("Stadsturen"), Tx("{0}{1}", T_in(Tx("{0} turister och guiden s\214g {1}. Bussen gick {2} med {3} av {4} ombord", taltext(S.tour.n0 - 1), route(), when,
-		taltext(S.tour.aboard), taltext(S.tour.n0))), T_in(Tx("{0}{1}.", miss, lost))));
+	logg(LOGG_SYS, -1, -1, "{0} g\214r {1} med {2} av {3} ombord{4}", "Stadsturen", when, taltext(S.tour.aboard), taltext(S.tour.n0), miss);
+	dag_handelse(NOTIS_INFO, Tx("Stadsturen"), Tx("{0} turister och guiden s\214g {1}. Bussen gick {2} med {3} av {4} ombord{5}{6}.", taltext(S.tour.n0 - 1), route(), when,
+		taltext(S.tour.aboard), taltext(S.tour.n0), miss, lost));
 }
 
 void tourTick(double dt)

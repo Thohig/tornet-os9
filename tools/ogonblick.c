@@ -18,7 +18,16 @@ int main(int argc, char **argv)
 	const char *lage = argc > 3 ? argv[3] : "lugn";
 	if (getenv("EN")) sprak_en = 1;   /* EN=1: engelska */
 	newSimLage(argc > 1 ? strtoul(argv[1], 0, 10) : 101, strcmp(lage, "normal") == 0 ? LAGE_NORMAL : strcmp(lage, "kaos") == 0 ? LAGE_KAOS : LAGE_LUGN);
-	while (hour() < h) step(DT);
+	{
+		/* BUSS=klockslag skickar Stadsturen, VISNING=klockslag beställer en rundvisning (direkt) */
+		int buss = 0, visn = 0;
+		while (hour() < h)
+		{
+			if (getenv("BUSS") && !buss && hour() >= atof(getenv("BUSS"))) { buss = 1; spawnBus(); }
+			if (getenv("VISNING") && !visn && hour() >= atof(getenv("VISNING"))) { visn = 1; orderVisning(1); }
+			step(DT);
+		}
+	}
 	yta.pix = &bak[0][0]; yta.radbyte = BILD_B * 2; yta.h = BILD_H; yta.cy = 0;
 	rita_huset(&yta, (float)h);
 	/* tio sekunder bildrutor, så att fotgängarna hinner komma ut på gatan */

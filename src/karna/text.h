@@ -3,8 +3,8 @@
 #ifndef TEXT_H
 #define TEXT_H
 
-#define TEXT_VARDEN 4
-#define TEXT_VARDE 96
+#define TEXT_VARDEN 7
+#define TEXT_VARDE 128
 typedef struct { const char *mall; char v[TEXT_VARDEN][TEXT_VARDE]; } Text;
 
 extern int sprak_en;                          /* 1 = engelska */

@@ -260,7 +260,7 @@ void chaosTick(double dt);
 void chaosReset(void);
 void kaos_init(void);
 int delayTrainPublic(void);
-enum { TRIG_BLIXT = 100, TRIG_AMBULANS, TRIG_FLYTT, TRIG_VIP, TRIG_TAG, TRIG_KYLA, TRIG_VARME, TRIG_KAOS, TRIG_BUSS };
+enum { TRIG_BLIXT = 100, TRIG_AMBULANS, TRIG_FLYTT, TRIG_VIP, TRIG_TAG, TRIG_KYLA, TRIG_VARME, TRIG_KAOS, TRIG_BUSS, TRIG_VISNING };
 /* knappar.c (buttons.js): styrlogiken KNAPPAR */
 int buttonsMode(void);
 void knappar_init(void);
@@ -441,6 +441,10 @@ int visning_stop(void);
 int visning_fas(void);
 const char *visning_stopTitle(void);
 const char *guideName(void);
+double visning_t0(void);
+int visning_kanGaVidare(void);
+const char *visning_bestalld(const char **vem);
+enum { VP_ORDER, VP_CALL, VP_SWAP, VP_GO, VP_AT, VP_DONE };
 int crewAlarm(void);
 
 #endif

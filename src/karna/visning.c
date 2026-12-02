@@ -29,7 +29,7 @@ int tag_info(double *x, int *state, double *doors);
 #define DETOUR_MAX 90.0
 #define DETOURS 3
 
-enum { VP_ORDER, VP_CALL, VP_SWAP, VP_GO, VP_AT, VP_DONE };
+/* (VP_* i karna.h) */
 enum { D_FIRE, D_HEIST, D_STORM, D_POWER, D_CAR, D_PANO, D_MOVE };
 enum { U_COME, U_OPEN };
 
@@ -503,7 +503,7 @@ static void arrived(void)
 		line(Tx("{0}", txt));
 		s = talkS(&V.line, 0);
 		V.stay = s > DETOUR_MIN ? s : DETOUR_MIN;
-		if (V.nlog < DETOURS) strncpy(V.log[V.nlog++], detourTitle(d), 31);
+		if (V.nlog < DETOURS) snprintf(V.log[V.nlog++], sizeof(V.log[0]), "%s", detourTitle(d));
 		return;
 	}
 	{
@@ -530,11 +530,20 @@ static void finish(const char *how)
 	if (b) { b->touring = 0; if (b->timer > 1) b->timer = 1; }
 	if (V.nseenStops)
 	{
+		char lista[3 * 32 + 8];
 		const char *what = "";
-		if (V.nlog == 1) what = T_in(Tx(" och fick se {0}", V.log[0]));
-		else if (V.nlog == 2) what = T_in(Tx(" och fick se {0}, {1}", V.log[0], V.log[1]));
-		else if (V.nlog >= 3) what = T_in(Tx(" och fick se {0}, {1}, {2}", V.log[0], V.log[1], V.log[2]));
-		dag_handelse(NOTIS_INFO, Tx("Rundvisningen"), Tx("{0}{1}", T_in(Tx("{0} visade runt: {1} stopp{2}.", b ? b->name : guideName(), taltext(V.nseenStops), what)),
+		int i, len = 0;
+		lista[0] = 0;
+		for (i = 0; i < V.nlog; i++)
+		{
+			Text t = Tx("{0}", V.log[i]);
+			int a = len;
+			len += snprintf(lista + len, sizeof(lista) - len, "%s%s", i ? ", " : "", T_str(&t));
+			if (len >= (int)sizeof(lista)) len = sizeof(lista) - 1;
+			if (lista[a + (i ? 2 : 0)] >= 'A' && lista[a + (i ? 2 : 0)] <= 'Z') lista[a + (i ? 2 : 0)] += 32;   /* (toLowerCase) */
+		}
+		if (V.nlog) what = T_in(Tx(" och fick se {0}", lista));
+		dag_handelse(NOTIS_INFO, Tx("Rundvisningen"), Tx("{0} visade runt: {1} stopp{2}.{3}", b ? b->name : guideName(), taltext(V.nseenStops), what,
 			V.sub ? T_in(Tx(" {0} sk\232tte disken under tiden.", "Kicki")) : ""));
 	}
 	logg(LOGG_SYS, -1, -1, "Rundvisningen \212r {0}", !strcmp(how, "klar") ? "slut" : how);
@@ -708,3 +717,18 @@ const char *visning_stopTitle(void)
 	return V.si >= 0 && V.si < NSTOPS ? STOP_TITLE[V.si] : "";
 }
 int visning_fas(void) { return V.finns ? V.ph : -1; }
+double visning_t0(void) { return V.finns ? V.t0 : -1; }
+int visning_kanGaVidare(void) { return V.finns && V.ph == VP_AT && !V.detour.finns; }
+/* vad guiden säger i panelen medan rundvisningen är beställd (paint i intro.js) */
+const char *visning_bestalld(const char **vem)
+{
+	double h = hour();
+	int next = nextGuide(h), i;
+	Person *desk = 0, *nextP = next >= 0 ? crewPersonPublic(next) : 0;
+	for (i = 0; i < PERSONAL; i++) if (guide(i)) { Person *p = crewPersonPublic(i); if (p && atPostPublic(p)) { desk = p; break; } }
+	*vem = next >= 0 ? personal[next].namn : "Berit";
+	if (!desk && !(nextP && nextP->state != P_AWAY)) return "Det ordnar jag! Mitt pass har inte b\232rjat \212n \320 jag visar dig runt s\214 fort jag har kommit och satt mig i receptionen.";
+	if (!desk || desk->crewId == next) return "Det ordnar jag! Jag b\232rjar s\214 fort jag sitter i receptionen.";
+	*vem = desk->name;
+	return T_in(Tx("G\212rna! Men mitt pass slutar snart \320 {0} visar dig runt n\212r hon har b\232rjat.", *vem));
+}

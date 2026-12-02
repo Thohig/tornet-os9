@@ -658,7 +658,7 @@ static void drawHall(int f, double h)
 		}
 		line(cx, cy, ix, iy, PAL_corrEdge);
 		line(cx + cw - 1, cy, ix + iw - 1, iy, PAL_corrEdge);
-		if (harTider(f) && !floorOpen_(f, h)) closedGate(f, cx, cy, cw, ch);   /* (upplåst åt rundvisningen: steg 4) */
+		if (harTider(f) && !floorOpen_(f, h) && f != unlockedFloor()) closedGate(f, cx, cy, cw, ch);   /* (upplåst åt rundvisningen: gallret är uppe) */
 	}
 	if (th == TEMA_LOBBY) lobbyProps(top, bot);
 	else if (f == V_CONTROL) controlRoom(top, bot);

@@ -43,6 +43,7 @@
 #include "../regi.h"
 #include "../ljud.h"
 #include "ljud_mac.h"
+#include "tal_mac.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -66,7 +67,9 @@ static int ljus = -1;      /* nattsteget som bakgrunden ritades för */
 static int folj_hiss = -1, folj_vaning = -1;
 static long folj_person = -1;
 static int minut = -1;
-static int ljud_paslaget, musik_paslagen;   /* (av från början, som i JS) */
+static int ljud_paslaget, musik_paslagen;
+static int erbjud = 1;           /* Berit erbjuder en rundvisning när spelet startar (offerVisning) */
+static double erbjudT0 = -1, foljdVisning = -1;   /* (av från början, som i JS) */
 static int regi_aktiv = 1;   /* regissören har kameran (VIEW.auto) */
 static double regi_fri;      /* verkliga sekunder sedan spelaren tog kameran */
 
@@ -375,9 +378,24 @@ static void byt_ljud(int lj, int mu)
 	logga("ljud %s, musik %s", lj ? "p\x8C" : "av", mu ? "p\x8C" : "av");
 }
 /* varje bildruta: vad som syns och vilken hiss man lyssnar på (den man följer, eller den personen åker i) */
+/* rundvisningen varje bildruta (introTick i intro.js): erbjudandet, kameran som följer guiden och rösten */
+static void rundvisningen(void)
+{
+	int fas = visning_fas();
+	if (erbjud)
+	{
+		if (erbjudT0 < 0) erbjudT0 = S.t;
+		if (S.t - erbjudT0 > 90 || S.t < erbjudT0 || S.warn.finns || S.fire.finns || S.outage.finns || crewAlarm()) erbjud = 0;
+	}
+	if (fas == VP_GO && foljdVisning != visning_t0() && visning_host() >= 0) { foljdVisning = visning_t0(); manuellt(); folj_person = visning_host(); }
+	if ((fas < 0 || fas == VP_DONE) && foljdVisning >= 0) { if (regi_pa && folj_person >= 0) { sluta_folja(); regi_aktiv = 1; regi_borja(); } foljdVisning = -1; }
+	tal_bildruta(ljud_paslaget, paus);
+	ljud_rundvisning(touringNow(), tal_pratar());
+}
 static void ljudet(void)
 {
 	LjudVy v;
+	rundvisningen();
 	if (!ljud_paslaget) return;
 	v.camY = rulla * (double)PX; v.viewH = synliga_rader() * (double)PX; v.paus = paus; v.lyssna = folj_hiss;
 	if (v.lyssna < 0 && folj_person >= 0)
@@ -468,6 +486,18 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_VISA_HISS) { manuellt(); folj_hiss = k->arg; }
 	else if (k->handling == PK_VISA_VANING) { manuellt(); folj_vaning = k->arg; }
 	else if (k->handling == PK_REGI) byt_regi();
+	else if (k->handling == PK_VISNING)
+	{
+		switch (k->arg)
+		{
+		case VK_JA: erbjud = 0; orderVisning(0); break;
+		case VK_NEJ: erbjud = 0; break;
+		case VK_NASTA: tal_tyst(); nextVisning(); break;
+		case VK_SLUT: tal_tyst(); if (visning_fas() < 0) erbjud = 0; else endVisning(); break;
+		case VK_FOLJ: if (visning_host() >= 0) { manuellt(); folj_person = visning_host(); } break;
+		case VK_IGEN: tal_igen(); break;
+		}
+	}
 	else if (k->handling == PK_LJUD) byt_ljud(!ljud_paslaget, musik_paslagen);
 	else if (k->handling == PK_MUSIK) byt_ljud(ljud_paslaget || !musik_paslagen, !musik_paslagen);
 	else if (k->handling == PK_NOTIS) notis_stang(k->arg);
@@ -478,7 +508,7 @@ static void panel_nu(void)
 {
 	PanelLage L;
 	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person; L.regi = regi_aktiv;
-	L.ljud = ljud_paslaget; L.musik = musik_paslagen;
+	L.ljud = ljud_paslaget; L.musik = musik_paslagen; L.erbjud = erbjud;
 	panel_rita(win, &L);
 }
 
@@ -676,6 +706,7 @@ int main(void)
 	}
 
 	ljud_mac_stopp();
+	tal_stopp();
 	DisposeGWorld(ram);
 	DisposeGWorld(bakgrund);
 	logga("=== slut");

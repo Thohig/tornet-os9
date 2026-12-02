@@ -100,7 +100,7 @@ static void kortknapp(const char *s, int g, int arg, int pa, int off, const char
 		ruta(kx, y0, kx + w, y1, 0xc0c0c0); kant(kx, y0, kx + w, y1, 1);
 		skriv(kx + 5, y1 - 4, s, 0x808080);
 	}
-	else if ((k = knapp(kx, w, s, PK_KORT, arg, pa)) != 0) { k->g = g; strcpy(k->nyckel, nyckel); }
+	else if ((k = knapp(kx, w, s, g < 0 ? PK_VISNING : PK_KORT, arg, pa)) != 0) { k->g = g; strcpy(k->nyckel, nyckel); }   /* (g < 0: rundvisningens knappar) */
 	kx += w + 3;
 }
 
@@ -129,7 +129,7 @@ static void regin(const PanelLage *L)
 	short w = bredd(rn, (int)strlen(rn)) + 10;
 	knapp(KANT + 4, w, rn, PK_REGI, 0, regi_pa);
 	{
-		const char *lj = oversatt("Ljud"), *mu = oversatt("Musik");
+		const char *lj = oversatt("Ljud"), *mu = oversatt("Musik ");
 		short wm = bredd(mu, (int)strlen(mu)) + 10, wl = bredd(lj, (int)strlen(lj)) + 10;
 		knapp(PANEL_B - KANT - 4 - wm, wm, mu, PK_MUSIK, 0, L->musik);
 		knapp(PANEL_B - KANT - 7 - wm - wl, wl, lj, PK_LJUD, 0, L->ljud);
@@ -143,6 +143,58 @@ static void regin(const PanelLage *L)
 	if (t) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t->why), 0x000000);
 	if (L->regi) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, regi_tanke(), 0x606060);
 	else if (regi_pa) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("S\212g till n\212r jag ska ta \232ver bilden igen (A)."), 0x606060);
+}
+
+/* rundvisningen (paint i intro.js): guidens replik, var de är och knapparna */
+static void rundvisningen(const PanelLage *L)
+{
+	int fas = visning_fas();
+	short y0 = y;
+	char rad[700];
+	const char *vem = guideName(), *say;
+	if (fas < 0 && !L->erbjud) return;
+	if (fas == VP_DONE) return;
+	if (fas < 0)
+	{
+		Text t = Tx("Hej och v\212lkommen till Tornet! Jag heter {0} och sitter i receptionen. Vill du att jag visar dig runt? Huset forts\212tter som vanligt under tiden \320 h\212nder det n\214got g\214r vi och tittar.", vem);
+		titel(oversatt("Rundvisning"), 0x008080);
+		snprintf(rad, sizeof(rad), "%s: %s", vem, T_str(&t));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+		knapprad_borja();
+		kortknapp(oversatt("Nej tack"), -1, VK_NEJ, 0, 0, "");
+		kortknapp(oversatt("Ja tack!"), -1, VK_JA, 1, 0, "");
+		knapprad_slut();
+		block_slut(y0);
+		return;
+	}
+	if (fas == VP_ORDER)
+	{
+		say = visning_bestalld(&vem);
+		titel(oversatt("Rundvisning"), 0x008080);
+		{
+			Text t = Tx("{0}", say);
+			snprintf(rad, sizeof(rad), "%s: %s", vem, T_str(&t));
+		}
+	}
+	else
+	{
+		const Text *t = visning_line();
+		Text h = Tx("Rundvisning \341 {0}{1}", visning_stopTitle(), fas == VP_GO ? oversatt(" \341 p\214 v\212g") : "");
+		titel(T_str(&h), 0x008080);
+		snprintf(rad, sizeof(rad), "%s: %s", vem, t ? T_str(t) : "\311");
+	}
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+	knapprad_borja();
+	if (fas == VP_ORDER) kortknapp(oversatt("Avbest\212ll"), -1, VK_SLUT, 0, 0, "");
+	else
+	{
+		kortknapp(oversatt("F\232lj"), -1, VK_FOLJ, 0, 0, "");
+		kortknapp(oversatt("S\212g det igen"), -1, VK_IGEN, 0, !visning_line(), "");
+		if (fas == VP_GO || fas == VP_AT) kortknapp(oversatt("G\214 vidare "), -1, VK_NASTA, 0, !visning_kanGaVidare(), "");
+		kortknapp(oversatt("Avsluta rundvisningen"), -1, VK_SLUT, 0, 0, "");
+	}
+	knapprad_slut();
+	block_slut(y0);
 }
 
 static const char *const FART[4] = { "1/4", "1/2", "1x", "2x" };
@@ -250,7 +302,7 @@ static void foljer(const PanelLage *L)
 }
 
 /* Framkalla (trig i incui.js): incidenten bryter ut direkt */
-#define NTRIG 25
+#define NTRIG 26
 static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ INC_FIRE, "Brand" },
 	{ INC_POWER, "Str\232mavbrott" },
@@ -276,6 +328,7 @@ static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ TRIG_KYLA, "Kyla" },
 	{ TRIG_VARME, "V\212rmeb\232lja" },
 	{ TRIG_BUSS, "Turistbuss" },
+	{ TRIG_VISNING, "Rundvisning" },
 	{ TRIG_KAOS, "Murphys lag" },
 };
 static void framkalla(void)
@@ -465,6 +518,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	nknappar = 0;
 	y = KANT;
 	huvud(L);
+	rundvisningen(L);
 	n = kort_bygg(kort, KORT_MAX);
 	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
 	foljer(L);

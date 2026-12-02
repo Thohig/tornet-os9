@@ -280,7 +280,7 @@ static void lastkajen(double anim)
 		if (ms == 1) dockDraw(&g, (S.t - t0) / 3 < 1 ? (S.t - t0) / 3 : 1, 1, 1, anim);
 		else if (ms == 2 && S.t - t1 < 3) dockDraw(&g, 1 - (S.t - t1) / 3, 1, 0, anim);
 		/* (väntar på gatan: lastkajen upptagen – utanför garageöppningen, om gatan är fri) */
-		if (ms == 0 && dw > 0 && !(harT && ts != 1) && !(S.heist.finns && S.heist.van != KV_PARK && S.heist.van != KV_GONE)) dockTruck(g.rx1 + 10, g.yE, 1, 0);
+		if (ms == 0 && dw > 0 && !S.tour.finns && !(harT && ts != 1) && !(S.heist.finns && S.heist.van != KV_PARK && S.heist.van != KV_GONE)) dockTruck(g.rx1 + 10, g.yE, 1, 0);
 	}
 }
 
@@ -308,6 +308,27 @@ static void ellips(long px, long py, int w, int h, unsigned long fill, long kont
 		if (dx * dx + dy * dy <= 1) cell[y][x] = shade >= 0 && dy > 0.35 ? shade : (long)fill;
 	}
 	rita_celler(px, py, w, h, kontur, 1);
+}
+
+/* Stadsturens buss vid hållplatsen (drawBusPx i pixbuilding.js) */
+static void bussen(long gy, double n, double anim)
+{
+	long w = jr(BUS_LEN / PX), hh = 21, x = X(S.tour.x), y = gy + 4 - hh, y0;
+	int standing = S.tour.ph != TB_IN && S.tour.ph != TB_OUT && fabs(S.tour.x - BUS_STOP_X) < 1;
+	int shake = S.tour.honked && S.tour.ph == TB_BACK && sin(anim * 30) > 0.6, lit = S.power && n > 0.3;
+	long wx, k;
+	y0 = y - shake;
+	box(x, y0, w, hh - 3, 0x008080);
+	R(x + 1, y0 + 1, w - 2, 1, light(0x008080, 0.3));
+	R(x + 1, y0 + 3, 4, 8, lit ? 0xffe9a8 : 0x9fd3ff); R(x + 1, y0 + 3, 1, 8, 0xffffff);
+	for (wx = x + 13; wx + 6 < x + w - 2; wx += 7) R(wx, y0 + 3, 6, 5, lit ? 0xffe9a8 : 0x9fd3ff);
+	R(x + 6, y0 + 3, 5, hh - 7, standing ? 0x1b1033 : 0x5fb3c9);
+	R(x + 6, y0 + 3, 5, 1, INK);
+	R(x + 12, y0 + 10, w - 14, 7, 0xffd23f);
+	rtext(x + 12 + jr((w - 14) / 2.0), y0 + 11, "STADSTUREN", INK, MITTEN, -1);
+	plats_boka(x + 12, y0 + 10, w - 14, 7);
+	for (k = 0; k < 2; k++) { long hx = k ? x + w - 13 : x + 8; R(hx, y0 + hh - 5, 7, 5, INK); R(hx + 2, y0 + hh - 3, 3, 1, 0x7d786d); }
+	if (lit) R(x - 2, y0 + hh - 8, 2, 2, 0xfff6a8);
 }
 
 static void gatan(double h, double anim, double dt)
@@ -350,6 +371,7 @@ static void gatan(double h, double anim, double dt)
 	ngangare = k;
 	rita_brandbil(gy, dt);   /* (stegen syns uppe vid branden även när gatan är utanför bilden) */
 	if (gy < -40 || gy - 60 > yta->h) return;
+	if (S.tour.finns) bussen(gy, n, anim);
 	klipp(sx0, gy - 40, sx1 - sx0, 48);
 	for (i = 0; i < ngangare; i++)
 	{
