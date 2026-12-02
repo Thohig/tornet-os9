@@ -177,6 +177,9 @@ void act_tunnel(int m);
 void act_panik(int m);
 void act_fest(int m);
 void act_pano(int how);
+void act_flyttvag(int r);
+void act_filtar(int on);
+void act_blast(int c);
 int act_framkalla(int typ);
 int triggerPano(void);                    /* fasad.c */
 int delayTrainPublic(void);               /* tag.c */

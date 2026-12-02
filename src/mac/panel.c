@@ -565,7 +565,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	notiserna(n > 0);   /* (en incident pågår: rutorna är ihopfällda) */
 	{
 		int beslut = 0;
-		for (i = 0; i < n; i++) if (kort[i].larm || kort[i].nknapp) beslut = 1;   /* (informationsrutorna döljer inte Framkalla) */
+		for (i = 0; i < n; i++) if (kort[i].larm || (kort[i].nknapp && strcmp(kort[i].nyckel, "move"))) beslut = 1;   /* (informationsrutorna döljer inte Framkalla) */
 		if (!beslut) { framkalla(); installningar(); }
 	}
 	if (y < ph - 30) radion();
