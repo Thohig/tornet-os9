@@ -89,6 +89,30 @@ Den ska kunna köra After Dark-moduler. Formatet för DarkSides egna moduler har
 med avsnittet "Writing DarkSide modules" svarar 403. DarkSide ger alltså samma begränsningar som After Dark, plus
 ett okänt format, och är inte värt att gå vidare med.
 
+### MacDim
+
+MacDim från Ibrium HB (1996–2000, senast 2.2.1) är en kontrollpanel som är freeware och kräver System 7 eller
+senare med Color QuickDraw ([Internet Archive, Tucows-kopian](https://archive.org/details/tucows_204460_MacDim),
+[Applefritter, 2.2.1Fr](https://www.applefritter.com/node/11339)).
+
+- Den tar nästan inget minne, eftersom den startar modulerna som egna program i stället för att hålla dem i minnet
+  ([Macintosh Repository](https://www.macintoshrepository.org/6522-macdim-with-modules)). Modulerna beskrivs som
+  fristående PPC-program som kan tala med kontrollpanelen, enligt sökträffar om Molecules och ChaosZoom
+  (info-mac.org svarar 403, så sidorna har jag inte kunnat läsa).
+- Den kan också starta **andra program** när datorn står orörd: MacDim "supports … launching of MacDim modules and
+  other programs" ([Internet Archive](https://archive.org/details/tucows_204460_MacDim)). Från 2.2.1 slås det på av
+  sig självt när en modul läggs till ([Applefritter](https://www.applefritter.com/node/11339)).
+- Ingen beskrivning av modulgränssnittet finns på nätet, och inget utvecklarpaket heller. Arkiven pekar på
+  dokumentationen i MacDim-arkivet och på ibrium.se, som bara finns kvar i Wayback Machine. Därifrån har jag inte
+  kunnat hämta något.
+- Att MacDim kör After Dark-moduler säger både MacDim och en läsare 2002. Två läsare 2004 fick det inte att
+  fungera ([ATPM 7.10, läsarkommentarer](http://www.atpm.com/7.10/roundup.shtml)).
+
+Det betyder att **MacDim kan ersätta vakten** i väg A: Tornet vila läggs in som det program MacDim startar.
+Tornet vila avslutar sig ändå själv vid mus eller tangent. **Obekräftat:** hur MacDim avslutar ett program den
+startat, om den alls gör det, och om en riktig MacDim-modul behöver något mer än ett vanligt program. Svaret står
+troligen i dokumentationen i arkivet `MacDim_2.2.1_and_Modules.sit` på Macintosh Repository.
+
 ### Ett vanligt program som startas vid inaktivitet
 
 Det här är vägen som går att belägga och bygga med det vi redan har:
@@ -164,7 +188,8 @@ Rekommendationen är **A**, i den här ordningen:
 
 1. Tornet vila startad för hand: helskärm, regissören, avsluta vid mus eller tangent. När den fungerar i UTM är
    den redan användbar: dubbelklicka och gå därifrån.
-2. Vakten med `GetLastActivity`, provad i UTM. Byt till reservplanen om den inte fungerar.
+2. Vakten med `GetLastActivity`, provad i UTM. Byt till reservplanen om den inte fungerar. Ett alternativ är att
+   inte skriva någon vakt alls och låta MacDim (freeware) starta Tornet vila.
 3. Mät farten på G4:an tillsammans med steg 7.
 4. Textskylten och ljudet om det finns lust.
 
