@@ -1,16 +1,26 @@
 /*
- * Tornet vakt: startar skärmsläckaren Tornet vila när ingen har rört datorn på en stund (docs/skarmslackare.md).
+ * Tornet vakt: startar skärmsläckaren Tornet vila när ingen har rört datorn på en stund (docs/skarmslackare-plan.md).
  *
- * Ett bakgrundsprogram utan fönster och meny (SIZE: onlyBackground) som läggs i Startobjekt. Det tittar några
- * gånger i sekunden på musens läge, musknappen och tangentbordet (GetKeys), och frågar dessutom Power Manager
- * (GetLastActivity) om den finns. När ingenting har hänt på väntetiden startar det Tornet vila, som ligger i samma
- * mapp som vakten. Tornet vila avslutar sig själv vid mus eller tangent; sedan börjar vakten räkna om.
+ * Ett bakgrundsprogram (typ 'appe', SIZE onlyBackground) utan fönster och meny. Det dras till Systemmappen, hamnar i
+ * Tillägg och startas vid varje start. Var tionde tick tittar det på musens läge, musknappen och tangentbordet
+ * (GetKeys), och frågar Power Manager (GetLastActivity) om den svarar. Inställningarna läses ur Preferences:
+ * "Tornet vakt prefs" (vaktprefs.c) och läses om när inställningspanelen skickar Apple-händelsen TrnW/prfs.
  *
- * Väntetiden i sekunder läses ur textfilen "Tornet vakt" i Preferences (förval 300). Loggen skrivs till
- * "Tornet vakt log" i Preferences.
+ * Tornet vila startas
+ *  - när ingen aktivitet har märkts på väntetiden,
+ *  - genast när musen har legat en sekund i ett hörn som är satt till "starta nu" (efter att Tornet vila slutat måste
+ *    musen först lämna hörnet),
+ * men inte när musen ligger i ett hörn satt till "aldrig", när menyraden är dold (helskärmsspel och film), eller när
+ * ett program med en skapare i undantagslistan kör (förval QuickTime Player).
+ *
+ * Tornet vila avslutar sig själv vid mus eller tangent. Märker vakten aktivitet medan den fortfarande kör efter
+ * två sekunder skickar den aevt/quit (reservavslut).
+ *
+ * Loggen skrivs till "Tornet vakt log" i Preferences.
  */
 #include <Quickdraw.h>
 #include <Events.h>
+#include <Menus.h>
 #include <AppleEvents.h>
 #include <Processes.h>
 #include <Files.h>
@@ -20,14 +30,19 @@
 #include <Gestalt.h>
 #include <ToolUtils.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
 
+#include "vaktprefs.h"
+
 #define SKAPARE_VILA 'TrnV'
+#define SKAPARE_VAKT 'TrnW'
+#define HORNZON 3          /* så nära hörnet (punkter) räknas musen som i hörnet */
+#define HORN_TID 60        /* ticks i ett "starta nu"-hörn innan Tornet vila startar */
+#define RESERV_TID 120     /* ticks med aktivitet medan Tornet vila kör innan vakten skickar quit */
 
 static int klar;
-static long vanta = 300;     /* sekunder utan aktivitet innan Tornet vila startas */
+static VaktPrefs P;
 
 static void logga(const char *fmt, ...)
 {
@@ -62,24 +77,19 @@ static void logga(const char *fmt, ...)
 	FlushVol(NULL, vref);
 }
 
-/* väntetiden ur Preferences:Tornet vakt (ett tal i sekunder) */
-static void las_installning(void)
+static void las_prefs(void)
 {
-	FSSpec spec;
-	short vref, ref;
-	long dir, n = 15;
-	char s[16];
-	if (FindFolder(kOnSystemDisk, kPreferencesFolderType, kCreateFolder, &vref, &dir) != noErr) return;
-	if (FSMakeFSSpec(vref, dir, "\pTornet vakt", &spec) != noErr) return;
-	if (FSpOpenDF(&spec, fsRdPerm, &ref) != noErr) return;
-	memset(s, 0, sizeof(s));
-	FSRead(ref, &n, s);
-	FSClose(ref);
-	if (atol(s) >= 5) vanta = atol(s);
+	int ur_fil = vp_las(&P);
+	logga("inst\x8Allningar (%s): v\x8Anta %ld s, h\x9Arn %d %d %d %d, %d undantag",
+	      ur_fil ? "filen" : "f\x9Arval", P.vanta, P.horn[0], P.horn[1], P.horn[2], P.horn[3], P.nundantag);
 }
 
-/* kör Tornet vila just nu? */
-static int vila_kor(void)
+/* ------------------------------------------------------------------ */
+/* processerna                                                         */
+/* ------------------------------------------------------------------ */
+
+/* kör ett program med skaparen sk? namnet i namn (Pascal-sträng) om det gör det */
+static int kor(OSType sk, Str31 namn)
 {
 	ProcessSerialNumber psn = { kNoProcess, kNoProcess };
 	ProcessInfoRec info;
@@ -87,22 +97,38 @@ static int vila_kor(void)
 	{
 		memset(&info, 0, sizeof(info));
 		info.processInfoLength = sizeof(info);
-		if (GetProcessInformation(&psn, &info) == noErr && info.processSignature == SKAPARE_VILA) return 1;
+		info.processName = namn;
+		if (GetProcessInformation(&psn, &info) == noErr && info.processSignature == sk) return 1;
 	}
 	return 0;
 }
 
-/* Tornet vila i samma mapp som vakten */
+/* Tornet vila: först bredvid vakten, annars genom skrivbordsdatabasen på startskivan */
 static int hitta_vila(FSSpec *vila)
 {
 	ProcessSerialNumber psn = { 0, kCurrentProcess };
 	ProcessInfoRec info;
 	FSSpec jag;
+	DTPBRec dt;
+	Str255 namn;
+	short vref;
+	long dir;
+
 	memset(&info, 0, sizeof(info));
 	info.processInfoLength = sizeof(info);
 	info.processAppSpec = &jag;
-	if (GetProcessInformation(&psn, &info) != noErr) return 0;
-	return FSMakeFSSpec(jag.vRefNum, jag.parID, "\pTornetVila", vila) == noErr;
+	if (GetProcessInformation(&psn, &info) == noErr && FSMakeFSSpec(jag.vRefNum, jag.parID, "\pTornetVila", vila) == noErr)
+		return 1;
+
+	if (FindFolder(kOnSystemDisk, kSystemFolderType, kDontCreateFolder, &vref, &dir) != noErr) return 0;
+	memset(&dt, 0, sizeof(dt));
+	dt.ioVRefNum = vref;
+	if (PBDTGetPath(&dt) != noErr) return 0;
+	dt.ioNamePtr = namn;
+	dt.ioIndex = 0;
+	dt.ioFileCreator = SKAPARE_VILA;
+	if (PBDTGetAPPLSync(&dt) != noErr) return 0;
+	return FSMakeFSSpec(vref, dt.ioAPPLParID, namn, vila) == noErr;
 }
 
 static OSErr starta_vila(void)
@@ -118,30 +144,80 @@ static OSErr starta_vila(void)
 	return LaunchApplication(&lp);
 }
 
+/* reservavslut: aevt/quit till Tornet vila */
+static OSErr avsluta_vila(void)
+{
+	AEAddressDesc adr;
+	AppleEvent ae, svar;
+	OSType sk = SKAPARE_VILA;
+	OSErr err = AECreateDesc(typeApplSignature, &sk, sizeof(sk), &adr);
+	if (err != noErr) return err;
+	err = AECreateAppleEvent(kCoreEventClass, kAEQuitApplication, &adr, kAutoGenerateReturnID, kAnyTransactionID, &ae);
+	AEDisposeDesc(&adr);
+	if (err != noErr) return err;
+	err = AESend(&ae, &svar, kAENoReply, kAENormalPriority, kAEDefaultTimeout, NULL, NULL);
+	AEDisposeDesc(&ae);
+	return err;
+}
+
+/* ska skärmsläckaren låta bli att starta? Skälet i skal, eller 0 */
+static const char *undantag(void)
+{
+	static char skal[40];
+	Str31 namn;
+	int i;
+	if (!IsMenuBarVisible()) return "menyraden \x8Ar dold";
+	for (i = 0; i < P.nundantag; i++)
+		if (P.undantag[i] && kor(P.undantag[i], namn))
+		{
+			snprintf(skal, sizeof(skal), "%.*s k\x9Ar", namn[0], (char *)namn + 1);
+			return skal;
+		}
+	return 0;
+}
+
+/* i vilket hörn av huvudskärmen ligger musen (HORN_*), eller -1 */
+static int vilket_horn(Point m)
+{
+	Rect r = (**GetMainDevice()).gdRect;
+	int v = m.h < r.left + HORNZON, h = m.h >= r.right - HORNZON, u = m.v < r.top + HORNZON, n = m.v >= r.bottom - HORNZON;
+	if (u && v) return HORN_UV;
+	if (u && h) return HORN_UH;
+	if (n && v) return HORN_NV;
+	if (n && h) return HORN_NH;
+	return -1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Apple-händelser                                                     */
+/* ------------------------------------------------------------------ */
+
 static pascal OSErr ae_ok(const AppleEvent *e, AppleEvent *r, long ref) { return noErr; }
 static pascal OSErr ae_avsluta(const AppleEvent *e, AppleEvent *r, long ref) { klar = 1; return noErr; }
+static pascal OSErr ae_prefs(const AppleEvent *e, AppleEvent *r, long ref) { las_prefs(); return noErr; }
 
 int main(void)
 {
 	EventRecord ev;
-	unsigned long senast, nu, pm_forra = 0, logg_t;
+	unsigned long senast, nu, pm_forra = 0, logg_t, horn_t = 0, aktiv_t = 0;
 	Point mus, mus0;
 	KeyMap tang, tang0;
 	ActivityInfo ai;
 	long pm = 0;
-	int har_pm, vilar = 0;
+	int har_pm, vilar = 0, horn = -1, horn_armerat = 1, skickat = 0, aktivitet;
+	const char *skal, *forra_skal = 0;
 	OSErr err;
 
 	AEInstallEventHandler(kCoreEventClass, kAEOpenApplication, NewAEEventHandlerUPP(ae_ok), 0, false);
 	AEInstallEventHandler(kCoreEventClass, kAEQuitApplication, NewAEEventHandlerUPP(ae_avsluta), 0, false);
-	las_installning();
+	AEInstallEventHandler(SKAPARE_VAKT, 'prfs', NewAEEventHandlerUPP(ae_prefs), 0, false);
 
 	Gestalt(gestaltPowerMgrAttr, &pm);
 	ai.ActivityType = UsrActivity;
 	har_pm = GetLastActivity(&ai) == noErr;
 	if (har_pm) pm_forra = ai.ActivityTime;
-	logga("=== start (byggd %s %s): v\x8Antar %ld s, Power Manager %s (attr 0x%lx)",
-	      __DATE__, __TIME__, vanta, har_pm ? "svarar" : "svarar inte", pm);
+	logga("=== start (byggd %s %s): Power Manager %s (attr 0x%lx)", __DATE__, __TIME__, har_pm ? "svarar" : "svarar inte", pm);
+	las_prefs();
 
 	senast = logg_t = TickCount();
 	mus0 = LMGetMouseLocation();
@@ -153,7 +229,7 @@ int main(void)
 		nu = TickCount();
 		mus = LMGetMouseLocation();
 		GetKeys(tang);
-		if (mus.h != mus0.h || mus.v != mus0.v || memcmp(tang, tang0, sizeof(KeyMap)) || Button()) senast = nu;
+		aktivitet = mus.h != mus0.h || mus.v != mus0.v || memcmp(tang, tang0, sizeof(KeyMap)) || Button();
 		mus0 = mus;
 		memcpy(tang0, tang, sizeof(KeyMap));
 		if (har_pm)
@@ -162,30 +238,60 @@ int main(void)
 			if (GetLastActivity(&ai) == noErr && ai.ActivityTime != pm_forra)
 			{
 				pm_forra = ai.ActivityTime;
-				if (ai.ActivityTime > senast && ai.ActivityTime <= nu) senast = ai.ActivityTime;
+				if (ai.ActivityTime <= nu) aktivitet = 1;
 			}
 		}
+		if (aktivitet) senast = nu;
 
-		if (vila_kor())
+		/* medan Tornet vila kör: bara reservavslutet */
+		if (kor(SKAPARE_VILA, NULL))
 		{
-			if (!vilar) { vilar = 1; logga("Tornet vila k\x9Ar"); }
+			if (!vilar) { vilar = 1; skickat = 0; aktiv_t = 0; logga("Tornet vila k\x9Ar"); }
+			if (aktivitet && !aktiv_t) aktiv_t = nu;
+			if (aktiv_t && !skickat && nu - aktiv_t >= RESERV_TID)
+			{
+				err = avsluta_vila();
+				logga("aktivitet men Tornet vila k\x9Ar fortfarande: quit (%d)", err);
+				skickat = 1;
+			}
 			senast = nu;
 			continue;
 		}
-		if (vilar) { vilar = 0; logga("Tornet vila slutade"); senast = nu; }
+		if (vilar) { vilar = 0; logga("Tornet vila slutade"); senast = nu; horn_armerat = 0; }
+
+		/* heta hörn */
+		{
+			int h = vilket_horn(mus);
+			if (h != horn) { horn = h; horn_t = nu; }
+			if (h < 0) horn_armerat = 1;
+		}
+		if (horn >= 0 && P.horn[horn] == HORN_ALDRIG) senast = nu;
 
 		if (nu - logg_t >= 60 * 60)
 		{
-			logga("stilla i %lu s (Power Manager: senaste aktivitet f\x9Ar %lu s sedan)",
-			      (nu - senast) / 60, har_pm ? (nu - pm_forra) / 60 : 0);
+			logga("stilla i %lu s (Power Manager: senaste aktivitet f\x9Ar %lu s sedan)", (nu - senast) / 60, har_pm ? (nu - pm_forra) / 60 : 0);
 			logg_t = nu;
 		}
-		if (nu - senast >= (unsigned long)vanta * 60)
+
+		skal = 0;
+		if (horn >= 0 && P.horn[horn] == HORN_STARTA && horn_armerat && nu - horn_t >= HORN_TID) skal = "h\x9Arnet";
+		else if (P.vanta > 0 && nu - senast >= (unsigned long)P.vanta * 60) skal = "v\x8Antetiden";
+		if (!skal) { forra_skal = 0; continue; }
+
 		{
-			err = starta_vila();
-			logga("stilla i %lu s: startar Tornet vila (%d)", (nu - senast) / 60, err);
-			senast = nu;
+			const char *u = undantag();
+			if (u)
+			{
+				if (u != forra_skal) logga("startar inte (%s): %s", skal, u);
+				forra_skal = u;
+				continue;
+			}
 		}
+		forra_skal = 0;
+		err = starta_vila();
+		logga("startar Tornet vila (%s, stilla i %lu s): %d", skal, (nu - senast) / 60, err);
+		senast = nu;
+		horn_armerat = 0;
 	}
 	logga("=== slut");
 	return 0;

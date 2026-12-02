@@ -77,11 +77,13 @@ target_link_libraries(TornetVila m MenusLib)
 # Tornet vakt: bakgrundsprogrammet som startar Tornet vila när ingen rört datorn.
 add_application(TornetVakt
     src/mac/vakt.c
+    src/mac/vaktprefs.c
     src/mac/vakt.r
+    TYPE "appe"
     CREATOR "TrnW"
 )
 set_target_properties(TornetVakt PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-Wdeclaration-after-statement;-Wall;-Wno-pointer-sign")
-target_link_libraries(TornetVakt PowerMgrLib)
+target_link_libraries(TornetVakt PowerMgrLib MenusLib)
 
 if(DEFINED PROV_FRO AND DEFINED PROV_TIMME)
     target_compile_definitions(Tornet PRIVATE PROV_FRO=${PROV_FRO} PROV_TIMME=${PROV_TIMME})

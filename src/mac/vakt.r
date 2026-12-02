@@ -1,4 +1,4 @@
-/* Tornet vakt (vakt.c): ett bakgrundsprogram utan fönster, några kB minne. */
+/* Tornet vakt (vakt.c): ett bakgrundsprogram ('appe') utan fönster, några kB minne. */
 #include "Processes.r"
 
 resource 'SIZE' (-1) {
