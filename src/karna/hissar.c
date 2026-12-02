@@ -254,6 +254,7 @@ static const char *lastNamn(Person *p)
 	}
 	return 0;
 }
+const char *last_text(Person *p) { return lastNamn(p); }
 static const char *pil(int d) { return d > 0 ? "upp\214t" : d < 0 ? "ned\214t" : ""; }
 
 static void unload(Hiss *e, int f)

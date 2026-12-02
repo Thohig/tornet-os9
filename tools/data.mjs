@@ -107,14 +107,14 @@ const roll = enumOf('roller (role)', 'ROLL', [...spots.flat().map(s => s.role), 
   'brandman', 'räddare', 'hund', 'hundfrisör']);
 const item = enumOf('sak på bordet (item)', 'SAK', spots.flat().map(s => s.item));
 h.push('typedef struct {', '\tdouble x; int k; int face; double lift; int win, post, mal, roll, sak;',
-  '\tchar staff, front, jump, brk, bed, tour; int apt;', '} Plats;');
+  '\tchar staff, front, jump, brk, bed, tour; int apt; const char *desc;', '} Plats;');
 h.push('typedef struct { int n; const Plats *p; } Platslista;', 'extern const Platslista platser[V_FLOORS];', '');
 spots.forEach((list, f) => {
   if (!list.length) return;
   c.push(`static const Plats platser_${f}[${list.length}] = {`);
   for (const s of list) {
     c.push(`\t{ ${num(s.x)}, ${sk(s.k)}, ${s.face ?? 0}, ${num(s.lift ?? 0)}, ${win(s.win)}, ${post(s.post)}, ${where(s.where)}, ${roll(s.role)}, ${item(s.item)}, ` +
-      `${bool(s.staff)}, ${bool(s.front)}, ${bool(s.jump)}, ${bool(s.brk)}, ${bool(s.bed)}, ${bool(s.tour)}, ${s.apt ?? -1} },`);
+      `${bool(s.staff)}, ${bool(s.front)}, ${bool(s.jump)}, ${bool(s.brk)}, ${bool(s.bed)}, ${bool(s.tour)}, ${s.apt ?? -1}, ${cstr(s.desc ?? '')} },`);
   }
   c.push('};');
 });

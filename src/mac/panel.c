@@ -16,6 +16,7 @@
 #include "../karna/drift.h"
 #include "../kort.h"
 #include "../ritintern.h"
+#include "../karna/tid.h"
 
 #define RAD 11            /* radhöjden */
 #define KANT 4
@@ -303,49 +304,6 @@ static void kortet(const Kort *k, int incident)
 	}
 	knapprad_slut();
 	block_slut(y0);
-}
-
-static void foljer(const PanelLage *L)
-{
-	short y0 = y;
-	char s[120];
-	if (L->hiss >= 0)
-	{
-		Hiss *e = &S.elevators[L->hiss];
-		{
-			Text t = Tx("F\232ljer hiss {0}", e->name);
-			titel(T_str(&t), 0x000080);
-		}
-		sprintf(s, "%s \245 %s kg \245 %d", vaning_et((int)floor(e->pos + 0.5)), taltext(jsround(cabinKg(e))), e->npass);
-		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x000000);
-		block_slut(y0);
-	}
-	else if (L->person >= 0)
-	{
-		Person *p = personById(L->person);
-		if (!p) return;
-		{
-			Text t = Tx("F\232ljer {0}", p->name);
-			titel(T_str(&t), 0x000080);
-		}
-		if (p->title) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->title), 0x404040);
-		if (p->why) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->why), 0x000000);
-		else if (p->task) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->task), 0x000000);
-		/* dagboken (pev): de senaste raderna */
-		{
-			int i;
-			for (i = 0; i < 6 && y < ph - 60; i++)
-			{
-				const Dagbok *d = dagbok_rad(L->person, i);
-				char rad[600];
-				if (!d) break;
-				snprintf(rad, sizeof(rad), "%s %s", klocka(d->h), T_str(&d->text));
-				stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x2a3f7a);
-			}
-		}
-		block_slut(y0);
-	}
-	(void)s;
 }
 
 /* Framkalla (trig i incui.js): incidenten bryter ut direkt */
@@ -801,6 +759,480 @@ static void lankar(void)
 	luft = (short)((PANEL_B - 2 * KANT - 4 - sum - 3 * 2) / 4);
 	if (luft > 14) luft = 14;
 	for (i = 0; i < 4; i++) { knapp(x, w[i] + luft, s[i], PK_VY, i + 1, vy == i + 1); x += w[i] + luft + 2; }
+}
+
+/* ---------- det man följer (carHtml och personHtml i hud.js) ---------- */
+extern const char *const FEL_TEXT[8];
+enum { HK_DRIFT, HK_SERVICE, HK_NODSANK, HK_FEL, HK_VARME, HK_LINA, HK_PANO };   /* PK_HISS: arg = hiss * 10 + HK_* */
+/* text på en färgad yta: mörk på ljust, vit på mörkt (PAL.on i pixpal.js) */
+static unsigned long ljus_text(unsigned long c)
+{
+	double l = 0.3 * ((c >> 16) & 255) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255);
+	return l > 140 ? 0x1a1a1a : 0xffffff;
+}
+static const char *pilt(int d) { return d > 0 ? "^" : "v"; }
+static void textrad(const Text *t, unsigned long c) { stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(t), c); }
+/* hissteknikern som har jobbet i hissen e, annars den första i huset (techOf/tech i service.js) */
+static Person *teknikern(Hiss *e, int *min)
+{
+	Person *any = 0;
+	int i;
+	*min = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->dead || p->role != ROLL_HISSTEKNIKER) continue;
+		if (p->job == e->id) { *min = 1; return p; }
+		if (!any) any = p;
+	}
+	return any;
+}
+/* hissens läge (stateLabel) */
+static const char *hisslage(Hiss *e, char *buf)
+{
+	if (e->mode == M_SNAPPED) return e->snap.ph == SN_FALL ? "FALLER! " : "LINBROTT ";
+	if (e->mode == M_BROKEN && e->hasFault && e->fault.cable) return "LINBYTE ";
+	if (e->mode == M_BROKEN) return "TRASIG ";
+	if (e->mode == M_SERVICE) return "SERVICE";
+	if (e->hold) return "TILL SERVICE";
+	if (e->hot) return "\205VERHETTAD ";
+	if (e->windLock) return "ST\200NGD \320 STORM ";
+	if (e->indep) return "OBEROENDE DRIFT ";
+	if (e->medicHold) return "V\200NTAR \320 AMBULANS ";
+	if (e->zoneLock) return "SP\200RRAD ";
+	if (e->sleep) return "NATTL\200GE ";
+	if (e->mode == M_RECALL) return "BRAND\201TERKALLAD";
+	if (e->mode == M_LOCKED) return "AVST\200NGD";
+	if (e->mode == M_RESCUE) return "N\205DS\200NKS";
+	if (e->mode == M_LIFT) return "FLYTTLASS ";
+	if (e->liftWant) return "-> FLYTTLASS";
+	if (e->mode == M_DEAD) return "UTRYMD";
+	if (!S.power) return "STR\205ML\205S";
+	if (e->off && e->state != H_MOVING && !e->npass) return "UR DRIFT";
+	if (e->state == H_DOORS) return e->doorPhase == D_OPENING ? "\205PPNAR" : e->doorPhase == D_CLOSING ? "ST\200NGER" : "LASTAR";
+	if (e->state == H_MOVING)
+	{
+		Text t = e->targetKind == T_PARK ? Tx("PARKERAR {0}", pilt(e->dir)) : Tx("\201KER {0}", pilt(e->dir));
+		strcpy(buf, T_str(&t));
+		return buf;
+	}
+	return "VILAR";
+}
+/* rutten (plannedRoute i sim.js): bilens anrop och hämtningarna, i färdriktningen först */
+static int planeradRutt(Hiss *e, int *ut)
+{
+	struct { int f, k; } it[96];
+	int n = 0, i, j, d = e->dir, m = 0, used[96];
+	if (e->mode == M_RECALL) { ut[0] = e->home; return 1; }
+	if (e->mode == M_RESCUE) { ut[0] = e->rescueTarget; return 1; }
+	if (e->mode == M_LIFT) { ut[0] = e->target != SAKNAS ? e->target : e->terraceF; return 1; }
+	for (i = 0; i < e->ncarCalls && n < 96; i++) { it[n].f = e->carCalls[i]; it[n].k = 0; n++; }
+	for (i = 0; i < e->npick && n < 96; i++) { it[n].f = e->pick[i].f; it[n].k = e->pick[i].d; n++; }
+	if (!n) { if (e->parkTarget != SAKNAS) { ut[0] = e->parkTarget; return 1; } return 0; }
+	if (!d)
+	{
+		int b = 0;
+		for (i = 1; i < n; i++) if (fabs(it[i].f - e->pos) < fabs(it[b].f - e->pos)) b = i;
+		d = it[b].f > e->pos + 1e-9 ? 1 : it[b].f < e->pos - 1e-9 ? -1 : it[b].k == 0 ? 1 : it[b].k;
+	}
+	/* först det som ligger åt hållet d (anrop eller hämtning åt d), närmast först; sedan resten, längst bort först */
+	for (i = 0; i < n; i++) used[i] = (it[i].f - e->pos) * d > -0.01 && (it[i].k == 0 || it[i].k == d);
+	for (j = 0; j < 2; j++)
+	{
+		int vald[96], nv = 0, a, b;
+		for (i = 0; i < n; i++) if (used[i] == !j) vald[nv++] = i;
+		for (a = 1; a < nv; a++) for (b = a; b > 0; b--)
+		{
+			int x = vald[b - 1], y2 = vald[b];
+			int fore = j == 0 ? (it[x].f - it[y2].f) * d > 0 : (it[y2].f - it[x].f) * d > 0;
+			if (!fore) break;
+			vald[b - 1] = y2; vald[b] = x;
+		}
+		for (a = 0; a < nv; a++) if (!m || ut[m - 1] != it[vald[a]].f) ut[m++] = it[vald[a]].f;
+	}
+	return m;
+}
+/* de som väntar på våningen f åt hållet d och har fått hissen e (pickersAt) */
+static int vantandeVid(Hiss *e, int f, int d, Person **ut, int max)
+{
+	int i, n = 0;
+	for (i = 0; i < S.npeople && n < max; i++)
+	{
+		Person *p = S.people[i];
+		if (p->assigned == e->id && (p->state == P_WAIT || p->state == P_TOQUEUE) && posOf(e, p->floor) == f && p->dir == d) ut[n++] = p;
+	}
+	return n;
+}
+static const char *folklista(Person **l, int n, char *buf)
+{
+	if (n > 2) { Text t = Tx("{0} st", taltext(n)); strcpy(buf, T_str(&t)); return buf; }
+	strcpy(buf, n ? l[0]->name : "");
+	if (n == 2) { strcat(buf, " & "); strcat(buf, l[1]->name); }
+	return buf;
+}
+/* varför hissen stannar på f (reasonAt) */
+static const char *orsak(Hiss *e, int f, int d, char *buf)
+{
+	Person *l[64];
+	char a[64], b[64], c[160];
+	int n = 0, i, nu, nb;
+	buf[0] = 0;
+	for (i = 0; i < e->npass && n < 64; i++) if (posOf(e, e->passengers[i]->dest) == f) l[n++] = e->passengers[i];
+	if (n) { Text t = Tx("{0} ska av", folklista(l, n, a)); strcpy(buf, T_str(&t)); }
+	nu = vantandeVid(e, f, d, l, 64);
+	if (nu) { Text t = Tx("h\212mtar {0} {1}", folklista(l, nu, b), pilt(d)); strcpy(c, T_str(&t)); }
+	else if ((nb = vantandeVid(e, f, -d, l, 64)) != 0) { Text t = Tx("v\212nder & h\212mtar {0} {1}", folklista(l, nb, b), pilt(-d)); strcpy(c, T_str(&t)); }
+	else c[0] = 0;
+	if (c[0]) { if (buf[0]) strcat(buf, " + "); strcat(buf, c); }
+	if (!buf[0]) strcpy(buf, "\320");
+	return buf;
+}
+/* linbrottet och linbytet (cableStatus) */
+static Text linstatus(Hiss *e)
+{
+	int min;
+	Person *t = teknikern(e, &min);
+	if (e->mode == M_SNAPPED)
+	{
+		Text who;
+		if (e->snap.ph == SN_FALL) return Tx("Korgen faller \320 f\214ngapparaten griper strax!");
+		if (e->snap.ph == SN_EVAC && min) return Tx("{0} tar ut folk genom takluckan till {1} \320 {2} ute, {3} kvar", t->name, vaning_et(e->snap.exitF), taltext(e->snap.out), taltext(e->npass));
+		who = min ? Tx("{0} \212r p\214 v\212g till {1}", t->name, vaning_et(e->snap.exitF)) : t ? Tx("Teknikern {0} g\232r klart ett annat jobb f\232rst", t->name)
+			: DEF(S.techCallAt) ? Tx("Hissjouren \212r larmad") : Tx("V\212ntar p\214 hissjouren{0}", S.fire.finns ? " (brand)" : "");
+		return Tx("{0} inst\212ngda i {1} s \341 {2}", taltext(e->npass), taltext(jsround(S.t - e->snap.t0)), T_in(who));
+	}
+	if (min && t->state == P_OFFICE)
+	{
+		double left = e->fault.need - t->workT;
+		char kvar[24];
+		if (left < 0) left = 0;
+		if (left < 1) sprintf(kvar, "%ld min", (long)(jsround(left * 60) > 1 ? jsround(left * 60) : 1)); else sprintf(kvar, "%s h", taltext1(left));
+		return Tx("{0} byter linor i schaktet ({1} %) \341 klar om ~{2} speltid", t->name, taltext(jsround(100 * (t->workT / e->fault.need < 1 ? t->workT / e->fault.need : 1))), kvar);
+	}
+	return min ? Tx("{0} \212r p\214 v\212g f\232r att byta linorna", t->name) : Tx("Linorna ska bytas \320 v\212ntar p\214 hissteknikern");
+}
+/* vad hissen gör och varför (whyText) */
+static Text varfor(Hiss *e)
+{
+	const char *svc = e->serviceAsap ? "Best\212lld service" : "Nattservice";
+	char buf[300];
+	if (e->zoneLock) return Tx("N\214r ingen v\214ning utanf\232r brandzonen \320 st\214r sp\212rrad p\214 {0} tills branden \212r sl\212ckt", vaning_et(e->minF));
+	if (e->mode == M_SNAPPED || (e->mode == M_BROKEN && e->hasFault && e->fault.cable)) return linstatus(e);
+	if (e->mode == M_BROKEN)
+	{
+		int min;
+		Person *t = teknikern(e, &min);
+		Text who;
+		if (!min) who = Tx("v\212ntar p\214 hisstekniker");
+		else if (t->state == P_OFFICE && t->floor == e->floor) who = Tx("{0} lagar den ({1} %)", t->name, taltext(jsround(100 * (t->workT / e->fault.need < 1 ? t->workT / e->fault.need : 1))));
+		else who = Tx("{0} \212r p\214 v\212g", t->name);
+		return Tx("Trasig p\214 {0}: {1} \341 {2}", vaning_et(e->floor), e->hasFault ? FEL_TEXT[e->fault.what & 7] : "", T_in(who));
+	}
+	if (e->mode == M_SERVICE) return Tx("{0} p\214 {1} \320 slitaget nollst\212lls", svc, vaning_et(e->home));
+	if (e->hold) { strcpy(buf, oversatt(svc)); gemener(buf); return Tx("Ska p\214 {0} \320 tar inga nya resen\212rer och k\232r hem till {1}", e->serviceAsap ? "best\212lld service" : "nattservice", vaning_et(e->home)); }
+	if (e->sleep) return Tx("Sover p\214 {0} f\232r att spara energi \320 vaknar om det bildas k\232", vaning_et((int)jsround(e->pos)));
+	if (e->hot) return Tx("Motorn \212r \232verhettad ({0} \241C) \320 k\232r klart sina passagerare men tar inga nya tills den har svalnat{1}", taltext(jsround(35 + e->heat * 65)), e->fan ? " \341 extrafl\212kten g\214r" : "");
+	if (e->windLock) return Tx("St\212ngd f\232r stormen \320 parkerar p\214 {0} tills det mojnar", vaning_et(e->home));
+	if (e->indep && !e->npass) return Tx("Oberoende drift (flyttdag): nyckelstyrd, svarar inte p\214 anrop \320 bara flyttgubbarna \214ker");
+	if (e->medicHold) return Tx("St\214r kvar p\214 {0} med ambulansens nyckel \320 v\212ntar p\214 personalen och b\214ren", vaning_et((int)jsround(e->pos)));
+	if (e->mode == M_RECALL) return Tx("Brand\214terkallning: k\232r direkt till {0} utan stopp och sl\212pper ut alla", vaning_et(e->home));
+	if (e->mode == M_LOCKED) return Tx("Avst\212ngd i {0} med \232ppna d\232rrar tills branden \212r sl\212ckt", vaning_et(e->home));
+	if (e->mode == M_LIFT) return Tx("Lastl\212ge: k\232r flyttlasset fr\214n takterrassen ner till entr\216n \320 tar inga resen\212rer");
+	if (e->liftWant) return Tx("K\232r klart sina resen\212rer och h\212mtar sedan ett flyttlass p\214 takterrassen");
+	if (e->mode == M_RESCUE) return Tx("Krypk\232r p\214 reservkraft till {0} f\232r att sl\212ppa ut {1} inst\212ngda", vaning_et(e->rescueTarget), taltext(e->npass));
+	if (e->mode == M_DEAD) return Tx("Utrymd \320 v\212ntar p\214 att str\232mmen ska komma tillbaka");
+	if (!S.power)
+	{
+		if (!e->npass) return Tx("St\214r still utan str\232m");
+		return Tx("St\214r still {0} \320 {1} inst\212ngda!", fabs(e->pos - jsround(e->pos)) > 0.05 ? "mellan v\214ningar" : T_in(Tx("p\214 {0}", vaning_et((int)jsround(e->pos)))), taltext(e->npass));
+	}
+	if (e->state == H_DOORS)
+	{
+		char delar[80], s[300];
+		Text a, b;
+		delar[0] = 0;
+		if (e->lastOff) { a = Tx("{0} av", taltext(e->lastOff)); strcpy(delar, T_str(&a)); }
+		if (e->lastOn) { b = Tx("{0} p\214", taltext(e->lastOn)); if (delar[0]) strcat(delar, ", "); strcat(delar, T_str(&b)); }
+		a = Tx("V\214n {0}: {1}", vaning_et(e->floor), delar[0] ? delar : oversatt("ingen av/p\214 \212n"));
+		strcpy(s, T_str(&a));
+		if (e->dir) { b = Tx(" \341 k\232r {0} h\212rn\212st", pilt(e->dir)); strcat(s, T_str(&b)); }
+		else strcat(s, oversatt(" \341 ingen riktning \320 f\232rsta passageraren best\212mmer"));
+		if (isFull(e))
+		{
+			if (slotsFull(e)) strcat(s, oversatt(" \341 FULLT!"));
+			else { b = Tx(" \341 FULL LAST ({0} %)", taltext(jsround(cabinKg(e) / e->ratedKg * 100))); strcat(s, T_str(&b)); }
+		}
+		return Tx("{0}", s);
+	}
+	if (e->state == H_MOVING && e->target != SAKNAS)
+	{
+		if (e->targetKind == T_HALT) return Tx("Inga m\214l {0} l\212ngre \320 bromsar vid {1}", pilt(e->dir), vaning_et(e->target));
+		if (isFull(e) && pickTotal(e)) return Tx("FULL LAST {0} % \320 passerar h\212mtningar, stannar bara f\232r avstigning ({1})", taltext(jsround(loadKg(e) / e->ratedKg * 100)), vaning_et(e->target));
+		if (e->targetKind == T_PARK) return Tx("Ledig \320 k\232r till parkering {0}", vaning_et(e->target));
+		return Tx("N\212sta stopp {0}: {1}", vaning_et(e->target), orsak(e, e->target, e->dir, buf));
+	}
+	if (e->off) return Tx("Ur drift \320 tar inga nya resen\212rer");
+	return Tx("Ledig vid {0} \320 v\212ntar p\214 uppdrag", vaning_et((int)jsround(e->pos)));
+}
+/* hissens zon (zoneText) */
+static Text zon(Hiss *e)
+{
+	const Hissdata *d = &hissdata[e->id];
+	if (d->deck2) return Tx("{0} <-> {1} nedre \341 {2} <-> {3} \232vre \341 dubbeld\212ck", vaning_et(d->minF), vaning_et(d->maxF), vaning_et(d->upper[0]), vaning_et(d->upper[d->nupper - 1]));
+	if (d->express) return Tx("{0} <-> {1} \341 express", vaning_et(d->minF), vaning_et(d->maxF));
+	if (d->facade) return Tx("{0} \341 panorama i glas", vaning_et(d->minF));
+	if (d->freight) { char kg[16]; sprintf(kg, "%ld", (long)jsround(d->ratedKg)); return Tx("{0}\320{1} \341 varuhiss {2} kg", vaning_et(d->minF), vaning_et(d->maxF), kg); }
+	return Tx("{0}\320{1} \341 {2} zon", vaning_et(d->minF), vaning_et(d->maxF), grupp_namn[d->grupp]);
+}
+static void hissknapp(const char *s, int id, int vad, int off)
+{
+	const char *t = oversatt(s);
+	short w = bredd(t, (int)strlen(t)) + 10;
+	if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+	if (off)
+	{
+		short y0 = y + 2, y1 = y + 15;
+		ruta(kx, y0, kx + w, y1, 0xc0c0c0); kant(kx, y0, kx + w, y1, 1);
+		skriv(kx + 5, y1 - 4, t, 0x808080);
+	}
+	else knapp(kx, w, t, PK_HISS, id * 10 + vad, 0);
+	kx += w + 3;
+}
+static void foljHiss(Hiss *e)
+{
+	short y0 = y;
+	char buf[400], lb[40];
+	int r[32], nr, i;
+	unsigned long c = hissdata[e->id].farg;
+	double kg = cabinKg(e), pct = kg / e->ratedKg;
+	/* rubriken i hissens färg: namnet, läget och våningen */
+	ruta(KANT, y, PANEL_B - KANT, ph, 0xc0c0c0);
+	ruta(KANT, y, PANEL_B - KANT, y + RAD + 3, c);
+	TextFace(bold);
+	skriv(KANT + 4, y + RAD, e->name, ljus_text(c));
+	skriv(PANEL_B - KANT - 6 - bredd(vaning_et((int)jsround(e->pos)), (int)strlen(vaning_et((int)jsround(e->pos)))), y + RAD, vaning_et((int)jsround(e->pos)), ljus_text(c));
+	TextFace(normal);
+	skriv(KANT + 30, y + RAD, oversatt_bild(hisslage(e, lb)), ljus_text(c));
+	y += RAD + 4;
+	{ Text t = zon(e); textrad(&t, 0x404040); }
+	/* lastmätaren */
+	ruta(KANT + 4, y + 2, PANEL_B - KANT - 4, y + RAD + 1, 0xffffff);
+	ruta(KANT + 4, y + 2, KANT + 4 + (short)((PANEL_B - 2 * KANT - 8) * (pct < 1 ? pct : 1)), y + RAD + 1, pct >= K_FULL_LOAD ? 0xff8c42 : blanda(c, 0xffffff, 0.45));
+	{
+		Text t = Tx("{0} kg ({1} %) \341 {2}/{3} \341 h\212mtar {4}", taltext(jsround(kg)), taltext(jsround(pct * 100)), taltext(e->npass), taltext(e->cap), taltext(pickTotal(e)));
+		skriv(KANT + 7, y + RAD - 1, T_str(&t), 0x000000);
+		y += RAD + 2;
+	}
+	nr = planeradRutt(e, r);
+	strcpy(buf, oversatt("Plan:")); strcat(buf, " ");
+	if (!nr) strcat(buf, "\320");
+	for (i = 0; i < nr && strlen(buf) < 300; i++) { if (i) strcat(buf, " > "); strcat(buf, vaning_et(r[i])); }
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x000000);
+	{ Text t = varfor(e); textrad(&t, 0x2a3f7a); }
+	/* ombord */
+	buf[0] = 0;
+	if (!e->npass) strcat(buf, "\320");
+	for (i = 0; i < e->npass && strlen(buf) < 340; i++)
+	{
+		Person *p = e->passengers[i];
+		if (i) strcat(buf, ", ");
+		strcat(buf, p->name); strcat(buf, ">"); strcat(buf, vaning_et(p->dest));
+		if (p->goal != p->dest && !p->viaStairs) { strcat(buf, "/"); strcat(buf, vaning_et(p->goal)); }
+	}
+	{
+		/* (mallen översätts utan listan, som annars kan bli längre än ett värde får vara) */
+		Text t = Tx("Ombord: {0}", "");
+		char rad[500];
+		snprintf(rad, sizeof(rad), "%s%s", T_str(&t), buf);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+	}
+	/* knapparna (carActs) */
+	knapprad_borja();
+	hissknapp(e->off ? "S\212tt i drift" : "Ta ur drift", e->id, HK_DRIFT, 0);
+	if (e->mode == M_NORMAL && !e->serviceAsap && !e->hold) hissknapp("Best\212ll service", e->id, HK_SERVICE, 0);
+	if (!S.power && e->mode == M_NORMAL && e->npass && !(e->state == H_DOORS && e->door >= 0.95)) { Text t = Tx("N\232ds\212nk ({0})", taltext(e->npass)); char nb[40]; strcpy(nb, T_str(&t)); hissknapp(nb, e->id, HK_NODSANK, 0); }
+	if (e->mode == M_NORMAL)
+	{
+		hissknapp("Hissfel", e->id, HK_FEL, 0);
+		hissknapp("Het motor", e->id, HK_VARME, e->hot);
+		if (e->facade) hissknapp("Fast p\214 fasaden", e->id, HK_PANO, e->panoNext || S.pano.finns);
+		else hissknapp("Linbrott", e->id, HK_LINA, e->snapNext);
+	}
+	knapprad_slut();
+	{
+		const char *kw;
+		char kwb[60];
+		Text t;
+		if (e->kw > 0.05) { t = Tx("drar {0} kW", taltext(jsround(e->kw))); strcpy(kwb, T_str(&t)); kw = kwb; }
+		else if (e->kw < -0.05) { t = Tx("\214termatar {0} kW", taltext(jsround(-e->kw))); strcpy(kwb, T_str(&t)); kw = kwb; }
+		else kw = e->state == H_MOVING ? "0 kW" : oversatt("vila");
+		t = Tx("{0} v\214n \341 {1} stopp \341 slitage {2} % \341 {3} \241C{4} \341 {5} \341 {6} kWh i dag", taltext(jsround(e->distance)), taltext(e->trips),
+			taltext(jsround(e->wear * 100)), taltext(jsround(35 + e->heat * 65)), e->fan ? " (fl\212kt)" : "", kw, taltext1(e->kwh));
+		textrad(&t, 0x606060);
+	}
+	block_slut(y0);
+}
+
+/* personens läge (stateInfo): etiketten för alla lägen */
+static const char *lagestext(Person *p, char *buf)
+{
+	const char *et;
+	if (p->dead) return "HAR G\201TT";
+	switch (p->state)
+	{
+	case P_TOQUEUE: return "G\201R TILL HISSARNA";
+	case P_WAIT: return p->mood == 2 ? "V\200NTAR \320 ARG!" : "V\200NTAR";
+	case P_BOARDING: { Text t = Tx("KLIVER P\201 {0}", p->car ? p->car->name : ""); strcpy(buf, T_str(&t)); return buf; }
+	case P_RIDE:
+	{
+		Hiss *e = p->car;
+		Text t = e && ((!S.power && e->mode == M_NORMAL) || (e->mode == M_BROKEN && e->hasFault && e->fault.trapped)) ? Tx("INST\200NGD I {0}!", e->name) : Tx("\201KER I {0}", e ? e->name : "");
+		strcpy(buf, T_str(&t)); return buf;
+	}
+	case P_EXITING: return "KLIVER AV";
+	case P_STAIRS: case P_INSTAIRS: return "TAR TRAPPAN";
+	case P_OFFICE: lage(p, &et); return et ? et : p->sleeping ? "SOVER" : "INNE";
+	case P_AWAY: return "BORTA";
+	case P_ASSEMBLY: return "UTE \320 \201TERSAMLING";
+	case P_INCAR: return "K\205R BIL";
+	case P_ROPE: return S.pano.finns && S.pano.setup == PH_LADDER ? "KL\200TTRAR NER" : "FIRAS NER";
+	}
+	return "?";
+}
+static const char *const ROLLNAMN[23] = { "", "Vaktm\212stare", "Natt-DJ p\214 Kanal 97", "Nattekniker p\214 Modemkungen", "Driftchef", "Bildproducent",
+	"Receptionist", "F\232nsterputsare", "Lastare p\214 Lyft & B\212r", "Vikarie fr\214n Kontorsservice", "Kv\212llsv\212rd", "V\212ktare", "St\212dare", "Bud",
+	"Hisstekniker", "Flyttgubbe p\214 Lyft & B\212r", "Ambulanssjukv\214rdare", "Arbetsledare p\214 hissjouren", "R\214nare i overall fr\214n \"Fasad & F\232nster AB\"",
+	"", "", "", "" };
+static const char *boendetyp(const char *t)
+{
+	if (!t) return "";
+	return !strcmp(t, "worker") ? "jobbar inne i stan" : !strcmp(t, "child") ? "g\214r i skolan" : !strcmp(t, "student") ? "pluggar"
+		: !strcmp(t, "pensioner") ? "pension\212r" : !strcmp(t, "vd") ? "VD med l\214nga dagar" : !strcmp(t, "artist") ? "konstn\212r \320 nattuggla" : "";
+}
+static void foljPerson(const PanelLage *L, Person *p)
+{
+	short y0 = y;
+	char buf[400], lb[64];
+	const char *et;
+	unsigned long c = lage(p, &et);
+	Text t;
+	{
+		Text h = Tx("F\232ljer {0}", p->name);
+		titel(T_str(&h), 0x000080);
+	}
+	/* vem: rollen och vikten */
+	if (p->crewId >= 0 || p->role == ROLL_ARBETSLEDARE || p->guide) t = Tx("{0}", p->title ? p->title : "");
+	else if (p->cast >= 0) t = Tx("* Stamg\212st \341 {0}", p->title ? p->title : "");
+	else if (p->tour) t = Tx("Turist p\214 Stadsturen");
+	else if (p->kind == SORT_EMP) t = Tx("Anst\212lld \341 {0} ({1}){2}", vaningsdata[p->home].namn, vaning_et(p->home), p->overtime ? " \341 jobbar \232ver" : "");
+	else if (p->kind == SORT_RES) t = Tx("Bor p\214 {0} ({1} l\212genhet) \341 {2}", vaning_et(p->home), p->apt ? "h\232ger" : "v\212nster", boendetyp(p->rtype));
+	else if (p->vip) t = Tx("VIP-bes\232k med helikopter ");
+	else if (p->role > 0 && p->role < 23 && ROLLNAMN[p->role][0]) t = Tx("{0}", ROLLNAMN[p->role]);
+	else t = Tx("Bes\232kare");
+	strcpy(buf, T_str(&t));
+	{
+		Text k = Tx(" \341 {0} kg{1}", taltext(jsround(p->kg)), p->cargo.kind ? T_in(Tx(" + {0} {1} kg", last_text(p), taltext(jsround(p->cargo.kg)))) : "");
+		strcat(buf, T_str(&k));
+	}
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x404040);
+	/* läget i sin färg */
+	{
+		const char *s = oversatt_bild(lagestext(p, lb));
+		short w = bredd(s, (int)strlen(s)) + 8;
+		ruta(KANT + 4, y + 2, KANT + 4 + w, y + RAD + 2, c);
+		skriv(KANT + 8, y + RAD, s, ljus_text(c));
+		y += RAD + 2;
+	}
+	/* syfte: varför och vart */
+	if (p->dead) t = Tx("Har l\212mnat huset");
+	else t = Tx("{0} -> v\214ning {1}{2}", p->why ? p->why : p->task ? p->task : "", vaning_et(p->goal),
+		p->goal != p->dest && p->state != P_OFFICE ? T_in(Tx(" (byter hiss p\214 {0})", vaning_et(p->dest))) : "");
+	snprintf(buf, sizeof(buf), "%s %s", oversatt("SYFTE"), T_str(&t));
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x000000);
+	/* läge och logik */
+	{
+		Text nu = Tx(""), logik = Tx("\320");
+		Hiss *e = p->assigned != SAKNAS ? &S.elevators[p->assigned] : 0;
+		switch (p->dead ? -1 : p->state)
+		{
+		case -1: nu = Tx("Ute ur huset"); break;
+		case P_TOQUEUE: nu = Tx("G\214r mot hissarna p\214 {0}", vaning_et(p->floor)); logik = Tx("F\214r en hiss tilldelad n\212r hen kommer fram"); break;
+		case P_WAIT:
+		{
+			Text a = Tx("V\212ntar p\214 {0} ({1} mot {2}) i {3}s", vaning_et(p->floor), pilt(p->dir), vaning_et(p->dest), taltext(jsround(S.t - p->waitStart)));
+			strcpy(buf, T_str(&a));
+			if (buttonsMode() && !p->vip)
+			{
+				if (p->fixAt) strcat(buf, oversatt(" \341 tryckte fel knapp"));
+				logik = e ? Tx("Styrsystemet ser bara {0} p\214 {1} \320 inte vart hen ska.{2}", pilt(p->dir), vaning_et(p->floor), T_in(Tx(" {0} tar anropet (~{1}s)", e->name, taltext(jsround(eta(e, p->floor, p->dir))))))
+					: Tx("Styrsystemet ser bara {0} p\214 {1} \320 inte vart hen ska.{2}", pilt(p->dir), vaning_et(p->floor), "");
+			}
+			else if (e)
+			{
+				Text b = Tx(" \341 {0} \212r h\212r om ~{1}s", e->name, taltext(jsround(eta(e, p->floor, p->dir))));
+				strcat(buf, T_str(&b));
+				logik = S.strategy == STRAT_NEAREST ? Tx("N\212rmaste hiss: {0} ({1} v\214n bort)", e->name, taltext(labs(jsround(e->pos - p->floor))))
+					: S.strategy == STRAT_RANDOM ? Tx("Slumpen valde {0}", e->name) : Tx("Kostnad h\212mtning+resa{0}: {1}", S.strategy == STRAT_ECO ? "+energi" : "", e->name);
+			}
+			else if (!liftsAvailable()) { strcat(buf, oversatt(" \341 hissarna g\214r inte")); logik = Tx("Tar trapporna om ~{0}s", taltext((long)(p->patience - (S.t - p->waitStart) > 0 ? ceil(p->patience - (S.t - p->waitStart)) : 0))); }
+			else { strcat(buf, oversatt(" \341 alla hissar fulla")); logik = Tx("V\212ntar p\214 att en hiss f\214r plats"); }
+			nu = Tx("{0}", buf);
+			break;
+		}
+		case P_BOARDING: nu = Tx("G\214r in i hiss {0}", p->car ? p->car->name : ""); logik = Tx("D\232rrarna h\214lls \232ppna tills hen \212r inne"); break;
+		case P_RIDE:
+		{
+			Hiss *h = p->car;
+			if (!h) break;
+			if (!S.power && h->mode == M_NORMAL) { nu = Tx("INST\200NGD i hiss {0} i {1}s", h->name, taltext(jsround(p->trapT))); logik = Tx("V\212ntar p\214 str\232m eller n\232ds\212nkning"); }
+			else
+			{
+				int r[32], nr = planeradRutt(h, r), i, idx = -1;
+				nu = Tx("I hiss {0} vid v\214ning {1} \341 \214kt {2}s", h->name, vaning_et((int)jsround(h->pos)), taltext(jsround(S.t - p->rideStart)));
+				buf[0] = 0;
+				for (i = 0; i < nr && strlen(buf) < 300; i++) { if (i) strcat(buf, " > "); strcat(buf, vaning_et(r[i])); if (r[i] == posOf(h, p->dest) && idx < 0) idx = i; }
+				logik = Tx("Rutt: {0} \341 {1}", buf, idx <= 0 ? "n\212sta stopp \212r m\214let" : idx == 1 ? "m\214let efter ett stopp" : T_in(Tx("m\214let efter {0} stopp", taltext(idx))));
+			}
+			break;
+		}
+		case P_EXITING: nu = Tx("Kliver av p\214 {0}", vaning_et(p->floor)); logik = p->spot && p->spot->desc ? Tx("P\214 v\212g: {0}", p->spot->desc) : Tx("P\214 v\212g ut genom entr\216n"); break;
+		case P_STAIRS: nu = Tx("G\214r mot trapphuset p\214 {0}", vaning_et(p->floor)); logik = Tx("Ska g\214 {0} v\214ningar till {1}", taltext(labs((long)(p->dest - p->floor))), vaning_et(p->dest)); break;
+		case P_INSTAIRS: nu = Tx("I trapphuset p\214 v\212g till {0}", vaning_et(p->dest)); logik = Tx("Framme om ~{0}s", taltext((long)ceil(p->timer > 0 ? p->timer : 0))); break;
+		case P_OFFICE:
+			if (p->sleeping && p->spot && p->spot->bed) nu = Tx("Sover i s\212ngen ({0}) ", vaning_et(p->floor));
+			else nu = Tx("{0} ({1})", p->spot && p->spot->desc && p->spot->desc[0] ? p->spot->desc : p->mover ? (p->loader ? "Lastar flyttbilen" : "St\212ller av lasset vid flyttbilen") : "Inne p\214 v\214ningen", vaningsdata[p->floor].kort);
+			logik = Tx("N\212sta beslut om ~{0}s", taltext(jsround(p->timer / activity_rate(hour()) > 0 ? p->timer / activity_rate(hour()) : 0)));
+			break;
+		case P_AWAY: nu = Tx("\200r inte i huset just nu"); break;
+		case P_INCAR: nu = Tx("K\232r in i garaget p\214 {0}", vaning_et(p->floor)); logik = Tx("Parkerar och g\214r sedan till hissarna"); break;
+		case P_ASSEMBLY: nu = Tx("V\212ntar p\214 \214tersamlingsplatsen"); logik = Tx("G\214r in igen n\212r branden \212r sl\212ckt"); break;
+		}
+		snprintf(buf, sizeof(buf), "%s %s", oversatt("L\200GE"), T_str(&nu));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x000000);
+		snprintf(buf, sizeof(buf), "%s %s", oversatt("LOGIK"), T_str(&logik));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x2a3f7a);
+	}
+	t = Tx("{0} resor \341 v\212ntat {1}s \341 \214kt {2}s{3}", taltext(p->trips), taltext(jsround(p->totalWait)), taltext(jsround(p->totalRide)), p->smoked ? " \341 fick r\232k" : "");
+	snprintf(buf, sizeof(buf), "%s %s", oversatt("IDAG"), T_str(&t));
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x404040);
+	/* dagboken (pev): de senaste raderna */
+	{
+		int i;
+		for (i = 0; i < 12 && y < ph - 60; i++)
+		{
+			const Dagbok *d = dagbok_rad(L->person, i);
+			char rad[600];
+			if (!d) break;
+			snprintf(rad, sizeof(rad), "%s %s", klocka(d->h), T_str(&d->text));
+			stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x2a3f7a);
+		}
+	}
+	block_slut(y0);
+}
+static void foljer(const PanelLage *L)
+{
+	if (L->hiss >= 0) foljHiss(&S.elevators[L->hiss]);
+	else if (L->person >= 0) { Person *p = personById(L->person); if (p) foljPerson(L, p); }
 }
 
 /* ---------- gårdagen (summary.js): dygnets betyg, siffror och händelser ---------- */

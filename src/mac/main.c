@@ -510,6 +510,15 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_PERSON) { manuellt(); folj_person = k->arg; }
 	else if (k->handling == PK_INST) { if (k->arg / 10 == 2) sprak_en = k->arg % 10; else act_installning(k->arg / 10, k->arg % 10); }
 	else if (k->handling == PK_GARDAGEN_VISA) panel_visa_gardagen();
+	else if (k->handling == PK_HISS)
+	{
+		static const int TYP[7] = { 0, 0, 0, INC_FAULT, INC_HEAT, INC_CABLE, INC_PANO };
+		int id = k->arg / 10, vad = k->arg % 10;
+		if (vad == 0) act_ur_drift(id);
+		else if (vad == 1) act_service(id);
+		else if (vad == 2) act_nodsank(id);
+		else logga("framkalla %d i hiss %d: %s", TYP[vad], id, act_framkalla_hiss(TYP[vad], id) ? "ja" : "g\214r inte nu");
+	}
 	panel_t = 0;
 }
 static void panel_nu(void)

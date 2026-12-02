@@ -179,7 +179,8 @@ void act_fest(int m);
 void act_pano(int how);
 void act_flyttvag(int r);
 void act_filtar(int on);
-void act_installning(int nyckel, int v);   /* setting: 0 = felknappar (0-2), 1 = underhåll (1 = natt, 0 = vid fel) */
+void act_installning(int nyckel, int v);
+int act_framkalla_hiss(int typ, int id);   /* trigger med mål: hissfel, het motor, linbrott, fasaden i hissen id */   /* setting: 0 = felknappar (0-2), 1 = underhåll (1 = natt, 0 = vid fel) */
 void act_blast(int c);
 int act_framkalla(int typ);
 int triggerPano(void);                    /* fasad.c */

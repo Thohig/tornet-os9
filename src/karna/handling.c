@@ -160,6 +160,20 @@ void act_blast(int c)
 	spelaren_valde("move", -1, -1, c == WIND_VARU ? Tx("Lasset vid luckan i varuhissen") : Tx("Lasset vid luckan v\212ntar"));
 }
 
+/* Framkalla i en viss hiss (carActs i hud.js: act('trigger', typ, hiss)) */
+int act_framkalla_hiss(int typ, int id)
+{
+	Hiss *e = bil(id);
+	if (!e) return 0;
+	switch (typ)
+	{
+	case INC_FAULT: return triggerFault(e);
+	case INC_HEAT: return triggerHeat(e);
+	case INC_CABLE: return triggerCable(e);
+	case INC_PANO: return triggerPano();
+	}
+	return 0;
+}
 /* Framkalla: incidenten bryter ut direkt (som act('trigger', typ) utan mål) – 0 om den inte går nu */
 int act_framkalla(int typ)
 {

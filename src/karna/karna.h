@@ -371,6 +371,7 @@ void makeElevator(Hiss *e, int i);
 void updateElevator(Hiss *e, double dt);
 void releaseCalls(Hiss *e);
 int posOf(Hiss *e, int f);
+const char *last_text(Person *p);   /* lastens namn (bara texterna) */
 int deckOf(Hiss *e, int f);
 int carCallsHas(Hiss *e, int f);
 void carCallsAdd(Hiss *e, int f);
