@@ -85,7 +85,7 @@ Under Releases finns de på en egen diskett, `Tornet-skarmslackare-<version>.dsk
 
 Skärmsläckaren startar inte när ett spel eller en film visas i helskärm, eller när QuickTime Player är öppen.
 Dimningen fungerar inte i UTM. Ta bort den genom att ta bort de tre programmen och *Tornet vakt prefs* i
-Preferences, och starta om. Hur den är byggd står i `docs/skarmslackare-plan.md`.
+Preferences, och starta om. Hur den är byggd står i `docs/skarmslackare.md`.
 
 ## Bygga och prova
 

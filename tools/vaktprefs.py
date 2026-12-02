@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gör skärmsläckarens inställningsfil "Tornet vakt prefs" som MacBinary, för prov innan panelen finns.
 
-Formatet är VaktPrefs i src/mac/vaktprefs.h (resursen 'TvPr' 128, version 1, big endian utan utfyllnad).
+Formatet är VaktPrefs i src/mac/skarmslackare/vaktprefs.h (resursen 'TvPr' 128, version 1, big endian utan utfyllnad).
 
     tools/vaktprefs.py ut.bin [--vanta 300] [--horn 0,0,0,0] [--dimning 0] [--dimniva 30] [--undantag TVOD,...]
 

@@ -1,5 +1,5 @@
 /*
- * Tornet vakt: inställningspanelen för skärmsläckaren (docs/skarmslackare-plan.md, steg 3).
+ * Tornet vakt: inställningspanelen för skärmsläckaren (docs/skarmslackare.md).
  *
  * Ett vanligt program av typen 'APPC' som ligger i Kontrollpaneler, som Mac OS 9:s egna kontrollpaneler. Ett fönster
  * (DLOG 128 i vaktpanel.r) med väntetiden, de fyra heta hörnen och dimningen. Varje ändring sparas genast i

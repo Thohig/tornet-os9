@@ -1,5 +1,5 @@
 /*
- * Tornet vakt: startar skärmsläckaren Tornet vila när ingen har rört datorn på en stund (docs/skarmslackare-plan.md).
+ * Tornet vakt: startar skärmsläckaren Tornet vila när ingen har rört datorn på en stund (docs/skarmslackare.md).
  *
  * Ett bakgrundsprogram (typ 'appe', SIZE onlyBackground) utan fönster och meny. Det dras till Systemmappen, hamnar i
  * Tillägg och startas vid varje start. Var tionde tick tittar det på musens läge, musknappen och tangentbordet
@@ -18,7 +18,7 @@
  * Dimning (DrawSprocket, DSpContext_FadeGamma på alla skärmar): när väntetiden har gått tonas skärmen ner under två
  * sekunder till den valda mörkerhalten. "Före Tornet" väntar sedan tio sekunder, tonar upp och startar Tornet vila;
  * "i stället för Tornet" stannar mörk. Aktivitet tonar upp genast. Ett "starta nu"-hörn startar Tornet vila utan
- * dimning. (Status/Control med cscGetGamma direkt mot skärmdrivrutinen hängde UTM, docs/egen-skarmslackare.md.)
+ * dimning. (Status/Control med cscGetGamma direkt mot skärmdrivrutinen hängde UTM, docs/skarmslackare.md.)
  *
  * Tornet vila avslutar sig själv vid mus eller tangent. Märker vakten aktivitet medan den fortfarande kör efter
  * två sekunder skickar den aevt/quit (reservavslut).

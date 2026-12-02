@@ -73,7 +73,7 @@ ls -l "$NAMN.bin" "$NAMN.hqx" "$NAMN.dsk"
 shasum -a 256 "$NAMN.bin" "$NAMN.hqx" "$NAMN.dsk" > "$NAMN.sha256"
 
 # ------------------------------------------------------------------
-# Skärmsläckaren (docs/skarmslackare-plan.md): de tre programmen och en Läs mig på en egen diskett, och varje
+# Skärmsläckaren (docs/skarmslackare.md): de tre programmen och en Läs mig på en egen diskett, och varje
 # program som BinHex. På Macen får de svenska namn: Tornet vakt (appe, till Tillägg), Tornet skärmsläckare
 # (APPC, till Kontrollpaneler) och Tornet vila. Hoppas över om skärmsläckaren inte är byggd.
 # ------------------------------------------------------------------
@@ -108,7 +108,7 @@ python3 "$ROT/tools/binhex.py" "$TMP2/panel.bin" "$UT/Tornet-skarmslackare-panel
 # disketten: namnen i Mac Roman (ä = 0x8A)
 SKIVA=$(printf 'Tornet sk\212rmsl\212ckare')
 LASMIG=$(printf 'L\212s mig')
-iconv -f UTF-8 -t MACROMAN "$ROT/src/mac/las-mig-skarmslackare.txt" | tr '\n' '\r' > "$TMP2/lasmig.txt"
+iconv -f UTF-8 -t MACROMAN "$ROT/src/mac/skarmslackare/las-mig.txt" | tr '\n' '\r' > "$TMP2/lasmig.txt"
 dd if=/dev/zero of="$TMP2/ra.dsk" bs=1024 count=1440 2>/dev/null
 HOME=$TMP2 hformat -l "$SKIVA" "$TMP2/ra.dsk" >/dev/null
 HOME=$TMP2 hcopy -m "$TMP2/vakt.bin" ":Tornet vakt" || { echo "skärmsläckaren får inte plats på en diskett" >&2; exit 1; }

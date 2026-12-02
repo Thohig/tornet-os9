@@ -58,7 +58,7 @@ target_link_libraries(Tornet m SpeechLib)
 
 # Tornet vila: skärmsläckaren (docs/skarmslackare.md). Samma kärna, ritning och regissör, ett tunnare skal.
 add_application(TornetVila
-    src/mac/vila.c
+    src/mac/skarmslackare/vila.c
     src/rita.c
     src/rita_liv.c
     src/rita_hall.c
@@ -67,7 +67,7 @@ add_application(TornetVila
     src/rita_text.c
     src/regi.c
     ${KARNA}
-    src/mac/vila.r
+    src/mac/skarmslackare/vila.r
     CREATOR "TrnV"
 )
 set_target_properties(TornetVila PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
@@ -76,9 +76,9 @@ target_link_libraries(TornetVila m MenusLib)
 
 # Tornet vakt: bakgrundsprogrammet som startar Tornet vila när ingen rört datorn.
 add_application(TornetVakt
-    src/mac/vakt.c
-    src/mac/vaktprefs.c
-    src/mac/vakt.r
+    src/mac/skarmslackare/vakt.c
+    src/mac/skarmslackare/vaktprefs.c
+    src/mac/skarmslackare/vakt.r
     TYPE "appe"
     CREATOR "TrnW"
 )
@@ -87,9 +87,9 @@ target_link_libraries(TornetVakt PowerMgrLib MenusLib DrawSprocketLib)
 
 # Inställningspanelen för skärmsläckaren: ett program av typen APPC i Kontrollpaneler.
 add_application(TornetVaktPanel
-    src/mac/vaktpanel.c
-    src/mac/vaktprefs.c
-    src/mac/vaktpanel.r
+    src/mac/skarmslackare/vaktpanel.c
+    src/mac/skarmslackare/vaktprefs.c
+    src/mac/skarmslackare/vaktpanel.r
     TYPE "APPC"
     CREATOR "TrnP"
 )

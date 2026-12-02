@@ -2,7 +2,7 @@
  * Tornet vila: Tornet som skärmsläckare (docs/skarmslackare.md).
  *
  * Samma simulering, ritning och regissör som Tornet, men ett tunnare skal än main.c: hela skärmen utan menyrad,
- * panel och markör, och regissören har alltid kameran (biografläget). Programmet startas av MacDim (eller för hand)
+ * panel och markör, och regissören har alltid kameran (biografläget). Programmet startas av Tornet vakt (eller för hand)
  * och avslutar sig vid Apple-händelsen quit, ett musklick, en tangent, när musen flyttas eller när en annan process
  * tar över. Inget ljud.
  *
@@ -35,7 +35,7 @@
 
 #include "rita.h"
 #include "karna/karna.h"
-#include "../regi.h"
+#include "regi.h"
 
 #define NADA 1.0      /* sekunder i början då klick och tangenter inte räknas (dubbelklicket som startade) */
 #define MUSGRANS 6    /* så många punkter får musen flytta sig innan programmet avslutas */
