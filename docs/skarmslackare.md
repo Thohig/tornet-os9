@@ -7,9 +7,10 @@ UTM eller på G4:an. Det som är belagt har en källa. Det som inte är belagt s
 ## Kort svar
 
 Ja, men inte i första hand som en After Dark-modul. Den säkraste vägen är ett eget litet program, **Tornet vila**.
-Det byggs av samma källfiler som Tornet med ett tunnare skal i stället för `src/mac/main.c`. Till det kommer en
-liten bakgrundsprocess som märker när ingen rört mus eller tangentbord och då startar Tornet vila. Arbetet blir
-ungefär 2–4 dagar. Proven på G4:an tillkommer.
+Det byggs av samma källfiler som Tornet med ett tunnare skal i stället för `src/mac/main.c`. Det som startar
+Tornet vila när ingen rört datorn är MacDim (freeware från Ibrium HB, 1999). MacDim kör vanliga program som moduler
+och avslutar dem med `aevt`/`quit`. MacDim följer inte med i repot; README hänvisar dit (se *Licens* nedan). En
+egen vakt behövs inte från början. Arbetet blir ungefär 1½–2½ dagar. Proven på G4:an tillkommer.
 
 ## 1. Vilka vägar finns i Mac OS 9.2?
 
@@ -244,7 +245,8 @@ Regissören klarar lägre takt eftersom den räknar i verkliga sekunder.
 
 | Väg | Insats | Risk |
 |---|---|---|
-| **A. Tornet vila och en vakt i bakgrunden** | skalet 1–2 dagar, vakten ½–1 dag, prov i UTM ½ dag; G4:an därtill | låg: allt är vanlig Toolbox som spelet redan använder, utom `GetLastActivity`, som har reservplan |
+| **A. Tornet vila, startad av MacDim** | skalet 1–2 dagar, prov i UTM ½ dag; G4:an därtill | låg: allt är vanlig Toolbox som spelet redan använder, och iDim visar att MacDim startar vanliga program |
+| A2. Tornet vila och en egen vakt | som A, plus vakten ½–1 dag | låg: `GetLastActivity` har en reservplan |
 | B. After Dark-modul (`'ADgm'` som accelererad PPC-resurs) | 1–2 veckor, utan garanti | hög: kräver lappad motor från tredje part, globala variabler i en kodresurs, 4 MB via `'sysz'` och DrawFrame i stället för egen klocka; obelagt om det går |
 | C. DarkSide | – | modulformatet är inte dokumenterat på nätet |
 
@@ -252,13 +254,37 @@ Rekommendationen är **A**, i den här ordningen:
 
 1. Tornet vila startad för hand: helskärm, regissören, avsluta vid mus eller tangent. När den fungerar i UTM är
    den redan användbar: dubbelklicka och gå därifrån.
-2. Vakten med `GetLastActivity`, provad i UTM. Byt till reservplanen om den inte fungerar. Ett alternativ är att
-   inte skriva någon vakt alls och låta MacDim (freeware) starta Tornet vila.
+2. MacDim i UTM: lägg in Tornet vila under programstart och kontrollera att den startar efter vald tid och avslutas
+   när musen rör sig. Ge Tornet vila en egen `'MDim' 400` med *Inhibit Drawing* och *Only PowerPC* (0x18), så att
+   MacDim inte dimmar ovanpå bilden. Det är fyra byte vi skriver själva, ingen kod från Ibrium.
 3. Mät farten på G4:an tillsammans med steg 7.
-4. Textskylten och ljudet om det finns lust.
+4. Textskylten och ljudet om det finns lust. En egen vakt (A2) bara om MacDim inte räcker.
+
+## 4. Licens: MacDim följer inte med i repot
+
+MacDims `Read Me!` (2.2.1, 1999) säger: "MacDim is FREEWARE! This means you may copy it freely, give it to your
+friends, put it on any CD-ROMs etc." och "You do not have to pay anything to use MacDim." Samtidigt står
+"Copyright © 1996-99 Ibrium HB. All rights reserved." Ibriums moduler är shareware ($5 styck).
+
+Alla får alltså använda MacDim och sprida oförändrade kopior. Men det är inte öppen källkod, och den får inte
+ändras. Texten säger inget om publika git-repon. Det här är en läsning av texten, ingen juridisk bedömning.
+
+Beslut (2026-12-02): MacDim och dess moduler läggs **inte** i tornet-os9-repot.
+
+- Repot ska bli publikt. Ett binärprogram från ett annat företag med "All rights reserved" gör det oklarare vad
+  som gäller för repot, och en binärfil i git blir kvar i historiken.
+- Det behövs inte. Tornet vila fungerar utan MacDim, och MacDim finns fritt att hämta:
+  [Info-Mac](https://mirrors.kalleboo.com/info-mac-browser.php?dir=app/ss) (`mac-dim-221.hqx`) och
+  [Macintosh Repository](https://www.macintoshrepository.org/6522-macdim-with-modules).
+- README får ett kort avsnitt *Som skärmsläckare*: hämta MacDim 2.2.1 där, lägg in Tornet vila under programstart
+  och välj tid.
+- Ska MacDim ändå med i en färdig utgåva (till exempel en diskavbild med allt i) frågar användaren Ibrium HB
+  (ibrium.se) om tillstånd att lägga med MacDim 2.2.1 oförändrad.
+
+Repot saknar en licensfil. Den behöver bestämmas innan repot blir publikt, oavsett MacDim.
 
 Väg B är bara värd att prova om skärmsläckaren absolut ska synas i After Darks lista. Då bör man börja med en
 pytteliten `'ADgm'` byggd som `Samples/WDEF` som fyller skärmen med en färg, för att se om den lappade motorn alls
 laddar en PowerPC-resurs, innan något av Tornet flyttas dit.
 
-Ingen prototyp är byggd. Skalet går inte att prova utan UTM, och UTM delas med andra sessioner just nu.
+Ingen prototyp är byggd än.
