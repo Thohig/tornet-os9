@@ -1,5 +1,21 @@
 #include "Menus.r"
 #include "Processes.r"
+#include "Finder.r"
+
+/* Programikonen: ICN#, icl8 och de andra i id 128 ritas av tools/ikon.py (src/mac/ikon.r). */
+data 'TrnT' (0, "Owner resource") {
+	$"0654 6F72 6E65 74"                                  /* "Tornet" */
+};
+
+resource 'FREF' (128) { 'APPL', 0, "" };
+
+resource 'BNDL' (128) {
+	'TrnT', 0,
+	{
+		'ICN#', { 0, 128 },
+		'FREF', { 0, 128 }
+	}
+};
 
 resource 'MBAR' (128) { { 128, 129, 130 } };
 
