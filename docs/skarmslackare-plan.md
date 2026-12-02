@@ -91,6 +91,22 @@ då, och nästa start gick bra, så orsaken är okänd. Det behöver provas någ
 - **Klart när:** inställningar som görs i panelen i UTM gäller direkt i vakten utan omstart (syns i vaktens logg), och
   *Prova* startar Tornet vila.
 
+**Läge 2026-12-02: steg 3 är byggt och provat i UTM** (`src/mac/vaktpanel.c`, `vaktpanel.r`, målet
+`TornetVaktPanel`, `APPC`/`TrnP`, 22 kB). Panelen öppnades via Finder (`osa`; `open` hittar den inte via skaparen
+förrän skrivbordsdatabasen känner den). Det fungerade:
+
+- Fönstret med Appearance-tema, popupmenyerna och Apple-menyn. `RegisterAppearanceClient` måste anropas före
+  `InitMenus`, annars ritades Apple-menyn inte.
+- *Starta vakten* startade vakten, statusraden blev "Vakten går." och knappen gråades ut.
+- Väntetiden och hörnen i popupmenyerna sparades, och vakten läste om filen direkt (`TrnW`/`prfs`).
+- *Prova* startade Tornet vila genom vakten (`TrnW`/`prov`). Hörnet uppe vänster, satt i panelen, startade den.
+- Reservavslutet slog först till för tidigt, eftersom klicket på *Prova* räknades som aktivitet. Nu räknas
+  aktivitet först när Tornet vila har kört i två sekunder.
+
+Inte sett än: hörnens etiketter som egna textrutor. Appearance kortade popuptitlarna ("Uppe"), så de är nu vanliga
+textrutor bredvid popupmenyerna. Det kontrolleras vid nästa provomgång. Inte heller provat: panelen i Kontrollpaneler
+efter att ha dragits till Systemmappen.
+
 ### 4. Dimning (½ dag, plus att någon ser det)
 
 - `DSpContext_FadeGamma(NULL, procent, NULL)` från DrawSprocket, och tillbaka till 100 vid aktivitet. Det görs av

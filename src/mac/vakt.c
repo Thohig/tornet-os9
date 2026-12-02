@@ -207,7 +207,7 @@ static pascal OSErr ae_prova(const AppleEvent *e, AppleEvent *r, long ref)
 int main(void)
 {
 	EventRecord ev;
-	unsigned long senast, nu, pm_forra = 0, logg_t, horn_t = 0, aktiv_t = 0;
+	unsigned long senast, nu, pm_forra = 0, logg_t, horn_t = 0, aktiv_t = 0, vila_t = 0;
 	Point mus, mus0;
 	KeyMap tang, tang0;
 	ActivityInfo ai;
@@ -255,8 +255,9 @@ int main(void)
 		/* medan Tornet vila kör: bara reservavslutet */
 		if (kor(SKAPARE_VILA, NULL))
 		{
-			if (!vilar) { vilar = 1; skickat = 0; aktiv_t = 0; logga("Tornet vila k\x9Ar"); }
-			if (aktivitet && !aktiv_t) aktiv_t = nu;
+			if (!vilar) { vilar = 1; skickat = 0; aktiv_t = 0; vila_t = nu; logga("Tornet vila k\x9Ar"); }
+			/* (aktivitet räknas först när Tornet vila har kört en stund: klicket på Prova är ingen väckning) */
+			if (aktivitet && !aktiv_t && nu - vila_t >= RESERV_TID) aktiv_t = nu;
 			if (aktiv_t && !skickat && nu - aktiv_t >= RESERV_TID)
 			{
 				err = avsluta_vila();

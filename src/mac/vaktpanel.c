@@ -152,7 +152,9 @@ static void status(void)
 	if (gar == vakt_gick) return;
 	vakt_gick = gar;
 	GetDialogItem(dlg, R_STATUS, &typ, &h, &r);
-	SetDialogItemText(h, gar ? "\pVakten g\x8Ar." : "\pVakten g\x8Ar inte. Den startar av sig sj\x8Alv om den ligger i Till\x8Agg.");
+	SetDialogItemText(h, gar ? "\pVakten g\x8Ar." : "\pVakten g\x8Ar inte.");
+	SetPortDialogPort(dlg);
+	InvalRect(&r);   /* (texten ritades annars inte om) */
 	HiliteControl(kontroll(R_STARTA), gar ? 255 : 0);
 }
 
@@ -206,13 +208,13 @@ int main(void)
 	short ruta;
 
 	InitGraf(&qd.thePort);
+	RegisterAppearanceClient();     /* (före InitMenus, annars ritades Apple-menyn inte) */
 	InitFonts();
 	InitWindows();
 	InitMenus();
 	TEInit();
 	InitDialogs(NULL);
 	InitCursor();
-	RegisterAppearanceClient();
 	AEInstallEventHandler(kCoreEventClass, kAEOpenApplication, NewAEEventHandlerUPP(ae_ok), 0, false);
 	AEInstallEventHandler(kCoreEventClass, kAEReopenApplication, NewAEEventHandlerUPP(ae_ok), 0, false);
 	AEInstallEventHandler(kCoreEventClass, kAEOpenDocuments, NewAEEventHandlerUPP(ae_ok), 0, false);
