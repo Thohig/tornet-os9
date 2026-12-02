@@ -40,8 +40,12 @@ const char *nedrakning(double sek)
 static void visa(Kort *k, int typ, long arg, Text t)
 {
 	if (!k || k->nvisa >= KORT_VISA) return;
-	k->visa[k->nvisa].typ = typ; k->visa[k->nvisa].arg = arg; k->visa[k->nvisa].t = t; k->nvisa++;
+	k->visa[k->nvisa].typ = typ; k->visa[k->nvisa].arg = arg; k->visa[k->nvisa].t = t; k->visa[k->nvisa].tips.mall = 0; k->nvisa++;
 }
+/* verktygstipset till visa-knappen som just lades till (ikon(…, hint) i incui.js) */
+static void visa_tips(Kort *k, Text t) { if (k && k->nvisa) k->visa[k->nvisa - 1].tips = t; }
+/* namnet och verktygstipset på knappen som visar k->hiss eller k->vaning */
+static void visa_namn(Kort *k, Text namn, Text t) { if (k) { k->vnamn = namn; k->vtips = t; } }
 static int bankvaning(void)
 {
 	int f;
@@ -79,6 +83,7 @@ static void brand(void)
 	k = nytt("fire", 1, Tx("Brand p\214 v\214ning {0}", vaning_et(S.fire.floor)));
 	if (!k) return;
 	k->vaning = S.fire.floor;
+	visa_namn(k, Tx("Visa v\214ningen"), Tx("Kameran g\214r till v\214ningen som brinner"));
 	rad(k, Tx("{0}. V\214ning {1}\320{2} utryms.", T_str(&status), vaning_et(S.fire.floor - 1), vaning_et(V_TOP)));
 	extra[0] = 0;
 	if (ute) { Text x = Tx(" \341 P\214 \214tersamlingsplatsen: {0}", taltext(ute)); strcpy(extra, T_str(&x)); }
@@ -211,6 +216,7 @@ static void kuppVantar(void)
 	k = nytt("heistwait", 0, Tx("En sk\214pbil k\232r runt kvarteret"));
 	if (!k) return;
 	k->vaning = V_DOCK;
+	visa_namn(k, Tx("Visa lastkajen"), Tx("Kameran g\214r till lastkajen"));
 	rad(k, Tx("Fem m\212n i overall fr\214n {0} v\212ntar {1}. Sedan backar de in vid lastkajen.", "Fasad & F\232nster AB", heistBlock()));
 }
 static void kupp(void)
@@ -240,7 +246,7 @@ static void kupp(void)
 	knapp(k, GK_KUPP, KH_TAK, Tx("In via taket"), S.heist.plan == KP_TAK, !S.heist.police); varfor(k, Tx("Polishelikoptern p\214 taket \320 ingen flykt den v\212gen"));
 	knapp(k, GK_KUPP, KH_STORM, Tx("G\214 in nu!"), 0, !S.heist.police); varfor(k, Tx("Insatsstyrkan g\214r in direkt"));
 	knapp(k, GK_KUPP, KH_STOP, Tx("Stoppa t\214get"), S.heist.trainStop, !S.heist.police || S.heist.trainStop); varfor(k, Tx("Tunnelbanan stannar i tunneln \320 ingen flykt den v\212gen"));
-	visa(k, KV_VANING, bankvaning(), Tx("Visa valvet"));
+	visa(k, KV_VANING, bankvaning(), Tx("Visa valvet")); visa_tips(k, Tx("Kameran visar banken"));
 	if (hero) visa(k, KV_PERSON, hero->id, Tx("F\232lj {0}", hero->name));
 	k->tips = Tx("G\212nget flyr med sk\214pbilen, en helikopter p\214 taket eller tunnelbanan \320 den v\212g som inte \212r sp\212rrad. Ingen skjuter och ingen d\232r.");
 }
@@ -325,12 +331,12 @@ static void lacka(void)
 	k = nytt("leak", !S.leak.shut, Tx("Vattenl\212cka p\214 {0}", vaning_et(S.leak.src)));
 	if (!k) return;
 	rad(k, Tx("Ett r\232r har spruckit{0}. Bl\232tt: {1}. Hissar i bl\232ta schakt: {2}.{3} {4}", "", wet, bilar, S.leak.nshorts ? T_in(Tx(" Kortslutna: {0}.", korta)) : "", T_in(status)));
-	visa(k, KV_VANING, S.leak.src, Tx("Visa l\212ckan"));
+	visa(k, KV_VANING, S.leak.src, Tx("Visa l\212ckan")); visa_tips(k, Tx("Kameran visar v\214ningen d\212r r\232ret sprack"));
 	if (S.leak.shut) { k->tips = Tx("Hissarna k\232r som vanligt igen."); return; }
 	k->fraga = Tx("Ska hissarna i de bl\232ta schakten k\232ra?");
 	knapp(k, GK_LACKA, LK_STOP, Tx("Stoppa de bl\232ta hissarna"), S.leak.mode == LK_STOP, 0); varfor(k, Tx("De tas ur drift tills kranen \212r st\212ngd \320 s\212kert, men k\232erna v\212xer och fler tar trappan"));
 	knapp(k, GK_LACKA, LK_RUN, Tx("K\232r vidare"), S.leak.mode == LK_RUN, 0); varfor(k, Tx("B\212ttre fl\232de \320 men vattnet kan kortsluta styrningen och ge ett riktigt hissfel"));
-	visa(k, KV_VANING, V_DOCK, Tx("Visa pannrummet"));
+	visa(k, KV_VANING, V_DOCK, Tx("Visa pannrummet")); visa_tips(k, Tx("Kameran visar pannrummet d\212r huvudkranen sitter"));
 	k->tips = Tx("Vattnet rinner en v\214ning ned\214t var {0}:e sekund tills huvudkranen \212r st\212ngd. Det \212r halt p\214 de bl\232ta golven.", "24");
 }
 
@@ -356,6 +362,7 @@ static void tunnel(void)
 	k = nytt("tunnel", 1, Tx("T\214get st\214r i tunneln"));
 	if (!k) return;
 	k->vaning = V_STATION;
+	visa_namn(k, Tx("Visa perrongen"), Tx("Kameran g\214r ner till perrongen"));
 	rad(k, Tx("Signalfel \320 inga t\214g kommer p\214 en stund. P\214 perrongen: {0}.{1}", taltext(pa_perrongen()),
 		S.tunnel.mode == TU_BUS ? T_in(Tx(" Ers\212ttningsbussarna har tagit {0} upp genom huset.", taltext(S.tunnel.bussed)))
 		: S.tunnel.gaveUp ? T_in(Tx(" {0} har tr\232ttnat och g\214tt upp till gatan.", taltext(S.tunnel.gaveUp))) : ""));
@@ -394,6 +401,7 @@ static void fest(void)
 	k = nytt("party", S.party.ph == PF_ON && S.party.mode == PF_INGEN, Tx("Firmafest hos {0}", vaningsdata[S.party.f].namn));
 	if (!k) return;
 	k->vaning = S.party.f;
+	visa_namn(k, Tx("Visa festen"), Tx("Kameran g\214r till festv\214ningen"));
 	if (S.party.ph == PF_ON) rad(k, Tx("{0} av {1} g\212ster \212r framme{2}.", taltext(framme), taltext(S.party.nguests), S.party.caked ? " och t\214rtan har kommit" : " \320 t\214rtan \212r p\214 v\212g i varuhissen"));
 	else rad(k, Tx("Festen \212r slut \320 g\212sterna g\214r tillbaka med ballongerna."));
 	if (S.party.stuck) rad(k, Tx("Ballongerna har fastnat i d\232rrarna {0} g\214nger{1}.", taltext(S.party.stuck), S.party.popped ? T_in(Tx(" ({0} sm\212llde)", taltext(S.party.popped))) : ""));
@@ -419,6 +427,7 @@ static void rulltrappa(void)
 	k = nytt("rulltrappa", 1, Tx("Rulltrappan har stannat"));
 	if (!k) return;
 	k->vaning = V_LOBBY;
+	visa_namn(k, Tx("Visa rulltrappan"), Tx("Kameran visar entr\216n och rulltrappan"));
 	rad(k, S.rulltrappa.stumbled ? Tx("N\232dstoppet l\232ste ut \320 {0} snubblade till.", taltext(S.rulltrappa.stumbled)) : Tx("N\232dstoppet l\232ste ut."));
 	if (nu.mall && nu.mall[0]) rad(k, nu);
 	rad(k, status);

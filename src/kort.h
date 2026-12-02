@@ -17,8 +17,9 @@ typedef struct {
 	struct { Text t, why; int g, arg, on, off; } knapp[6];   /* spelarens val: g = GK_*, on = valt, off = går inte, why = verktygstipset */
 	int nknapp;
 	int hiss, vaning;      /* vad kameran kan visa (-1 = inget) */
+	Text vnamn, vtips;     /* den knappens namn (annars "Visa hissen" eller "Visa våningen") och verktygstips */
 	Text tips;             /* förklaringen under knapparna (hint) */
-	struct { Text t; int typ; long arg; } visa[3];   /* knappar som visar något: KV_* */
+	struct { Text t, tips; int typ; long arg; } visa[3];   /* knappar som visar något: KV_*, tips = verktygstipset */
 	int nvisa;
 } Kort;
 
