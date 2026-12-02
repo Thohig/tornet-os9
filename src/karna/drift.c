@@ -101,6 +101,8 @@ enum { FEL_DORR, FEL_MOTOR, FEL_KORT, FEL_NIVA, FEL_BROMS, FEL_VAJER, FEL_VAJER_
 static const double FEL_NEED[7][2] = { { 10, 16 }, { 18, 26 }, { 6, 10 }, { 12, 18 }, { 16, 24 }, { 14, 20 }, { 14, 20 } };
 const char *const FEL_TEXT[8] = { "d\232rrfel \320 d\232rrarna g\214r inte att st\212nga", "motorn \232verhettad", "styrkortet h\212nger sig",
 	"niv\214fel \320 korgen stannar oj\212mnt", "bromsen k\212rvar", "vajerlarm", "vajerlarm \320 linorna slog i schaktet i stormen", "linbrott" };
+/* felets text (fault.what i JS): panoramahissens hydraulventil har ingen plats i FEL_TEXT */
+static const char *felText(Hiss *e) { return e->fault.what >= 0 ? FEL_TEXT[e->fault.what] : "hydraulventilen har l\214st sig \320 korgen h\212nger fast p\214 fasaden"; }
 #define FAULT_K 0.034
 #define TRAP_CHANCE 0.45
 
@@ -288,7 +290,7 @@ static void cableDown(Hiss *e, Person *t)
 	e->ncarCalls = 0; e->parkTarget = SAKNAS;
 	S.stats.faults++;
 	if (e->snap.n) logg(LOGG_ALERT, e->id, -1, "Alla {0} ute ur {1} efter {2} s \320 hissen st\212ngs av medan linorna byts", taltext(e->snap.n), e->name, taltext(jsround(S.t - t0)));
-	if (t) { t->workT = 0; t->task = "Byter b\212rlinor"; pev(t, "Alla \212r ute \320 nu ska nya linor in i schaktet p\214 {0}", e->name); }
+	if (t) { t->workT = 0; folk_task(t, T_in(Tx("Byter b\212rlinor i hiss {0}", e->name))); pev(t, "Alla \212r ute \320 nu ska nya linor in i schaktet p\214 {0}", e->name); }
 	rebuildPicks();
 }
 
@@ -527,7 +529,7 @@ void techNextPublic(Person *p, Nasta *n)
 {
 	Hiss *e;
 	int k;
-	if (p->offDuty) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	if (p->offDuty) { n->ok = 1; n->f = p->exitFloor; n->why = "Kollegan tar \232ver \320 g\214r hem och vilar"; n->leaving = -1; return; }
 	if (p->job != SAKNAS)
 	{
 		e = &S.elevators[p->job];
@@ -542,10 +544,11 @@ void techNextPublic(Person *p, Nasta *n)
 		p->job = SAKNAS;
 	}
 	e = chooseJob(p);
-	if (!e) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	if (!e) { n->ok = 1; n->f = p->exitFloor; n->why = p->extra ? "K\232n \212r tom \320 \214ker hem igen" : "Inga fler hissjobb \320 \214ker hem"; n->leaving = -1; return; }
 	p->job = e->id; e->techId = p->id; p->workT = e->hasFault && e->fault.harDone && e->fault.done ? e->fault.done : 0;
-	if (e->mode == M_SNAPPED) p->task = "R\212ddar inst\212ngda";
-	else if (e->mode == M_BROKEN) p->task = e->fault.cable ? "Byter b\212rlinor" : "Lagar";
+	if (e->mode == M_SNAPPED) folk_task(p, T_in(Tx("R\212ddar {0} inst\212ngda ur hiss {1} (linbrott)", taltext(e->npass), e->name)));
+	else if (e->mode == M_BROKEN)
+		folk_task(p, e->fault.cable ? T_in(Tx("Byter b\212rlinor i hiss {0}", e->name)) : T_in(Tx("Lagar hiss {0}: {1}", e->name, felText(e))));
 	else
 	{
 		e->hold = 1;
@@ -559,7 +562,8 @@ void techNextPublic(Person *p, Nasta *n)
 				break;
 			}
 		}
-		p->task = "Service";
+		folk_task(p, e->serviceAsap ? T_in(Tx("Niv\214justering och service p\214 hiss {0}", e->name))
+			: T_in(Tx("Nattservice p\214 hiss {0} (slitage {1} %)", e->name, taltext(jsround(e->wear * 100)))));
 		logg(LOGG_ALERT, e->id, -1, "{0} tas ur trafik f\232r {1} \320 k\232r hem till {2}", e->name, e->serviceAsap ? "best\212lld service" : "nattservice", vaning_et(e->home));
 		rerouteStranded();
 	}
@@ -578,8 +582,10 @@ void foremanFor(Hiss *e, double at)
 void foremanNextPublic(Person *p, Nasta *n)
 {
 	Hiss *e = &S.elevators[(int)p->watch];
-	if (e->mode != M_SNAPPED && e->mode != M_BROKEN) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
-	n->ok = 1; n->f = jobFloor(e); n->why = 0; n->leaving = 0;
+	if (e->mode != M_SNAPPED && e->mode != M_BROKEN) { n->ok = 1; n->f = p->exitFloor; n->why = T_in(Tx("{0} g\214r igen \320 \214ker tillbaka till jouren", e->name)); n->leaving = -1; return; }
+	folk_task(p, e->mode == M_SNAPPED ? T_in(Tx("Inspekterar linbrottet i {0}", e->name)) : T_in(Tx("Ser till att {0} blir lagad", e->name)));
+	/* (i JS med gemener: `Hissjouren: ${p.task.toLowerCase()}`) */
+	n->ok = 1; n->f = jobFloor(e); n->why = T_in(Tx("Hissjouren: {0}", p->task)); n->leaving = 0;
 }
 static void foremanTick(void)
 {

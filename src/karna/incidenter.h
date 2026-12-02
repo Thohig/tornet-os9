@@ -207,7 +207,8 @@ int setPanicMode(int mode);
 int setPartyMode(int mode);
 int setGondolaHow(int how);
 
-/* personal.c (crew.js): vaktmästarens uppdrag */
+/* personal.c (crew.js): vaktmästarens uppdrag; desc = vad hen gör på platsen (DESC_*, 0 = uppdragets vanliga) */
+enum { DESC_HATCH = 1, DESC_CRANK = 2 };   /* (gondolen: lastluckan eller veven, dutyDesc i gondola.js) */
 int onDuty(Person *p, int kind);
 Person *callJanitor(int kind, int f, double x, int desc);
 void moveDuty(Person *p, int f, int desc);

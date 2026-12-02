@@ -255,7 +255,7 @@ static void routine(Person *p, const char *type)
 		p->wake = s_rand(L, 8.3, 9); p->sleepAt = s_rand(L, 25.5, 27.5);
 		a = s_rand(L, 9.3, 10.5); b = s_rand(L, 15.5, 17); c = s_rand(L, 21, 22); d = s_rand(L, 24, 25.5);
 		steg(p, a, GO_OUT, "Till f\232rel\212sningen"); steg(p, b, GO_HOME, "Hem fr\214n skolan");
-		steg(p, c, GO_OUT, "Ut och festar"); steg(p, d, GO_HOME, "Hem fr\214n festen");
+		steg(p, c, GO_OUT, "Ut och festar"); steg(p, d, GO_HOME, "Hem fr\214n festen (tyst i hissen \311)");
 	}
 	else if (strcmp(type, "pensioner") == 0)
 	{

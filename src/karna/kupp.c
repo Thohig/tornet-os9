@@ -143,7 +143,7 @@ void robberNext(Person *p, Nasta *n)
 	NASTA_INGEN(n);
 	if (!S.heist.finns || S.heist.ph == KU_DONE)
 	{
-		n->ok = 1; n->why = 0; n->leaving = 1;
+		n->ok = 1; n->why = p->caught ? "Gripen \320 leds ut till polisbilen" : "H\212rifr\214n \320 fort!"; n->leaving = 1;
 		n->f = p->caught ? V_LOBBY : p->exitFloor;
 	}
 }
@@ -152,7 +152,8 @@ const Plats *heistSpot(Person *p, int f)
 	int j = jobOf(p), i = gangIndex(p);
 	double x = K_DOOR_X + (j == J_BORR && f == BANK ? 22 + i * 22 : j == J_LEDARE && f == V_CONTROL ? 70 : j == J_VAKT && f == V_CAFE ? 30
 		: j == J_BIL && f == V_DOCK ? 120 : 40 + i * 18);
-	return folk_egen(p, x, PLATS_STAND, j == J_BORR ? -1 : 1, SYNS_HALL);
+	folk_egen(p, x, PLATS_STAND, j == J_BORR ? -1 : 1, SYNS_HALL);
+	return folk_desc(p, p->caught ? "Gripen \320 v\212ntar p\214 polisen" : f == postOf(j) ? GANG[i < 0 ? 0 : i].task : "Smyger med bytet");
 }
 
 static void hijack(int on) { int k; for (k = 0; k < HISSAR; k++) if (!S.elevators[k].freight) S.elevators[k].hijack = (char)on; }
@@ -181,7 +182,7 @@ int hostageNext(Person *p, Nasta *n)
 	if (!heistOn()) { p->hostage = 0; return 0; }
 	NASTA_INGEN(n);
 	if (p->floor == V_CAFE) return 1;
-	n->ok = 1; n->f = V_CAFE; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = V_CAFE; n->why = "R\214narna samlar alla i Sky Caf\216"; n->leaving = 0;
 	return 1;
 }
 static void newcomers(void)
@@ -406,7 +407,7 @@ static void talk(void)
 	case 0: if (nh) sag(host[n % nh], HOST[n % 5]); break;
 	case 1: if (guard) sag(guard, VAKT[n % 3]); break;
 	case 2: if (dj) sag(dj, DJ[n % 3]); break;
-	case 3: if (S.heist.drill > 0 && S.heist.ph == KU_HOLD && robber(J_BORR)) sag(robber(J_BORR), S.t < S.heist.drillOff ? "Vem drog ur sladden?!" : "Snart igenom!"); break;
+	case 3: if (S.heist.drill > 0 && S.heist.ph == KU_HOLD && robber(J_BORR)) { if (S.t < S.heist.drillOff) sag(robber(J_BORR), "Vem drog ur sladden?!"); else speak_v(robber(J_BORR), "{0} % \320 snart igenom!", taltext(jsround(S.heist.drill * 100))); } break;
 	}
 }
 

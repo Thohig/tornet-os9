@@ -81,7 +81,7 @@ static void runSched(Schemapost *ev)
 	case SK_VAKTARE: spawnStaff(ROLL_VAKTARE, 0); break;
 	case SK_NATTEKNIKER: spawnStaff(ROLL_NATTEKNIKER, 0); break;
 	case SK_PIZZA: spawnPizza(); break;
-	case SK_SERVERLARM: spawnVisitor(V_LOBBY, -30, floorWithTag(TAG_SERVER), "Akut serverlarm"); break;
+	case SK_SERVERLARM: spawnVisitor(V_LOBBY, -30, floorWithTag(TAG_SERVER), "Akut serverlarm \320 ringde in fr\214n jouren"); break;
 	case SK_STAMGAST: spawnCast(ev->arg); break;
 	case SK_PERSONAL: spawnCrew(ev->arg, 0, V_LOBBY); break;
 	}
@@ -259,7 +259,19 @@ void step(double dt)
 	vipLockTick();
 	for (k = 0; k < HISSAR; k++) updateElevator(&S.elevators[k], dt);
 	serviceTick(dt);
-	if (S.strategy == STRAT_PEAK) S.peakMode = trafficMode(hour()); else S.peakMode = RUSH_INGEN;
+	if (S.strategy == STRAT_PEAK)
+	{
+		int m = trafficMode(hour());
+		if (m != S.peakMode)
+		{
+			/* (loggen när läget byts, som i sim.js; påverkar inte simuleringen) */
+			S.peakMode = m;
+			logg(LOGG_PARK, -1, -1, m == RUSH_UPP ? "Rusningsl\212ge UPP: lediga hissar k\232r direkt till entr\216n och v\212ntar p\214 fler"
+				: m == RUSH_NED ? "Rusningsl\212ge NED: lediga hissar v\212ntar h\232gst upp i sina zoner"
+				: m == RUSH_LUNCH ? "Rusningsl\212ge LUNCH: hissarna sprids ut \232ver huset" : "Rusningsl\212get av \320 j\212mn trafik");
+		}
+	}
+	else S.peakMode = RUSH_INGEN;
 	if ((costBased() || buttonsMode()) && S.power && !crashed())
 	{
 		S.reoptT -= dt;

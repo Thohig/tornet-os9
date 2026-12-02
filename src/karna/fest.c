@@ -77,7 +77,7 @@ int startParty(void)
 		Person *p = inv[idx[i]];
 		S.party.guests[S.party.nguests++] = p->id;
 		p->party = 1; p->partyBag = p->cargo; p->harPartyBag = 1; p->cargo.kind = LAST_BALLONGER; p->cargo.kg = 1; p->cargo.figur = 0;
-		setTripDefault(p, f, 0);
+		setTripDefault(p, f, T_in(Tx("Firmafest hos {0} \320 med ballonger", vaningsdata[f].namn)));
 		pev(p, "Bjuden p\214 firmafest hos {0}! Tar med ballonger", vaningsdata[f].namn);
 	}
 	/* tårtan kommer med bud genom entrén – den väger för mycket för en vanlig hiss */
@@ -111,7 +111,7 @@ int partyNext(Person *p, Nasta *n)
 {
 	if (!p->party || !S.party.finns || S.party.ph != PF_ON) return 0;
 	if (p->floor == S.party.f) { NASTA_INGEN(n); return 1; }
-	n->ok = 1; n->f = S.party.f; n->why = 0; n->leaving = -1;
+	n->ok = 1; n->f = S.party.f; n->why = T_in(Tx("Firmafest hos {0}", vaningsdata[S.party.f].namn)); n->leaving = -1;
 	return 1;
 }
 /* framme: gästen minglar, budet lämnar tårtan, och ballongerna följer med hem (1 = timern är satt) */

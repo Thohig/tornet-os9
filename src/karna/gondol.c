@@ -22,7 +22,6 @@ void gondol_init(void) { if (!GO_) GO_ = strom("gondolen"); }
 #define WIND_STOP 0.45
 #define PARK_Y (K_FLOOR_Y(V_TOP) + 34)
 #define TERRACE_Y K_FLOOR_Y(V_SEAM_F)
-enum { DESC_HATCH = 1, DESC_CRANK = 2 };
 
 
 static Person *cleanerPerson(void)
@@ -90,9 +89,9 @@ int setGondolaHow(int how)
 /* räddarens nästa beslut: upp på taket, hem när Hasse är nere */
 void gondolaCrewNext(Person *p, Nasta *n)
 {
-	if (!S.gondola.finns || S.gondola.ph == GO_DONE || S.gondola.how != GO_ROPE) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
+	if (!S.gondola.finns || S.gondola.ph == GO_DONE || S.gondola.how != GO_ROPE) { n->ok = 1; n->f = p->exitFloor; n->why = "F\232nsterputsaren \212r nere \320 tillbaka till r\212ddningsbilen"; n->leaving = -1; return; }
 	if (inFireZone(V_ROOF) || p->floor == V_ROOF) { NASTA_INGEN(n); return; }
-	n->ok = 1; n->f = V_ROOF; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = V_ROOF; n->why = "R\212ddningstj\212nsten: upp p\214 taket med repet"; n->leaving = 0;
 }
 
 static void spawnRescuer(int i)
@@ -124,6 +123,7 @@ static void finish(Person *h, int how)
 	releaseSpot(h);
 	h->floor = to; h->offDuty = 1; h->state = P_OFFICE; h->x = K_INNER_X1 - 30; h->timer = 1;
 	folk_egen(h, K_INNER_X1 - 30, PLATS_STAND, -1, SYNS_HALL);
+	folk_desc(h, "St\214r p\214 fast mark igen \320 benen skakar");
 	{
 		const char *sec = taltext(jsround(S.gondola.t1 - S.gondola.t0)), *who = jan ? jan->name : "vaktm\212staren";
 		const char *line = how == GO_CRANK ? T_in(Tx("{0} vevade upp gondolen till taket f\232r hand", who))

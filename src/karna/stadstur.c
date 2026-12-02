@@ -273,13 +273,14 @@ void tourTick(double dt)
 }
 
 /* på takterrassen står gruppen ute och syns (tourSpot): guiden närmast korridoren, turisterna runt hen */
-int tourSpotX(Person *p, int f, double *x, int *face)
+int tourSpotX(Person *p, int f, double *x, int *face, const char **desc)
 {
+	static const char *const DESC[4] = { "Tittar p\214 utsikten", "Fotograferar stan", "Lyssnar p\214 guiden", "Pekar ut tunnelbanebron" };
 	if (f != V_ROOF || !S.tour.finns) return 0;
-	if (p->guide) { *x = K_DOOR_X + 18; *face = 1; return 1; }
+	if (p->guide) { *x = K_DOOR_X + 18; *face = 1; *desc = T_in(Tx("Ber\212ttar om utsikten f\232r {0}", "Stadsturen")); return 1; }
 	*x = K_DOOR_X + s_rand(TB_, 36, 290);
 	*face = s_rng(TB_) < 0.6 ? -1 : 1;
-	(void)s_pick(TB_, 4);   /* (desc: pick bland fyra beskrivningar) */
+	*desc = DESC[s_pick(TB_, 4)];
 	return 1;
 }
 void tourReset(void) { S.tour.finns = 0; }

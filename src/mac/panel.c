@@ -260,7 +260,9 @@ static void rundvisningen(const PanelLage *L)
 		snprintf(rad, sizeof(rad), "%s: %s", vem, T_str(&t));
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
 		knapprad_borja();
+		{ Text h = Tx("{0} sitter kvar i receptionen \320 du kan fr\214ga henne sedan (?)", vem); kortTips = T_str(&h); }
 		kortknapp(oversatt("Nej tack"), -1, VK_NEJ, 0, 0, "");
+		{ Text h = Tx("{0} ringer efter en vikarie och visar sedan runt", vem); kortTips = T_str(&h); }
 		kortknapp(oversatt("Ja tack!"), -1, VK_JA, 1, 0, "");
 		knapprad_slut();
 		block_slut(y0);
@@ -304,12 +306,14 @@ static void rundvisningen(const PanelLage *L)
 		y += 14;
 	}
 	knapprad_borja();
-	if (fas == VP_ORDER) kortknapp(oversatt("Avbest\212ll"), -1, VK_SLUT, 0, 0, "");
+	if (fas == VP_ORDER) { kortTips = oversatt("Ingen rundvisning den h\212r g\214ngen"); kortknapp(oversatt("Avbest\212ll"), -1, VK_SLUT, 0, 0, ""); }
 	else
 	{
+		/* (verktygstipsen som i intro.js; "Säg det igen" och "Avsluta rundvisningen" har tipset som namn) */
+		{ Text h = Tx("F\232lj {0} med kameran", vem); kortTips = T_str(&h); }
 		kortknapp(oversatt("F\232lj"), -1, VK_FOLJ, 0, 0, "");
 		kortknapp(oversatt("S\212g det igen"), -1, VK_IGEN, 0, !visning_line(), "");
-		if (fas == VP_GO || fas == VP_AT) kortknapp(oversatt("G\214 vidare "), -1, VK_NASTA, 0, !visning_kanGaVidare(), "");
+		if (fas == VP_GO || fas == VP_AT) { Text h = Tx("{0} slutar prata och g\214r till n\212sta stopp", vem); kortTips = T_str(&h); kortknapp(oversatt("G\214 vidare "), -1, VK_NASTA, 0, !visning_kanGaVidare(), ""); }
 		kortknapp(oversatt("Avsluta rundvisningen"), -1, VK_SLUT, 0, 0, "");
 	}
 	knapprad_slut();
@@ -483,6 +487,7 @@ static void kortet(const Kort *k, int incident)
 		snprintf(s, sizeof(s), "%s %s", oversatt("Du best\212mmer:"), b ? T_str(&b->text) : "");
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x7a2033);
 		knapprad_borja();
+		kortTips = oversatt("Driftchefen tar \232ver beslutet igen");
 		kortknapp(oversatt("L\214t driftchefen best\212mma"), GK_TILLBAKA, 0, 0, 0, k->nyckel);
 		knapprad_slut();
 	}
@@ -514,10 +519,14 @@ static void kortet(const Kort *k, int incident)
 	}
 	if (k->hiss >= 0 || k->vaning >= 0)
 	{
-		const char *s = oversatt(k->hiss >= 0 ? "Visa hissen" : "Visa v\214ningen");
-		short w = bredd(s, (int)strlen(s)) + 10;
+		char s[80];
+		short w;
+		Knapp *kn;
+		snprintf(s, sizeof(s), "%s", k->vnamn.mall ? T_str(&k->vnamn) : oversatt(k->hiss >= 0 ? "Visa hissen" : "Visa v\214ningen"));
+		w = bredd(s, (int)strlen(s)) + 10;
 		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
-		knapp(kx, w, s, k->hiss >= 0 ? PK_VISA_HISS : PK_VISA_VANING, k->hiss >= 0 ? k->hiss : k->vaning, 0);
+		kn = knapp(kx, w, s, k->hiss >= 0 ? PK_VISA_HISS : PK_VISA_VANING, k->hiss >= 0 ? k->hiss : k->vaning, 0);
+		if (k->vtips.mall) tips(kn, s, T_str(&k->vtips), 0);
 		kx += w + 3;
 	}
 	for (i = 0; i < k->nvisa; i++)
@@ -526,8 +535,10 @@ static void kortet(const Kort *k, int incident)
 		const char *s = T_str(&k->visa[i].t);
 		short w = bredd(s, (int)strlen(s)) + 10;
 		int h = k->visa[i].typ == KV_HISS ? PK_VISA_HISS : k->visa[i].typ == KV_VANING ? PK_VISA_VANING : PK_KAMERA_MED;
+		Knapp *kn;
 		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
-		knapp(kx, w, s, h, (int)k->visa[i].arg, 0);
+		kn = knapp(kx, w, s, h, (int)k->visa[i].arg, 0);
+		if (k->visa[i].tips.mall) tips(kn, s, T_str(&k->visa[i].tips), 0);
 		kx += w + 3;
 	}
 	knapprad_slut();
@@ -545,7 +556,7 @@ static const struct { int typ; const char *namn, *hint; } TRIG[NTRIG] = {
 	{ INC_HEAT, "Het motor", "En motor \232verhettas" },
 	{ INC_CABLE, "Linbrott", "Linorna g\214r av i en hiss" },
 	{ INC_PANO, "Fast p\214 fasaden", "Panoramahissen fastnar utanf\232r huset \320 de inst\212ngda m\214ste firas ner" },
-	{ INC_HEIST, "Kupp!", "Ett r\214narg\212ng tar \232ver huset f\232r att t\232mma valvet p\214 5:an. \205r lastkajen upptagen v\212ntar g\212nget tills den \212r ledig" },
+	{ INC_HEIST, "Kupp!", "Ett r\214narg\212ng tar \232ver huset f\232r att t\232mma valvet p\214 5:an. \200r lastkajen upptagen v\212ntar g\212nget tills den \212r ledig" },
 	{ INC_GONDOLA, "Gondolen k\212rvar", "F\232nsterputsarens gondol fastnar mitt p\214 fasaden \320 bara n\212r han \212r ute och putsar (ungef\212r 08\32016)" },
 	{ INC_DOG, "Hunden rymmer", "En pudel sliter sig ur kopplet (eller smiter ut ur kenneln p\214 Vovve Spa) och springer runt i huset" },
 	{ INC_LEAK, "Vattenl\212cka", "Ett vattenr\232r spricker p\214 en slumpad v\214ning \320 vattnet rinner ned\214t och in i hisschakten" },
@@ -565,6 +576,16 @@ static const struct { int typ; const char *namn, *hint; } TRIG[NTRIG] = {
 	{ TRIG_VISNING, "Rundvisning", 0 },
 	{ TRIG_KAOS, "Murphys lag", 0 },
 };
+/* turistbussen: när den kan komma (Sky Café och takterrassen måste ha öppet – busBtn i panels.js) */
+static void bussNar(char *hint, size_t max)
+{
+	double h = busFrom(hour());
+	char nar[120];
+	nar[0] = 0;
+	if (h < 0) snprintf(nar, sizeof(nar), "%s", oversatt("St\212ngt f\232r i dag \320 bussen kommer i morgon"));
+	else if (h > hour()) { Text t = Tx("Kommer f\232rst kl {0}", klocka(h)); snprintf(nar, sizeof(nar), "%s", T_str(&t)); }
+	if (nar[0]) { strncat(hint, "\n", max - strlen(hint) - 1); strncat(hint, nar, max - strlen(hint) - 1); }
+}
 /* varför en framkalla-knapp är grå (trig.why i incui.js) */
 static const char *trig_varfor(int typ)
 {
@@ -609,16 +630,7 @@ static void framkalla(const PanelLage *L)
 			hint[0] = 0;
 			if (TRIG[i].hint) snprintf(hint, sizeof(hint), "%s", oversatt(TRIG[i].hint));
 			if (TRIG[i].typ == TRIG_VISNING) { Text t = Tx("{0} ringer efter en vikarie till disken och visar en g\212st runt i huset \320 du f\232ljer med", guideName()); snprintf(hint, sizeof(hint), "%s", T_str(&t)); }
-			if (TRIG[i].typ == TRIG_BUSS && !av)
-			{
-				/* turistbussen: när den kan komma (Sky Café och takterrassen måste ha öppet – busBtn) */
-				double h = busFrom(hour());
-				char nar[120];
-				nar[0] = 0;
-				if (h < 0) snprintf(nar, sizeof(nar), "%s", oversatt("St\212ngt f\232r i dag \320 bussen kommer i morgon"));
-				else if (h > hour()) { Text t = Tx("Kommer f\232rst kl {0}", klocka(h)); snprintf(nar, sizeof(nar), "%s", T_str(&t)); }
-				if (nar[0]) { strncat(hint, "\n", sizeof(hint) - strlen(hint) - 1); strncat(hint, nar, sizeof(hint) - strlen(hint) - 1); }
-			}
+			if (TRIG[i].typ == TRIG_BUSS && !av) bussNar(hint, sizeof(hint));
 			if (av)
 			{
 				/* (grå: det går inte just nu – tipset säger varför) */
@@ -1468,7 +1480,7 @@ static const char *boendetyp(const char *t)
 	return !strcmp(t, "worker") ? "jobbar inne i stan" : !strcmp(t, "child") ? "g\214r i skolan" : !strcmp(t, "student") ? "pluggar"
 		: !strcmp(t, "pensioner") ? "pension\212r" : !strcmp(t, "vd") ? "VD med l\214nga dagar" : !strcmp(t, "artist") ? "konstn\212r \320 nattuggla" : "";
 }
-static const char *vTips;   /* (förklaringen till nästa vknapp) */
+static const char *vTips, *vVarfor;   /* (förklaringen till nästa vknapp, och varför den är grå) */
 static void vknapp(const char *s, int handling, int g, int arg, int av);
 static void foljPerson(const PanelLage *L, Person *p)
 {
@@ -1542,6 +1554,7 @@ static void foljPerson(const PanelLage *L, Person *p)
 			if (buttonsMode() && !p->vip)
 			{
 				if (p->fixAt) strcat(buf, oversatt(" \341 tryckte fel knapp"));
+				else if (p->bank != SAKNAS && p->bank && hallLit(p->bank, p->floor, p->dir)) { Text l = Tx(" \341 knappen {0} lyser", pilt(p->dir)); strcat(buf, T_str(&l)); }
 				logik = e ? Tx("Styrsystemet ser bara {0} p\214 {1} \320 inte vart hen ska.{2}", pilt(p->dir), vaning_et(p->floor), T_in(Tx(" {0} tar anropet (~{1}s)", e->name, taltext(jsround(eta(e, p->floor, p->dir))))))
 					: Tx("Styrsystemet ser bara {0} p\214 {1} \320 inte vart hen ska.{2}", pilt(p->dir), vaning_et(p->floor), "");
 			}
@@ -1647,9 +1660,9 @@ static void vknapp(const char *s, int handling, int g, int arg, int av)
 	short w = bredd(s, (int)strlen(s)) + 10;
 	Knapp *k;
 	if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
-	if (av) { ruta(kx, y + 2, kx + w, y + 15, 0xc0c0c0); kant(kx, y + 2, kx + w, y + 15, 1); skriv(kx + 5, y + 11, s, 0x808080); if (vTips) tips(gra_yta(kx, y + 2, kx + w, y + 15), s, vTips, 0); }
+	if (av) { ruta(kx, y + 2, kx + w, y + 15, 0xc0c0c0); kant(kx, y + 2, kx + w, y + 15, 1); skriv(kx + 5, y + 11, s, 0x808080); if (vTips) tips(gra_yta(kx, y + 2, kx + w, y + 15), s, vTips, vVarfor); }
 	else if ((k = knapp(kx, w, s, handling, arg, 0)) != 0) { k->g = g; if (vTips) tips(k, s, vTips, 0); }
-	vTips = 0;
+	vTips = vVarfor = 0;
 	kx += w + 3;
 }
 /* våningen man följer (followHtml, kind floor): hur många som väntar och är inne, och vad man kan framkalla där */
@@ -1676,7 +1689,15 @@ static void foljVaning(int f)
 		char s[60];
 		strcpy(s, T_str(&b));
 		vknapp(s, PK_VISNING, 0, VK_NU, visning_fas() >= 0);
-		vknapp(oversatt("Turistbuss!"), PK_FRAMKALLA, 0, TRIG_BUSS, trig_av(TRIG_BUSS));
+		{
+			/* (busBtn i panels.js: grå när det brinner eller bussen redan är här, och tipset säger varför) */
+			static char bh[300];
+			int av = trig_av(TRIG_BUSS);
+			snprintf(bh, sizeof(bh), "%s", oversatt("Stadsturen: en guide och fjorton turister ska se takterrassen och Sky Caf\216. Kommer bara n\212r de har \232ppet"));
+			if (!av) bussNar(bh, sizeof(bh));
+			vTips = bh; vVarfor = av ? oversatt(trig_varfor(TRIG_BUSS)) : 0;
+			vknapp(oversatt("Turistbuss!"), PK_FRAMKALLA, 0, TRIG_BUSS, av);
+		}
 	}
 	knapprad_slut();
 	block_slut(y0);

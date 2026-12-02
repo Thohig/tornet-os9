@@ -15,6 +15,9 @@ void hund_init(void) { if (!HU_) HU_ = strom("hunden"); }
 
 static const char *const DOG_NAMES[7] = { "Fifi", "Pompe", "Trissan", "Sixten", "Bella", "Kajsa", "Lord Bubbel" };
 const char *dogName(void) { return DOG_NAMES[S.dog.namn]; }
+/* vad hunden gör när den stannar */
+static const char *const SNIFF[8] = { "Nosar p\214 en krukv\212xt", "\200ter upp n\214gons munk", "G\232mmer sig bakom en papperskorg", "Sk\212ller p\214 hissd\232rrarna",
+	"Jagar sin egen svans", "Rullar sig p\214 mattan", "H\212lsar glatt p\214 alla", "Dricker ur n\214gons kaffekopp" };
 #define CATCH_T 2.5
 #define DOG_TIRED_S 200.0
 #define DOG_LOCK_S 60.0
@@ -47,17 +50,18 @@ void dogNext(Person *p, Nasta *n)
 	}
 	for (f = 0; f < V_FLOORS; f++) if (has[f]) opts[no++] = f;
 	if (!no) return;
-	n->ok = 1; n->f = opts[s_pick(HU_, no)]; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = opts[s_pick(HU_, no)]; n->why = T_in(Tx("Springer till {0}", vaning_et(n->f))); n->leaving = 0;
 }
 /* hundens plats i hallen när den stannar (drar slumptal som dogSpot) */
 const Plats *dogSpot(Person *p)
 {
 	double x;
 	int face;
-	(void)s_pick(HU_, 8);   /* (vad den gör: SNIFF) */
+	p->task = SNIFF[s_pick(HU_, 8)];
 	x = s_rand(HU_, 380, 560);
 	face = s_rng(HU_) < 0.5 ? 1 : -1;
-	return folk_egen(p, x, PLATS_STAND, face, SYNS_HALL);
+	folk_egen(p, x, PLATS_STAND, face, SYNS_HALL);
+	return folk_desc(p, p->task);
 }
 /* den som jagar hunden: dit hunden är (n->ok = 0: stanna) */
 void chaseNext(Person *p, Nasta *n)
@@ -65,13 +69,14 @@ void chaseNext(Person *p, Nasta *n)
 	NASTA_INGEN(n);
 	if (!S.dog.finns || S.dog.ph != DG_LOOSE) { p->chase = 0; return; }
 	if (p->floor == S.dog.f || inFireZone(S.dog.f)) return;
-	n->ok = 1; n->f = S.dog.f; n->why = 0; n->leaving = 0;
+	n->ok = 1; n->f = S.dog.f; n->why = T_in(Tx("Jagar {0} \320 hunden \212r p\214 {1}", dogName(), vaning_et(S.dog.f))); n->leaving = 0;
 }
 const Plats *chaseSpot(Person *p)
 {
 	Person *dog = S.dog.finns ? personById(S.dog.dog) : 0;
 	double x = dog && dog->floor == p->floor ? (dog->x - 30 > 300 ? dog->x - 30 : 300) : 360;
-	return folk_egen(p, x, PLATS_STAND, 1, SYNS_HALL);
+	folk_egen(p, x, PLATS_STAND, 1, SYNS_HALL);
+	return folk_desc(p, S.dog.finns ? T_in(Tx("Ropar p\214 {0}", dogName())) : "Andas ut");
 }
 double dogTimer(void) { return s_rand(HU_, 4, 8) * (1 + (S.dog.finns ? S.dog.stops : 0) * 0.15); }
 void dogArrived(Person *p) { if (S.dog.finns) { S.dog.stops++; fx(p->x, 0, "VOFF!", 0xffffff, 1.2, 0); } }
@@ -97,6 +102,12 @@ int startDog(void)
 	dog->kg = owner && owner->cargo.kind ? owner->cargo.kg : 8;
 	dog->fit = 0; dog->speedMul = 1.7; dog->depth = -1; dog->patience = 999; dog->space = 9; dog->polite = 0;
 	dog->role = ROLL_HUND; dog->dog = 1;
+	{
+		static char titel[TEXT_VARDE];   /* (en hund i taget) */
+		if (owner) { strncpy(titel, T_in(Tx("Pudel \320 {0}s", owner->name)), sizeof(titel) - 1); titel[sizeof(titel) - 1] = 0; }
+		dog->title = owner ? titel : "Pudel fr\214n kenneln p\214 Vovve Spa";
+	}
+	dog->task = SNIFF[0];
 	chaser = owner;
 	if (owner)
 	{
@@ -115,9 +126,10 @@ int startDog(void)
 	else
 	{
 		chaser = makePerson(SORT_STAFF, SPA, 420, 0);
-		chaser->role = ROLL_HUNDFRISOR; chaser->chase = 1; chaser->exitFloor = V_LOBBY;
+		chaser->role = ROLL_HUNDFRISOR; chaser->chase = 1; chaser->title = "Hundfris\232r p\214 Vovve Spa"; chaser->exitFloor = V_LOBBY;
 		chaser->state = P_OFFICE; chaser->timer = 0.5;
 		folk_egen(chaser, 420, PLATS_STAND, -1, SYNS_HALL);
+		folk_desc(chaser, T_in(Tx("Ropar p\214 {0}", DOG_NAMES[namn])));
 		folk_add(chaser);
 		pev(chaser, "{0} smet ut ur kenneln! Efter henne!", DOG_NAMES[namn]);
 	}
@@ -126,7 +138,7 @@ int startDog(void)
 	S.dog.finns = 1; S.dog.t0 = S.t; S.dog.ph = DG_LOOSE; S.dog.dog = dog->id; S.dog.owner = chaser ? chaser->id : -1; S.dog.jan = -1;
 	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1; S.dog.namn = namn; S.dog.floors = 1UL << f;
 	dogNext(dog, &first);
-	setTrip(dog, first.ok ? first.f : V_LOBBY, 0, 0);
+	setTrip(dog, first.ok ? first.f : V_LOBBY, first.ok ? first.why : "Springer!", 0);
 	fx(dog->x, 0, "VOFF!", 0xffffff, 1.4, 0);
 	if (owner) logg(LOGG_ALERT, -1, dog->id, "{0} sliter sig ur kopplet hos {1} p\214 {2} \320 hunden \212r l\232s i huset!", dog->name, pnamn(owner), vaning_et(f));
 	else logg(LOGG_ALERT, -1, dog->id, "Pudeln {0} smiter ut ur kenneln p\214 Vovve Spa ({1}) \320 hunden \212r l\232s i huset!", dog->name, vaning_et(f));
@@ -224,14 +236,14 @@ void groomerNext(Person *p, Nasta *n)
 	NASTA_INGEN(n);
 	if (p->cargo.kind && SPA >= 0)
 	{
-		if (p->floor != SPA) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; return; }
+		if (p->floor != SPA) { n->ok = 1; n->f = SPA; n->why = T_in(Tx("B\212r tillbaka {0} till kenneln", last_text(p))); n->leaving = 0; return; }
 		p->cargo.kind = LAST_INGEN; p->cargo.kg = 0;
 		pev(p, "Pudeln \212r tillbaka i kenneln \320 och d\232rren \212r L\201ST");
 		releaseSpot(p); p->dead = 1;
 		return;
 	}
-	if (SPA >= 0) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; }
-	else { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; }
+	if (SPA >= 0) { n->ok = 1; n->f = SPA; n->why = "Tillbaka till salongen"; n->leaving = 0; }
+	else { n->ok = 1; n->f = p->exitFloor; n->why = "Tillbaka till jobbet"; n->leaving = -1; }
 }
 void dogReset(void) { S.dog.finns = 0; }
 

@@ -400,14 +400,29 @@ static const Plats *egen(Person *p, double x, int k, int face, int win)
 	return &p->egen.p;
 }
 const Plats *folk_egen(Person *p, double x, int k, int face, int win) { return egen(p, x, k, face, win); }
+const char *folk_task(Person *p, const char *task)
+{
+	if (task != p->taskBuf) { strncpy(p->taskBuf, task, sizeof(p->taskBuf) - 1); p->taskBuf[sizeof(p->taskBuf) - 1] = 0; }
+	return p->task = p->taskBuf;
+}
+const Plats *folk_desc(Person *p, const char *desc)
+{
+	if (!desc) p->egen.p.desc = 0;
+	else
+	{
+		if (desc != p->egen.descBuf) { strncpy(p->egen.descBuf, desc, sizeof(p->egen.descBuf) - 1); p->egen.descBuf[sizeof(p->egen.descBuf) - 1] = 0; }
+		p->egen.p.desc = p->egen.descBuf;
+	}
+	return &p->egen.p;
+}
 
 /* platsen som en ur personalen (crewSpot) eller en boende (homeSpot) valde: kopieras om den är tillfällig */
 static const Plats *ta(Person *p, const Plats *s)
 {
 	int f, i;
 	if (!s || platsIndex(s, &f, &i)) return s;
-	p->egen.p = *s; p->egen.aktiv = 1;
-	return &p->egen.p;
+	if (s != &p->egen.p) { p->egen.p = *s; p->egen.aktiv = 1; }
+	return folk_desc(p, s->desc);   /* (texten kan stå i en roterande buffert) */
 }
 
 static int fri(const Plats *s) { return !s->brk && !s->post && !s->mal && (s->k == PLATS_DOOR || occOf(s) == 0); }
@@ -428,23 +443,28 @@ static const Plats *pickSpot(Person *p, int f)
 	{
 		double x;
 		int face;
-		if (visningSpotX(p, f, &x, &face)) { const Plats *t = egen(p, x, PLATS_STAND, face, SYNS_HALL); p->egen.p.tour = 1; return t; }
+		const char *d;
+		if (visningSpotX(p, f, &x, &face, &d)) { egen(p, x, PLATS_STAND, face, SYNS_HALL); p->egen.p.tour = 1; return folk_desc(p, d); }
 	}
 	if (p->kind == SORT_RES && f == p->home) return homeSpot(p);
 	if (p->role) for (i = 0; i < list->n; i++) if (list->p[i].roll == p->role) return &list->p[i];
-	if (p->rescue || p->gondola) return egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL);   /* (räddningstjänsten syns i hallen) */
+	if (p->rescue || p->gondola) { egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL); return folk_desc(p, p->task); }   /* (räddningstjänsten syns i hallen) */
 	/* (Stadsturen står ute på takterrassen och syns, stadstur.c) */
 	if (p->tour)
 	{
 		double x;
 		int face;
-		if (tourSpotX(p, f, &x, &face)) return egen(p, x, PLATS_STAND, face, SYNS_HALL);
+		const char *d;
+		if (tourSpotX(p, f, &x, &face, &d)) { egen(p, x, PLATS_STAND, face, SYNS_HALL); return folk_desc(p, d); }
 	}
 	if (p->role)
 	{
 		double x = DEF(p->nearX) ? p->nearX : s_rand(FO_, 150, 470);
 		int face = s_pick(FO_, 2) == 0 ? 1 : -1;
-		return egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		/* (ROLE_SPOT_DESC i people.js) */
+		return folk_desc(p, p->task ? p->task : p->role == ROLL_VAKTARE ? "Lyser med ficklampan och kollar att d\232rrarna \212r l\214sta"
+			: p->role == ROLL_STADARE ? "Dammsuger och t\232mmer papperskorgar" : p->role == ROLL_NATTEKNIKER ? "K\232per kaffe ur automaten" : "Jobbar");
 	}
 	if (p->kind == SORT_EMP && f == p->home && p->homeSpot != SAKNAS && fri(&list->p[p->homeSpot])) return &list->p[p->homeSpot];
 	for (i = 0; i < list->n; i++)
@@ -461,7 +481,9 @@ static const Plats *pickSpot(Person *p, int f)
 	{
 		double x = s_rand(FO_, 170, 460);
 		int face = s_pick(FO_, 2) == 0 ? 1 : -1;
-		return egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		const Plats *t = egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		p->egen.p.desc = "St\214r och v\212ntar p\214 en ledig plats";
+		return t;
 	}
 }
 
@@ -761,7 +783,7 @@ void exitDone(Person *p)
 	if ((p->leaving && p->floor == exitOf(p) && (p->tx < 0 || p->autoId)) || !p->spot) { leaveBuilding(p); return; }
 	p->state = P_OFFICE;
 	p->face = p->spot->face ? p->spot->face : 1;
-	if (p->spot->desc) pev(p, p->spot->desc);
+	if (p->spot->desc) pev(p, "{0}", p->spot->desc);   /* (som värde: den egna platsens text byts) */
 	if (inFireZone(p->floor)) p->timer = s_rand(FO_, 0.5, 2);
 	else if (!p->role && p->kind != SORT_RES && p->floor != p->home && !floorOpen(p->floor, hour()) && harTider(p->floor))
 	{
@@ -878,7 +900,7 @@ static void decideNext(Person *p, Nasta *n)
 	if (p->tour || p->guide)   /* (Stadsturen: guiden säger till när gruppen går vidare) */
 	{
 		if (p->tour && S.tour.finns) return;
-		satt(n, p->exitFloor, 0, -1);
+		satt(n, p->exitFloor, p->guide ? "Turen \212r slut \320 g\214r hem" : T_in(Tx("Har tappat bort {0} \320 g\214r ut p\214 egen hand", "Stadsturen")), -1);
 		return;
 	}
 	if (p->guest) { guestNext(p, n); return; }   /* (rundvisningen: guiden säger till när de går vidare) */
@@ -995,7 +1017,7 @@ Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, cons
 	if (!first.ok)
 	{
 		if (p->dutyKind) satt(&first, p->dutyF, dutyWhyPublic(p->dutyKind, p->dutyF), 0);
-		else satt(&first, p->exitFloor, "Inget att g\214ra i kv\212ll \320 g\214r hem", -1);
+		else satt(&first, p->exitFloor, "Inget att g\232ra i kv\212ll \320 g\214r hem", -1);
 	}
 	setTripN(p, &first);
 	addPerson(p);
