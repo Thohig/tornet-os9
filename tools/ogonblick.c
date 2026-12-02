@@ -16,6 +16,7 @@ int main(int argc, char **argv)
 	int x, y, k;
 	double h = argc > 2 ? atof(argv[2]) : 8.5;
 	const char *lage = argc > 3 ? argv[3] : "lugn";
+	if (getenv("EN")) sprak_en = 1;   /* EN=1: engelska */
 	newSimLage(argc > 1 ? strtoul(argv[1], 0, 10) : 101, strcmp(lage, "normal") == 0 ? LAGE_NORMAL : strcmp(lage, "kaos") == 0 ? LAGE_KAOS : LAGE_LUGN);
 	while (hour() < h) step(DT);
 	yta.pix = &bak[0][0]; yta.radbyte = BILD_B * 2; yta.h = BILD_H; yta.cy = 0;

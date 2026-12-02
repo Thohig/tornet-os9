@@ -178,7 +178,7 @@ int text_w(const char *s)
 {
 	int w = 0, n = 0;
 	const unsigned char *p;
-	for (p = (const unsigned char *)s; *p; p++)
+	for (p = (const unsigned char *)oversatt_bild(s); *p; p++)
 		if (glyfer[*p].w) { w += glyfer[*p].w + 1; n++; }
 	return n ? w - 1 : 0;
 }
@@ -188,7 +188,7 @@ static void text_pixlar(long x, long y, const char *s, unsigned long c, int dx, 
 {
 	const unsigned char *p;
 	int i, r;
-	for (p = (const unsigned char *)s; *p; p++)
+	for (p = (const unsigned char *)oversatt_bild(s); *p; p++)
 	{
 		const Glyf *g = &glyfer[*p];
 		if (!g->w) continue;
@@ -227,7 +227,7 @@ int rtext_skala(double x, double y, const char *s, unsigned long c, int just, lo
 	const unsigned char *p;
 	if (!w || W_ > 256) return 0;
 	memset(cell, 0, sizeof(cell));
-	for (p = (const unsigned char *)s; *p; p++)
+	for (p = (const unsigned char *)oversatt_bild(s); *p; p++)
 	{
 		const Glyf *g = &glyfer[*p];
 		if (!g->w) continue;

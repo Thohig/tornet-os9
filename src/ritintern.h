@@ -24,6 +24,7 @@ void box(long x, long y, long w, long h, unsigned long fill);
 void pill(long x, long y, long w, long h, unsigned long fill);
 void lineA(long x0, long y0, long x1, long y1, unsigned long c, double alfa);
 void line(long x0, long y0, long x1, long y1, unsigned long c);
+const char *oversatt_bild(const char *sv);   /* karna/text.c: texten på valt språk (tr i pixart.js) */
 int text_w(const char *s);
 int rtext(double x, double y, const char *s, unsigned long c, int just, long kontur);
 void plain(const char *s, char *ut, int max);

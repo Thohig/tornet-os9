@@ -301,6 +301,68 @@ static void installningar(void)
 	block_slut(y0);
 }
 
+/* ---------- gårdagen (summary.js): dygnets betyg, siffror och händelser ---------- */
+static struct { int finns; long day; Siffror st; int nh; Handelse h[HANDELSE_MAX]; } gar;
+void panel_gardagen(void)
+{
+	int i;
+	const Handelse *h;
+	gar.finns = 1; gar.day = S.day; gar.st = S.stats; gar.nh = 0;
+	for (i = 0; (h = handelse_rad(i)) != 0 && gar.nh < HANDELSE_MAX; i++) gar.h[gar.nh++] = *h;
+}
+void panel_stang_gardagen(void) { gar.finns = 0; }
+static const char *betyg(double avg, const char **msg)
+{
+	if (avg < 10) { *msg = "Hissguru! Ingen hann ens titta p\214 klockan."; return "A"; }
+	if (avg < 17) { *msg = "Snyggt jobbat \320 n\212stan inga sura miner."; return "B"; }
+	if (avg < 26) { *msg = "Helt okej, men kaffet hann kallna."; return "C"; }
+	if (avg < 40) { *msg = "Det muttrades i korridorerna\311"; return "D"; }
+	*msg = "Folk tar trapporna nu. Alla sjutton v\214ningarna."; return "F";
+}
+static const char *sakerhet(const Siffror *st)
+{
+	double pen = st->smoked * 3 + st->trappedSec / 15;
+	return pen < 4 ? "A" : pen < 12 ? "B" : pen < 25 ? "C" : pen < 45 ? "D" : "F";
+}
+static void gardagen(void)
+{
+	const Siffror *st = &gar.st;
+	double avg = st->waitN ? st->waitSum / st->waitN : 0;
+	const char *msg, *b = betyg(avg, &msg), *s;
+	char rad[400];
+	short y0 = y, w;
+	int i;
+	if (!gar.finns) return;
+	{
+		Text t = Tx("Dag {0}", taltext(gar.day));
+		snprintf(rad, sizeof(rad), "%s \341 %s", oversatt("G\214rdagen"), T_str(&t));
+	}
+	titel(rad, 0x000080);
+	TextFace(bold);
+	snprintf(rad, sizeof(rad), "%s  %s", b, oversatt(msg));
+	TextFace(normal);
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+	snprintf(rad, sizeof(rad), "%s %ld \341 %s %.1f s \341 %s %ld s", oversatt("Resor klara"), st->served, oversatt("Snittv\212ntan"), avg,
+		oversatt("L\212ngsta v\212ntan"), (long)jsround(st->waitMax));
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+	{
+		Text sak = Tx("\341 S\212kerhet: {0}", sakerhet(st));
+		snprintf(rad, sizeof(rad), "%s %.1f kWh \341 %s %ld \341 %s %ld %s", oversatt("Energi "), st->energy, oversatt("Hissfel "), st->faults,
+			oversatt("Incidenter"), st->incidents, T_str(&sak));
+	}
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x404040);
+	for (i = 0; i < gar.nh && y < ph - 60; i++)
+	{
+		snprintf(rad, sizeof(rad), "%s %s", klocka(gar.h[i].h), T_str(&gar.h[i].title));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x2a3f7a);
+	}
+	s = oversatt("St\212ng");
+	w = bredd(s, (int)strlen(s)) + 10;
+	knapp(KANT + 4, w, s, PK_GARDAGEN, 0, 0);
+	y += 17;
+	block_slut(y0);
+}
+
 /* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning – stängs med knappen */
 #define NOTIS_VISAS 240.0
 static void notiserna(void)
@@ -382,6 +444,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	n = kort_bygg(kort, KORT_MAX);
 	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
 	foljer(L);
+	gardagen();
 	notiserna();
 	if (!n) { framkalla(); installningar(); }
 	if (y < ph - 30) radion();

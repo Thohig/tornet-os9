@@ -280,7 +280,7 @@ static const Ledtecken *ledtecken_for(int kod)
 }
 static void led_pixlar(long x, long y, const char *s, unsigned long c, int dx, int dy)
 {
-	for (; *s; s++)
+	for (s = oversatt_bild(s); *s; s++)
 	{
 		const Ledtecken *t = ledtecken_for(led_kod(*s));
 		int i, r;
@@ -292,7 +292,7 @@ static void led_pixlar(long x, long y, const char *s, unsigned long c, int dx, i
 int led_w(const char *s)
 {
 	int w = 0, n = 0;
-	for (; *s; s++) { const Ledtecken *t = ledtecken_for(led_kod(*s)); if (t) { w += t->w + 1; n++; } }
+	for (s = oversatt_bild(s); *s; s++) { const Ledtecken *t = ledtecken_for(led_kod(*s)); if (t) { w += t->w + 1; n++; } }
 	return n ? w - 1 : 0;
 }
 int led(long x, long y, const char *s, unsigned long c, unsigned long skugga)

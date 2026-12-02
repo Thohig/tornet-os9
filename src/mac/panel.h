@@ -8,12 +8,14 @@
 #define PANEL_B 232       /* panelens bredd i punkter */
 #define PANEL_KNAPPAR 48
 
-enum { PK_INGEN, PK_PAUS, PK_FART, PK_SPRAK, PK_KORT, PK_VISA_HISS, PK_VISA_VANING, PK_FRAMKALLA, PK_STYRLOGIK, PK_SLUMPEN, PK_CHEF, PK_REGI, PK_NOTIS };
+enum { PK_INGEN, PK_PAUS, PK_FART, PK_SPRAK, PK_KORT, PK_VISA_HISS, PK_VISA_VANING, PK_FRAMKALLA, PK_STYRLOGIK, PK_SLUMPEN, PK_CHEF, PK_REGI, PK_NOTIS, PK_GARDAGEN };
 typedef struct { Rect r; int handling, arg, g; char nyckel[12]; } Knapp;   /* PK_KORT: g och arg till kort_gor */
 typedef struct { int paus, fart, hiss, regi; long person; } PanelLage;   /* det main.c vet: farten och det som följs */
 
 int panel_init(short hojd);
 void panel_rita(WindowPtr win, const PanelLage *L);
 const Knapp *panel_klick(Point p);    /* knappen under p, eller 0 */
+void panel_gardagen(void);            /* dygnet är slut: spara siffrorna och händelserna till sammanfattningen */
+void panel_stang_gardagen(void);
 
 #endif

@@ -323,7 +323,7 @@ static void framat(double dt)
 		step(DT);
 		acc -= DT;
 		steg++;
-		if (S.summaryShown) { newSimLage(S.seed, LAGE_NORMAL); logga("nytt dygn (fr\232 %lu)", S.seed); ljus = -1; }   /* (mjukt dygnsskifte: steg 5) */
+		if (S.summaryShown) { panel_gardagen(); newSimLage(S.seed, LAGE_NORMAL); logga("nytt dygn (fr\232 %lu)", S.seed); ljus = -1; }   /* (mjukt dygnsskifte: steg 5) */
 	}
 	simsek += sekunder() - t0;
 }
@@ -444,6 +444,7 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_VISA_VANING) { manuellt(); folj_vaning = k->arg; }
 	else if (k->handling == PK_REGI) byt_regi();
 	else if (k->handling == PK_NOTIS) notis_stang(k->arg);
+	else if (k->handling == PK_GARDAGEN) panel_stang_gardagen();
 	panel_t = 0;
 }
 static void panel_nu(void)

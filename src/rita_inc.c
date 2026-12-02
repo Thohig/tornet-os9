@@ -358,7 +358,7 @@ void rita_inc_korg(Hiss *e, long x, long cw, long chh, long yt, long yb)
 	if (e->off) sMid("UR DRIFT", 0xffe14d, INK, 1, 0);
 	if (e->zoneLock) sTop("SP\200RRAD", 0xff2d55, 0xffffff, 1);
 	if (e->mode == M_LOCKED) sTop("AVST\200NGD", 0xff2d55, 0xffffff, 1);
-	if (e->mode == M_RECALL) { char t[24]; strcpy(t, "\003 TILL "); strcat(t, vaningsdata[e->home].etikett); sTop(t, 0xff8c42, INK, 1); }
+	if (e->mode == M_RECALL) { char t[24]; strcpy(t, sprak_en ? "\003 TO " : "\003 TILL "); strcat(t, vaningsdata[e->home].etikett); sTop(t, 0xff8c42, INK, 1); }
 	if (e->mode == M_RESCUE) sTop("N\205DS\200NK", 0x7dff9a, INK, 1);
 	if (e->mode == M_LIFT || e->liftWant) sTop(e->mode == M_LIFT ? "FLYTTLASS" : "\003 FLYTTLASS", 0xff8c42, INK, 1);
 	if (e->mode == M_SERVICE) sTop(e->serviceAsap ? "NIV\201JUSTERING" : "SERVICE", 0xffd23f, INK, 1);
@@ -655,13 +655,13 @@ static void blixten(void)
 /* ---------- banderollerna överst ---------- */
 static void banderoller(void)
 {
-	char t[3][48];
+	char t[3][64];
 	unsigned long col[3];
 	int n = 0, i;
 	if (S.fire.finns)
 	{
-		strcpy(t[n], "BRAND P\201 V\201NING "); strcat(t[n], vaningsdata[S.fire.floor].etikett);
-		if (S.fire.brigade) strcat(t[n], DEF(S.fire.outAt) ? " \320 BRANDK\201REN SL\200CKER" : " \320 BRANDK\201REN G\201R IN");
+		Text b = Tx("BRAND P\201 V\201NING {0}{1}", vaningsdata[S.fire.floor].etikett, !S.fire.brigade ? "" : DEF(S.fire.outAt) ? " \320 BRANDK\201REN SL\200CKER" : " \320 BRANDK\201REN G\201R IN");
+		strncpy(t[n], T_str(&b), sizeof(t[n]) - 1); t[n][sizeof(t[n]) - 1] = 0;
 		col[n++] = 0xff2d55;
 	}
 	if (!S.power) { strcpy(t[n], S.outage.finns && S.outage.gen ? "STR\205MAVBROTT \320 RESERVKRAFT" : "STR\205MAVBROTT"); col[n++] = 0x6366f1; }

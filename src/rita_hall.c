@@ -533,13 +533,8 @@ static void drawPlatformPx(long top, long bot, double h)
 	else if (S.tunnel.finns && S.tunnel.ph == TU_STUCK) strcpy(msg, "SIGNALFEL \320 F\205RSENAT");
 	else
 	{
-		int k = 0;
-		char tal[8];
-		long v = m;
-		do { tal[k++] = (char)('0' + v % 10); v /= 10; } while (v);
-		strcpy(msg, "T\201G OM ");
-		for (i = 0; i < k; i++) { size_t l = strlen(msg); msg[l] = tal[k - 1 - i]; msg[l + 1] = 0; }
-		strcat(msg, " MIN");
+		Text t = Tx("T\201G OM {0} MIN", taltext(m));
+		strncpy(msg, T_str(&t), sizeof(msg) - 1); msg[sizeof(msg) - 1] = 0;
 	}
 	bw = text_w(msg) + 6; bx = tx1 - bw; by = top + 16;
 	box(bx, by, bw, 9, 0x101418); rtext(bx + 3, by + 2, msg, m < 0 ? 0xff5d52 : 0xffd23f, VANSTER, -1);

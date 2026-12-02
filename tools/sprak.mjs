@@ -43,6 +43,19 @@ const cmp = (x, y) => { for (let i = 0; i < Math.min(x.length, y.length); i++) i
 rader.sort((x, y) => cmp(x.a, y.a));
 const unika = rader.filter((r, i) => i === 0 || cmp(r.a, rader[i - 1].a) !== 0);
 
+// skyltarna i bilden står ofta i versaler (DRIFTCENTRAL, TRAPPA): korta mallar utan värden får en versal kopia
+const nycklar = new Set(unika.map(r => r.a.join(',')));
+const versal = [];
+for (const [sv, en] of Object.entries(EN)) {
+  const s = textMac(sv), e = textMac(en);
+  if (!s || s.includes('{') || s.length > 28 || !/\p{L}{2}/u.test(s)) continue;
+  const a = bytes(s.toUpperCase()), b = bytes(e.toUpperCase());
+  if (nycklar.has(a.join(','))) continue;
+  nycklar.add(a.join(','));
+  versal.push({ a, b });
+}
+versal.sort((x, y) => cmp(x.a, y.a));
+
 const h = [
   `/* Genererad av tools/sprak.mjs ur tornet/src/lang-en.js (tornet ${commit}) – ändra inte för hand. */`,
   '/* Svensk mall → engelsk mall i Mac Roman, sorterad för binärsökning (txt i text.c). */',
@@ -50,6 +63,11 @@ const h = [
   'static const char *const sprak_tabell[SPRAK_EN][2] = {',
   ...unika.map(r => `\t{ ${cstr(r.a)}, ${cstr(r.b)} },`),
   '};', '',
+  '/* Samma korta mallar i versaler (skyltarna i bilden). */',
+  `#define SPRAK_VERSAL ${versal.length}`,
+  'static const char *const sprak_versal[SPRAK_VERSAL][2] = {',
+  ...versal.map(r => `\t{ ${cstr(r.a)}, ${cstr(r.b)} },`),
+  '};', '',
 ];
 writeFileSync(new URL('../src/sprak_en.h', import.meta.url), h.join('\n'));
-console.log(`src/sprak_en.h: ${unika.length} mallar (tornet ${commit})`);
+console.log(`src/sprak_en.h: ${unika.length} mallar och ${versal.length} i versaler (tornet ${commit})`);

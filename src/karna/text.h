@@ -10,7 +10,8 @@ typedef struct { const char *mall; char v[TEXT_VARDEN][TEXT_VARDE]; } Text;
 extern int sprak_en;                          /* 1 = engelska */
 void T_satt(Text *t, const char *mall, ...);  /* värdena är strängar (const char *), så många som mallen har */
 const char *T_str(const Text *t);             /* texten på valt språk (en av åtta roterande buffertar) */
-const char *oversatt(const char *sv);               /* en hel text på valt språk (den svenska om mallen saknas) */
+const char *oversatt(const char *sv);
+const char *oversatt_bild(const char *sv);          /* text i bilden: som oversatt, och skyltar i versaler */               /* en hel text på valt språk (den svenska om mallen saknas) */
 const char *taltext(long n);
 const char *taltext1(double x);                   /* Math.round(x * 10) / 10 som text (3.4, 4) */                      /* ett tal som text (roterande buffertar) */
 const char *vaning_et(int f);                        /* våningens etikett (E, P1, 7 …) */

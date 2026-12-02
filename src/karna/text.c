@@ -41,6 +41,23 @@ const char *oversatt(const char *sv)
 	return sv;
 }
 
+/* text i bilden (tr i pixart.js): hela texten som mall, eller en skylt i versaler */
+const char *oversatt_bild(const char *sv)
+{
+	const char *t;
+	int lo = 0, hi = SPRAK_VERSAL - 1;
+	if (!sprak_en || !sv || !sv[0]) return sv;
+	t = oversatt(sv);
+	if (t != sv) return t;
+	while (lo <= hi)
+	{
+		int m = (lo + hi) / 2, c = strcmp(sprak_versal[m][0], sv);
+		if (!c) return sprak_versal[m][1];
+		if (c < 0) lo = m + 1; else hi = m - 1;
+	}
+	return sv;
+}
+
 /* hur många värden mallen har: det högsta {n} + 1 */
 static int antal(const char *m)
 {
