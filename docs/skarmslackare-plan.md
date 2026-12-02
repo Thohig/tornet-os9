@@ -115,6 +115,20 @@ efter att ha dragits till Systemmappen.
 - **Klart när:** någon har sett med egna ögon att skärmen mörknar, i UTM-fönstret och på G4:an.
   `screenshot -` kan inte visa det, eftersom den läser bildminnet före gammatabellen.
 
+**Läge 2026-12-02: steg 4 är byggt och provat i UTM** (`DSpContext_FadeGamma(NULL, …)` i vakten, DrawSprocketLib).
+Med väntetiden 20 s och 70 % mörker:
+
+- *Före Tornet*: skärmen tonades ner, var mörk i 10 s och tonades upp, och sedan startade Tornet vila. Användaren
+  såg det i UTM-fönstret ("den mörknade och sedan kom Tornet"). Loggen: `dimmar till 30 % (före Tornet)` och tolv
+  sekunder senare `startar Tornet vila (efter dimningen)`.
+- *I stället för Tornet*: skärmen tonades ner och stannade mörk tills musen flyttades efter 25 s
+  (`dimningen slutade efter 25 s`). Ingen Tornet startade.
+
+Ett `appe` går inte att öppna från Finder ("place the file in the Extensions folder and then restart"), och
+testbänkens `open` vägrar också. Det startar bara vid uppstart. Därför provades vakten här som en kopia med typen
+`APPL`. Panelens *Starta vakten* (`LaunchApplication`) startade däremot vakten som `appe` i steg 3. Hörnens etiketter
+i panelen får nu plats. Inte provat: dimningen på G4:an (steg 6).
+
 ### 5. Installation och README (½ dag)
 
 - En mapp i utgåvan: *Tornet vakt* (vakten), *Tornet vila*, *Tornet vakt* (panelen) och *Läs mig*. Den byggs med

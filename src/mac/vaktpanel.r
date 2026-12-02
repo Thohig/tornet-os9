@@ -61,10 +61,10 @@ resource 'MENU' (203) {
 /* popupknapparna: värdet är titelns stil, max titelns bredd, min menyns id, procID popupMenuCDEFproc + popupFixedWidth */
 resource 'CNTL' (128) { { 16, 20, 36, 300 }, 0, visible, 150, 200, 1009, 0, "Starta Tornet efter:" };
 /* hörnen: popupmenyer utan titel, med etiketterna som egna textrutor (Appearance kortade titlarna) */
-resource 'CNTL' (129) { { 72, 108, 92, 205 }, 0, visible, 0, 201, 1009, 0, "" };
-resource 'CNTL' (130) { { 72, 303, 92, 400 }, 0, visible, 0, 201, 1009, 0, "" };
-resource 'CNTL' (131) { { 98, 108, 118, 205 }, 0, visible, 0, 201, 1009, 0, "" };
-resource 'CNTL' (132) { { 98, 303, 118, 400 }, 0, visible, 0, 201, 1009, 0, "" };
+resource 'CNTL' (129) { { 72, 116, 92, 205 }, 0, visible, 0, 201, 1009, 0, "" };
+resource 'CNTL' (130) { { 72, 311, 92, 400 }, 0, visible, 0, 201, 1009, 0, "" };
+resource 'CNTL' (131) { { 98, 116, 118, 205 }, 0, visible, 0, 201, 1009, 0, "" };
+resource 'CNTL' (132) { { 98, 311, 118, 400 }, 0, visible, 0, 201, 1009, 0, "" };
 resource 'CNTL' (133) { { 140, 20, 160, 260 }, 0, visible, 70, 202, 1009, 0, "Dimning:" };
 resource 'CNTL' (134) { { 140, 270, 160, 400 }, 0, visible, 55, 203, 1009, 0, "M\$9Arker:" };
 
@@ -75,18 +75,18 @@ resource 'DITL' (128) {
 		{ 222, 150, 242, 290 }, Button { enabled, "Starta vakten" };
 		{ 16, 20, 36, 300 }, Control { enabled, 128 };
 		{ 50, 20, 66, 400 }, StaticText { disabled, "Heta h\$9Arn (musen i ett h\$9Arn av sk\$8Armen)" };
-		{ 72, 108, 92, 205 }, Control { enabled, 129 };
-		{ 72, 303, 92, 400 }, Control { enabled, 130 };
-		{ 98, 108, 118, 205 }, Control { enabled, 131 };
-		{ 98, 303, 118, 400 }, Control { enabled, 132 };
+		{ 72, 116, 92, 205 }, Control { enabled, 129 };
+		{ 72, 311, 92, 400 }, Control { enabled, 130 };
+		{ 98, 116, 118, 205 }, Control { enabled, 131 };
+		{ 98, 311, 118, 400 }, Control { enabled, 132 };
 		{ 140, 20, 160, 260 }, Control { enabled, 133 };
 		{ 140, 270, 160, 400 }, Control { enabled, 134 };
 		{ 200, 20, 216, 140 }, StaticText { disabled, "" };
 		{ 166, 20, 196, 400 }, StaticText { disabled, "\$80ndringar g\$8Aller direkt. Vakten startar av sig sj\$8Alv vid start om den ligger i Till\$8Agg." };
-		{ 75, 20, 91, 106 }, StaticText { disabled, "Uppe v\$8Anster:" };
-		{ 75, 215, 91, 301 }, StaticText { disabled, "Uppe h\$9Ager:" };
-		{ 101, 20, 117, 106 }, StaticText { disabled, "Nere v\$8Anster:" };
-		{ 101, 215, 117, 301 }, StaticText { disabled, "Nere h\$9Ager:" }
+		{ 75, 20, 91, 114 }, StaticText { disabled, "Uppe v\$8Anster:" };
+		{ 75, 215, 91, 309 }, StaticText { disabled, "Uppe h\$9Ager:" };
+		{ 101, 20, 117, 114 }, StaticText { disabled, "Nere v\$8Anster:" };
+		{ 101, 215, 117, 309 }, StaticText { disabled, "Nere h\$9Ager:" }
 	}
 };
 
