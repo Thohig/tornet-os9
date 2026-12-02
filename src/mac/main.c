@@ -39,6 +39,7 @@
 #include "rita.h"
 #include "karna/karna.h"
 #include "panel.h"
+#include "kopiera.h"
 #include "../kort.h"
 #include "../regi.h"
 #include "../ljud.h"
@@ -304,7 +305,7 @@ static void visa(void)
 	ClipRect(&yta);
 	RGBForeColor(&svart);
 	RGBBackColor(&vit);
-	CopyBits((BitMap *)*pr, &((GrafPtr)win)->portBits, &src, &dst, srcCopy, NULL);
+	kopiera_till_fonstret(pr, &src, win, &dst);   /* (via skärmens färgdjup, kopiera.c) */
 	UnlockPixels(pr);
 	UnlockPixels(pb);
 	if (bio)

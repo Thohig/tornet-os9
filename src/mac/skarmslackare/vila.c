@@ -36,6 +36,7 @@
 #include "rita.h"
 #include "karna/karna.h"
 #include "regi.h"
+#include "../kopiera.h"
 
 #define NADA 1.0      /* sekunder i början då klick och tangenter inte räknas (dubbelklicket som startade) */
 #define MUSGRANS 6    /* så många punkter får musen flytta sig innan programmet avslutas */
@@ -162,7 +163,7 @@ static void visa(void)
 	SetPort(win);
 	RGBForeColor(&svart);
 	RGBBackColor(&vit);
-	CopyBits((BitMap *)*pr, &((GrafPtr)win)->portBits, &src, &dst, srcCopy, NULL);
+	kopiera_till_fonstret(pr, &src, win, &dst);   /* (via skärmens färgdjup, kopiera.c) */
 	UnlockPixels(pr);
 	UnlockPixels(pb);
 	bilder++;

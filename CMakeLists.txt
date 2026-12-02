@@ -42,6 +42,7 @@ configure_file(src/mac/version.r.in ${CMAKE_BINARY_DIR}/version.r @ONLY)
 file(GLOB KARNA src/karna/*.c)
 add_application(Tornet
     src/mac/main.c
+    src/mac/kopiera.c
     src/mac/panel.c
     src/kort.c
     src/beskriv.c
@@ -73,6 +74,7 @@ target_link_libraries(Tornet m SpeechLib)
 # Tornet vila: skärmsläckaren (docs/skarmslackare.md). Samma kärna, ritning och regissör, ett tunnare skal.
 add_application(TornetVila
     src/mac/skarmslackare/vila.c
+    src/mac/kopiera.c
     src/rita.c
     src/rita_liv.c
     src/rita_hall.c
