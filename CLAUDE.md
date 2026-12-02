@@ -17,6 +17,9 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
 - Fråga innan du pushar: repot är publikt, och allt som pushas syns för alla.
 - Utgåvor släpps med `tools/slapp.sh` (0.9a, 0.9b … tills användaren säger att 1.0 är redo). `--prova` går bra,
   men fråga innan skriptet körs utan det: det taggar, pushar och publicerar.
+- Efter varje push till `main`: fråga om en ny utgåva ska släppas, och säg om bara dokumentationen har ändrats
+  sedan förra taggen. Släpp som utkast, byt releasetexten mot en kort lista för spelare och
+  publicera sedan.
 - Dokumentationen för spelare (README:s början, Läs mig, releasetexten) nämner bara Mac OS 9.2.2: inte UTM,
   emulatorer vid namn eller G4:an.
 - Testbänkens kommandon och kodregler för Mac OS 9 står i `~/code/system9ssh/CLAUDE.md`: läs dem i stället

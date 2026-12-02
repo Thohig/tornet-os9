@@ -88,9 +88,8 @@ TEXT=$UT/release.md
     fi
     echo "| \`*.sha256\` | Kontrollsummor |"
     echo
-    echo "Hämta filen på en modern dator: webbläsarna i Mac OS 9 klarar inte GitHubs https. Packa inte upp \`.hqx\` eller"
-    echo "\`.bin\` på den moderna datorn. Hela anvisningen står under"
-    echo "[Installera](https://github.com/Thohig/tornet-os9#installera) i README."
+    # (en rad per stycke: GitHub gör radbrytningar i releasetexten till <br>)
+    echo "Hämta filen på en modern dator: webbläsarna i Mac OS 9 klarar inte GitHubs https. Packa inte upp \`.hqx\` eller \`.bin\` på den moderna datorn. Hela anvisningen står under [Installera](https://github.com/Thohig/tornet-os9#installera) i README."
     if [ -n "$FORRA" ]; then
         echo
         echo "## Ändringar sedan ${FORRA#v}"
