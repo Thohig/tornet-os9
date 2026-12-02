@@ -44,7 +44,7 @@ båda också ett normalt dygn (frö 1) och ett kaosdygn (frö 15), se `docs/steg
 |---|---|---|---|---|
 | macOS (Apple Silicon) | 66 000 | 0,4 s | – | `88ad16a3` |
 | UTM, Mac OS 9.2.1 | 32 190 | 0,82 s | 1,5 ms | `88ad16a3` |
-| En riktig Mac, Mac OS 9.2.2 | – | – | – | – |
+| En riktig Mac (G4), Mac OS 9.2.2 | 8 748 | 3,02 s | 2,2 ms | `88ad16a3` |
 
 Spelet behöver 30 steg/s i 1× och 60 i 2×. Personerna ligger i en pool med 600 platser som återanvänds
 (med en statisk pool för hela dygnet blev programmet 6 MB och Mac OS vägrade starta det).

@@ -95,8 +95,8 @@ kaosdygn.
 
 ## Kvar
 
-- En riktig Mac (steg 7): farten, ljudet, talet och skärmsläckarens dimning är bara provade i UTM. Ljudet och rösten har
-  ingen hört.
+- En riktig Mac (steg 7, `docs/steg7.md`): kärnan och installationen är provade, och spelet ritar 14–15 bilder/s i fönstret
+  (förut 2,4). Ljudet, talet och dimningen är bara provade i UTM, och ljudet och rösten har ingen hört.
 - `node tools/textprov.mjs` hittar ett tjugotal mallar som inte finns som hela nycklar i den engelska tabellen.
   De byggs av flera delar och översätts del för del.
 - Loggraden när ett fel återställs vid dygnsskiftet (`restoreFault`) är inte med: i JS kommer den bara vid en

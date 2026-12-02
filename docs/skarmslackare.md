@@ -96,9 +96,11 @@ skickas med typen `APPL`.
 
 ## Kvar
 
-- **En riktig Mac** (efter användarens ja): dimningen, som någon måste se med egna ögon (fungerar den inte där heller får
-  den göras med ett halvgenomskinligt svart fönster eller tas bort), Power Manager med riktig mus och riktiga
-  tangenter, skala 2 och farten i helskärm, och om Energy Saver släcker skärmen medan Tornet vila går.
+- **Provat på en riktig Mac 2026-12-02** (`docs/steg7.md`): kontrollpanelen, vakten som APPL med *Prova*, Power Manager
+  och Tornet vila i helskärm med skala 2 (11,2 bilder/s, en tangent avslutar).
+- **Kvar på en riktig Mac:** dimningen, som någon måste se med egna ögon (fungerar den inte där heller får
+  den göras med ett halvgenomskinligt svart fönster eller tas bort), vakten som tillägg efter en omstart, väntetiden och
+  hörnen med riktig mus, och om Energy Saver släcker skärmen medan Tornet vila går.
 - **Inte provat:** undantaget för dold menyrad, reservavslutet när Tornet vila inte avslutar sig själv, och
   BinHex-filerna.
 

@@ -160,6 +160,6 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 6 | Ljud, musik och tal (läge i `docs/steg6.md`) ✓ |
 | – | Genomgången mot JS-versionen efter steg 6: panelen, starten, loggen, utgåvan (`docs/efter-steg6.md`) ✓ |
 | – | Utgåvorna 0.9a, 0.9b … med `tools/slapp.sh`, fram till 1.0 ✓ |
-| 7 | Prov på en riktig Mac, fart, en färdig version |
+| 7 | Prov på en riktig Mac, fart, en färdig version (läge i `docs/steg7.md`) |
 
 Allt utom mobilläget ska med. Fönstret är byggt för 800×600 eller mer.
