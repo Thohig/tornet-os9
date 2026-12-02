@@ -75,6 +75,9 @@ static int bio;            /* biografläget (H): bara bilden och textskylten */
 static short bild_x0 = PANEL_B;   /* bildens vänsterkant i fönstret */
 static int forra_nollstall;   /* (efter en ruta: räkna inte tiden den stod öppen) */
 static Val val;           /* spelarens val, sparade mellan gångerna (start_mac.c) */
+static long spar_person = -1;   /* personen panelen spårar (S.sel); kameran följer hen bara om folj_person också är hen */
+static int brandval = -1;      /* Framkallas brandvåning (-1 = slumpad) */
+static double kaos_armad;      /* när kaosknappens lock fälldes upp (sekunder, 0 = stängt) */
 static int senast_typ;     /* det kameran senast följde (F kopplar på igen): 1 hiss, 2 person, 3 våning */
 static long senast_id;
 static double acc, anim, ram_dt;   /* ram_dt: simuleringstid sedan förra bildrutan */
@@ -669,9 +672,32 @@ static void panel_knapp(Point p)
 	if (k->handling == PK_PAUS) { paus = !paus; minut = -1; }
 	else if (k->handling == PK_FART) { paus = 0; spola = 0; fart = k->arg; minut = -1; }
 	else if (k->handling == PK_SPOLA) byt_spola();
+	else if (k->handling == PK_INNE)
+	{
+		/* följ nästa som är inne på våningen (followInside) */
+		long inne[200];
+		int n = panel_inne(k->arg, inne, 200), i, nasta = 0;
+		for (i = 0; i < n; i++) if (inne[i] == spar_person) nasta = (i + 1) % n;
+		if (n) { manuellt(); folj_person = inne[nasta]; spar_person = folj_person; }
+	}
+	else if (k->handling == PK_VANING_TRIG) logga("framkalla %d p\214 v\214ning %d: %s", k->g, k->arg, act_framkalla_vaning(k->g, k->arg) ? "ja" : "g\214r inte nu");
+	else if (k->handling == PK_BESOK) { long id = act_besokare(k->arg); if (id >= 0) { manuellt(); folj_person = id; spar_person = id; } }
+	else if (k->handling == PK_BRANDVAL)
+	{
+		/* nästa brandvåning: slumpad, sedan kontorsvåningarna ovanför entrén (FIRE_FLOORS) */
+		int f = brandval;
+		do { f = f < 0 ? V_LOBBY + 1 : f + 1; } while (f <= V_TOP && vaningsdata[f].tema == TEMA_ROOF);
+		brandval = f > V_TOP ? -1 : f;
+	}
+	else if (k->handling == PK_KAOS)
+	{
+		if (kaos_armad > 0 && sekunder() - kaos_armad < 3) { kaos_armad = 0; logga("Murphys lag: %s", act_framkalla(TRIG_KAOS) ? "ja" : "g\214r inte nu"); }
+		else kaos_armad = sekunder();
+	}
+	else if (k->handling == PK_KAMERA_MED) { manuellt(); folj_person = k->arg; spar_person = k->arg; }
 	else if (k->handling == PK_SPRAK) sprak_en = !sprak_en;
 	else if (k->handling == PK_KORT) { logga("val: %s %d %d", k->nyckel, k->g, k->arg); kort_gor(k->g, k->arg, k->nyckel); }
-	else if (k->handling == PK_FRAMKALLA) logga("framkalla %d: %s", k->arg, act_framkalla(k->arg) ? "ja" : "g\214r inte nu");
+	else if (k->handling == PK_FRAMKALLA) logga("framkalla %d: %s", k->arg, (k->arg == INC_FIRE && brandval >= 0 ? act_framkalla_vaning(INC_FIRE, brandval) : act_framkalla(k->arg)) ? "ja" : "g\214r inte nu");
 	else if (k->handling == PK_STYRLOGIK) act_styrlogik(k->arg);
 	else if (k->handling == PK_SLUMPEN) act_slumpen(k->arg);
 	else if (k->handling == PK_CHEF) act_chef(k->arg);
@@ -688,6 +714,7 @@ static void panel_knapp(Point p)
 		case VK_SLUT: tal_tyst(); if (visning_fas() < 0) erbjud = 0; else endVisning(); break;
 		case VK_FOLJ: if (visning_host() >= 0) { manuellt(); folj_person = visning_host(); } break;
 		case VK_IGEN: tal_igen(); break;
+		case VK_NU: if (visning_fas() < 0) { erbjud = 0; orderVisning(1); } break;
 		}
 	}
 	else if (k->handling == PK_LJUD) byt_ljud(!ljud_paslaget, musik_paslagen);
@@ -717,6 +744,12 @@ static void panel_nu(void)
 	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person; L.regi = regi_aktiv;
 	L.ljud = ljud_paslaget; L.musik = musik_paslagen; L.erbjud = erbjud;
 	L.spola = spola; L.kanSpola = kan_spola();
+	/* (spåras en person följer panelen hen även när kameran är loss) */
+	if (folj_person >= 0) spar_person = folj_person;
+	if (folj_hiss >= 0 || folj_vaning >= 0 || (spar_person >= 0 && !personById(spar_person))) spar_person = -1;
+	L.person = spar_person; L.kamera = folj_person >= 0 && folj_person == spar_person;
+	L.vaning = regi_aktiv ? -1 : folj_vaning; L.brandval = brandval;   /* (regissörens startpunkt i entrén är inget spelaren valt) */
+	L.kaosArmad = kaos_armad > 0 && sekunder() - kaos_armad < 3;
 	if (bio) return;   /* (biografläget: ingen panel) */
 	panel_rita(win, &L);
 }
@@ -789,7 +822,7 @@ static void tangent(EventRecord *ev)
 	case 't': case 'T': if (ev->what == keyDown) rita_brickor = !rita_brickor; break;
 	case 'h': case 'H': if (ev->what == keyDown) byt_bio(!bio); break;
 	case '?': case '/': if (ev->what == keyDown) hjalpen(); break;
-	case 0x1B: if (bio) byt_bio(0); else manuellt(); break;        /* Esc (i biografläget: tillbaka) */
+	case 0x1B: if (bio) byt_bio(0); else { manuellt(); spar_person = -1; } break;   /* Esc (i biografläget: tillbaka) */
 	case 0x1E: manuellt(); rulla_till(rulla - 16); break;          /* pil upp */
 	case 0x1F: manuellt(); rulla_till(rulla + 16); break;          /* pil ner */
 	case 0x0B: manuellt(); rulla_till(rulla - sida); break;        /* Page Up */

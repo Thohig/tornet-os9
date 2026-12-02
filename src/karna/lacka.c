@@ -71,15 +71,29 @@ static void lockCars(void)
 
 static Person *callLeak(void) { return callJanitor(DUTY_LEAK, V_DOCK, K_BOILER_STAND, 0); }
 
-int startLeak(void)
+/* kan ett rör spricka på våningen f? (SOURCES i leak.js) */
+int leak_kalla(int f)
 {
-	int src[V_FLOORS * 2], ok[V_FLOORS * 2], n, no = 0, i;
+	int src[V_FLOORS * 2], n = sources(src), i;
+	for (i = 0; i < n; i++) if (src[i] == f) return 1;
+	return 0;
+}
+int startLeak(void) { return startLeakAt(-1); }
+/* f = våningen (-1 = slumpad bland källorna utanför brandzonen) */
+int startLeakAt(int f)
+{
+	int src[V_FLOORS * 2], ok[V_FLOORS * 2], n, no = 0, i, vald;
 	if (!leakPossible()) return 0;
 	n = sources(src);
-	for (i = 0; i < n; i++) if (!inFireZone(src[i])) ok[no++] = src[i];
-	if (!no) return 0;
+	if (f >= 0 && leak_kalla(f) && !inFireZone(f)) vald = f;
+	else
+	{
+		for (i = 0; i < n; i++) if (!inFireZone(src[i])) ok[no++] = src[i];
+		if (!no) return 0;
+		vald = ok[s_pick(LK_, no)];
+	}
 	memset(&S.leak, 0, sizeof(S.leak));
-	S.leak.finns = 1; S.leak.t0 = S.t; S.leak.src = ok[s_pick(LK_, no)]; S.leak.wet[0] = S.leak.src; S.leak.nwet = 1;
+	S.leak.finns = 1; S.leak.t0 = S.t; S.leak.src = vald; S.leak.wet[0] = S.leak.src; S.leak.nwet = 1;
 	S.leak.nextAt = S.t + SPREAD_S; S.leak.mode = LK_INGEN; S.leak.ph = LK_LEAK; S.leak.jan = -1;
 	S.leak.jan = callLeak()->id;
 	for (i = 0; i < S.npeople; i++)

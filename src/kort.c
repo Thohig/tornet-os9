@@ -134,6 +134,16 @@ static void pano(void)
 	knapp(k, GK_PANO, PH_LADDER, Tx("Stegbilen"), S.pano.how == PH_LADDER, !ladderReach(e));
 }
 
+/* framkallad men lastkajen var upptagen: skåpbilen kör runt kvarteret (heist-wait i incui.js) */
+static void kuppVantar(void)
+{
+	Kort *k;
+	if (!heist_vantar()) return;
+	k = nytt("heistwait", 0, Tx("En sk\214pbil k\232r runt kvarteret"));
+	if (!k) return;
+	k->vaning = V_DOCK;
+	rad(k, Tx("Fem m\212n i overall fr\214n {0} v\212ntar {1}. Sedan backar de in vid lastkajen.", "Fasad & F\232nster AB", heistBlock()));
+}
 static void kupp(void)
 {
 	Kort *k;
@@ -308,7 +318,7 @@ int kort_bygg(Kort *ut, int max)
 {
 	K = ut; nk = 0; maxk = max;
 	/* (de farligaste först: brand, strömavbrott, kuppen, panoramahissen – sedan registrets ordning) */
-	brand(); kort_strom(); kupp(); pano();
+	brand(); kort_strom(); kuppVantar(); kupp(); pano();
 	storm(); varme(); gondol(); hund(); lacka(); krasch(); tunnel(); panik(); fest(); rulltrappa();
 	linbrott(); flyttdag(); ambulans();   /* (informationsrutorna efter incidenterna, som i hud.js) */
 	return nk;

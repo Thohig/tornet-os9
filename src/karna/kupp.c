@@ -75,9 +75,34 @@ int heistPossible(void)
 	return BANK >= 0 && V_DOCK >= 0 && V_CAFE >= 0 && V_CONTROL >= 0 && !S.heist.finns && !S.fire.finns && S.power && !liv_truck(&x, &st) && !moveOn();
 }
 
+/* framkallad men lastkajen var upptagen: gänget väntar runt hörnet sedan S.t (S.heistWait; -1 = null) */
+static double vantar = -1;
+int heist_vantar(void) { return vantar >= 0 && !S.heist.finns; }
+/* vad gänget väntar på när kuppen är framkallad men inte kan börja ("" = den kan börja) – hela bisatser (heistBlock) */
+const char *heistBlock(void)
+{
+	double x; int st;
+	if (S.fire.finns) return "tills branden \212r sl\212ckt";
+	if (!S.power) return "tills str\232mmen \212r tillbaka";
+	if (liv_truck(&x, &st)) return "tills leveransbilen har k\232rt fr\214n lastkajen";
+	if (moveOn()) return "tills flyttbilen har k\232rt fr\214n lastkajen";
+	return "";
+}
+int startHeist(int warned);
+/* spelaren framkallar kuppen: börjar direkt, eller väntar gänget runt hörnet tills lastkajen är ledig (orderHeist) */
+int orderHeist(void)
+{
+	if (S.heist.finns || vantar >= 0) return 0;
+	if (startHeist(0)) return 1;
+	if (!heistBlock()[0]) return 0;
+	vantar = S.t;
+	logg(LOGG_ALERT, -1, -1, "En sk\214pbil fr\214n {0} k\232r runt kvarteret \320 g\212nget v\212ntar {1}", "Fasad & F\232nster AB", heistBlock());
+	return 1;
+}
 int startHeist(int warned)
 {
 	if (!heistPossible()) return 0;
+	vantar = -1;
 	memset(&S.heist, 0, sizeof(S.heist)); utfall = 0;
 	S.heist.finns = 1; S.heist.ph = KU_IN; S.heist.t0 = S.t; S.heist.van = KV_IN; S.heist.vanX = warned ? 70 : -260;
 	S.heist.hero = -1; S.heist.gold = GOLD; S.heist.route = -1; S.heist.fleeF = -1; S.heist.idFrom = S.nextId;
@@ -354,6 +379,8 @@ void heistTick(double dt)
 {
 	Person *g[16];
 	int n, i;
+	/* (framkallad medan lastkajen var upptagen: skåpbilen backar in så fort det går) */
+	if (vantar >= 0 && !S.heist.finns && heistPossible()) startHeist(0);
 	if (!S.heist.finns) return;
 	if (S.heist.van == KV_IN)
 	{
@@ -420,7 +447,7 @@ void heistTick(double dt)
 		if (S.t - S.heist.fleeT > FLEE_MAX) caught("G\212nget hann aldrig ut \320 polisen tog dem i trapphuset.");
 	}
 }
-void heistReset(void) { S.heist.finns = 0; }
+void heistReset(void) { S.heist.finns = 0; vantar = -1; }
 
 /* polisens val (heistChoice): strömmen, var insatsstyrkan går in, tåget, eller gå in nu */
 int heistChoice(int vad)

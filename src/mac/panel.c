@@ -213,7 +213,9 @@ static void rundvisningen(const PanelLage *L)
 
 static const char *const FART[4] = { "1/4", "1/2", "1x", "2x" };
 static void lankar(void);
+static void forvarning(void);
 static void tidslinje(void);
+static void dagensRad(void);
 static void huvud(const PanelLage *L)
 {
 	short y0 = y;
@@ -227,6 +229,22 @@ static void huvud(const PanelLage *L)
 		skriv(KANT + 40, y + RAD, T_str(&t), 0x000000);
 	}
 	y += RAD + 2;
+	{
+		/* dygnets fas och vädret (playHtml) */
+		static const double GR[7] = { 7, 9.5, 11.2, 13.4, 15.8, 18.5, 22 };
+		static const char *const FAS[8] = { "Tidig morgon", "Morgonrusning", "F\232rmiddag", "Lunchrusning", "Eftermiddag", "Hemg\214ng", "Kv\212ll", "Natt" };
+		double h = hour();
+		int i2 = 0;
+		char vader[60];
+		const char *fas;
+		while (i2 < 7 && h >= GR[i2]) i2++;
+		fas = oversatt(FAS[i2]);
+		snprintf(vader, sizeof(vader), " \341 %ld \241C%s", (long)jsround(S.weatherTemp), S.storm.finns ? " \341 storm" : "");
+		TextFace(bold); skriv(KANT + 4, y + RAD - 1, fas, 0x000000); TextFace(normal);
+		TextFace(bold); i2 = bredd(fas, (int)strlen(fas)); TextFace(normal);
+		skriv(KANT + 4 + i2, y + RAD - 1, vader, S.weatherCold > 0 ? 0x2a5db0 : 0x404040);
+		y += RAD;
+	}
 	knapp(KANT + 4, 34, L->paus ? ">" : "||", PK_PAUS, 0, L->paus);
 	for (i = 0; i < 4; i++) knapp(KANT + 42 + i * 30, 28, FART[i], PK_FART, i, !L->paus && !L->spola && L->fart == i);
 	if (L->spola || L->kanSpola) knapp(KANT + 163, 22, ">>", PK_SPOLA, 0, L->spola);   /* (spola fram natten, N) */
@@ -237,6 +255,7 @@ static void huvud(const PanelLage *L)
 	lankar();
 	y += 16;
 	tidslinje();
+	dagensRad();
 	block_slut(y0);
 }
 
@@ -339,7 +358,7 @@ static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ TRIG_VISNING, "Rundvisning" },
 	{ TRIG_KAOS, "Murphys lag" },
 };
-static void framkalla(void)
+static void framkalla(const PanelLage *L)
 {
 	short y0 = y;
 	int i;
@@ -349,11 +368,56 @@ static void framkalla(void)
 	{
 		const char *s = oversatt(TRIG[i].namn);
 		short w = bredd(s, (int)strlen(s)) + 10;
+		int av = trig_av(TRIG[i].typ);
+		if (TRIG[i].typ == TRIG_KAOS) continue;   /* (Murphys lag har en egen rad med sitt lock) */
 		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
-		knapp(kx, w, s, PK_FRAMKALLA, TRIG[i].typ, 0);
+		if (av)
+		{
+			/* (grå: det går inte just nu) */
+			short a = y + 2, b = y + 15;
+			ruta(kx, a, kx + w, b, 0xc0c0c0); kant(kx, a, kx + w, b, 1);
+			skriv(kx + 5, b - 4, s, 0x808080);
+		}
+		else knapp(kx, w, s, PK_FRAMKALLA, TRIG[i].typ, 0);
 		kx += w + 3;
+		if (TRIG[i].typ == INC_FIRE)
+		{
+			/* brandvåningen: slumpad eller vald (select i trigHtml), ett klick tar nästa */
+			char v[64];
+			short wv;
+			if (L->brandval >= 0) snprintf(v, sizeof(v), "%s \341 %s", vaning_et(L->brandval), oversatt(vaningsdata[L->brandval].kort)); else snprintf(v, sizeof(v), "%s", oversatt("slumpad"));
+			wv = bredd(v, (int)strlen(v)) + 8;
+			if (kx + wv > PANEL_B - KANT - 4) { y += 16; kx = KANT + 4; }
+			knapp(kx, wv, v, PK_BRANDVAL, 0, L->brandval >= 0);
+			kx += wv + 3;
+		}
 	}
 	y += 17;
+	/* Murphys lag under sitt plastlock: första klicket fäller upp det, ett andra inom tre sekunder utlöser (chaosBtn) */
+	{
+		const char *s;
+		short w;
+		int av = 0;
+		if (chaosOn()) { s = oversatt("Murphys lag p\214g\214r\311"); av = 1; }
+		else if (!chaosReady()) { s = oversatt("Murphys lag \341 anv\212nd i dag"); av = 1; }
+		else if (L->kaosArmad) s = oversatt("TRYCK F\205R KAOS!");
+		else s = oversatt("Murphys lag");
+		w = bredd(s, (int)strlen(s)) + 14;
+		if (av)
+		{
+			ruta(KANT + 4, y + 2, KANT + 4 + w, y + 15, 0xc0c0c0); kant(KANT + 4, y + 2, KANT + 4 + w, y + 15, 1);
+			skriv(KANT + 11, y + 11, s, 0x808080);
+		}
+		else
+		{
+			Knapp *k = knapp(KANT + 4, w, s, PK_KAOS, 0, L->kaosArmad);
+			if (L->kaosArmad) { ruta(KANT + 5, y + 3, KANT + 3 + w, y + 14, 0xff5d52); skriv(KANT + 11, y + 11, s, 0xffffff); }
+			(void)k;
+		}
+		y += 17;
+	}
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("F\232lj en hiss eller v\214ning f\232r att framkalla n\214got just d\212r."), 0x606060);
+	y += 2;
 	block_slut(y0);
 }
 /* styrlogiken, slumpen och driftchefen */
@@ -374,6 +438,22 @@ static void installningar(void)
 		}
 	}
 	y += 17;
+	{
+		/* hur den valda styrlogiken tänker (STRAT_HINT): namnet fett och resten för sig, som i JS */
+		static const char *const NAMN[6] = { "Smart:", "Rusning:", "Energisn\214l:", "N\212rmast:", "Kaos:", "Knappar:" };
+		static const char *const TEXT[6] = {
+			"varje person f\214r den hiss som snabbast kan h\212mta hen", "som Smart, men k\212nner av trafikm\232nstret. P\214 morgonen (UPP) k\232r lediga hissar direkt tillbaka till entr\216n och v\212ntar en stund i d\232rren s\214 att fler hinner med. Vid hemg\214ng (NED) v\212ntar de h\232gst upp i sin zon.",
+			"som Smart, men r\212knar ocks\214 str\232m. Varje h\212mtning kostar kWh efter lasten mot motvikten \320 en tom hiss som k\232r ner drar str\232m, en tom hiss som k\232r upp \214termatar. V\212ljer helst hissar som redan \212r p\214 v\212g, parkerar aldrig och l\214ter lediga hissar sova \212ven p\214 dagen. Lite l\212ngre v\212ntan, mindre el.",
+			"varje person f\214r den hiss som \212r n\212rmast just nu \320 oavsett riktning, m\214l eller last.", "varje person f\214r en slumpad hiss. Hur illa kan det g\214?",
+			"vanliga hissknappar som i ett \212ldre hus. Styrsystemet ser bara ^/v i hallen och v\214ningsknapparna i korgen \320 inte vart folk ska. Alla kliver p\214 f\232rsta hissen \214t r\212tt h\214ll." };
+		char rad[900];
+		int s2 = S.strategy >= 0 && S.strategy < 6 ? S.strategy : 0;
+		if (s2 == 0) snprintf(rad, sizeof(rad), "%s %s %s %s", oversatt(NAMN[0]), oversatt(TEXT[0]), oversatt("och"),
+			oversatt("k\232ra till m\214let (resv\212g, stopp, last \320 rabatt om hissen redan ska dit). Omf\232rdelar och parkerar lediga hissar smart."));
+		else snprintf(rad, sizeof(rad), "%s %s", oversatt(NAMN[s2]), oversatt(TEXT[s2]));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x404040);
+		y += 2;
+	}
 	skriv(KANT + 4, y + RAD, oversatt("Slumpen"), 0x000000);
 	y += RAD + 1;
 	for (i = 0; i < 4; i++) knapp(KANT + 4 + i * 54, 51, oversatt(NIVA[i]), PK_SLUMPEN, i, S.incLevel == i);
@@ -1112,6 +1192,7 @@ static const char *boendetyp(const char *t)
 	return !strcmp(t, "worker") ? "jobbar inne i stan" : !strcmp(t, "child") ? "g\214r i skolan" : !strcmp(t, "student") ? "pluggar"
 		: !strcmp(t, "pensioner") ? "pension\212r" : !strcmp(t, "vd") ? "VD med l\214nga dagar" : !strcmp(t, "artist") ? "konstn\212r \320 nattuggla" : "";
 }
+static void vknapp(const char *s, int handling, int g, int arg, int av);
 static void foljPerson(const PanelLage *L, Person *p)
 {
 	short y0 = y;
@@ -1120,8 +1201,10 @@ static void foljPerson(const PanelLage *L, Person *p)
 	unsigned long c = lage(p, &et);
 	Text t;
 	{
-		Text h = Tx("F\232ljer {0}", p->name);
-		titel(T_str(&h), 0x000080);
+		/* följer med kameran, eller spårar bara i panelen (camSel) */
+		char h[80];
+		snprintf(h, sizeof(h), "%s %s", oversatt(L->kamera ? "F\232ljer" : "Sp\212rar"), p->name);
+		titel(h, 0x000080);
 	}
 	/* vem: rollen och vikten */
 	if (p->crewId >= 0 || p->role == ROLL_ARBETSLEDARE || p->guide) t = Tx("{0}", p->title ? p->title : "");
@@ -1218,6 +1301,20 @@ static void foljPerson(const PanelLage *L, Person *p)
 	t = Tx("{0} resor \341 v\212ntat {1}s \341 \214kt {2}s{3}", taltext(p->trips), taltext(jsround(p->totalWait)), taltext(jsround(p->totalRide)), p->smoked ? " \341 fick r\232k" : "");
 	snprintf(buf, sizeof(buf), "%s %s", oversatt("IDAG"), T_str(&t));
 	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x404040);
+	/* knapparna: följ med kameran, och guiden kan visa runt */
+	if (!L->kamera || (p->crewId >= 0 && personal[p->crewId].guide))
+	{
+		knapprad_borja();
+		if (!L->kamera) vknapp(oversatt("F\232lj med kameran"), PK_KAMERA_MED, 0, (int)p->id, 0);
+		if (p->crewId >= 0 && personal[p->crewId].guide)
+		{
+			Text b = Tx("Be {0} visa runt", guideName());
+			char s[60];
+			strcpy(s, T_str(&b));
+			vknapp(s, PK_VISNING, 0, VK_NU, visning_fas() >= 0);
+		}
+		knapprad_slut();
+	}
 	/* dagboken (pev): de senaste raderna */
 	{
 		int i;
@@ -1232,9 +1329,57 @@ static void foljPerson(const PanelLage *L, Person *p)
 	}
 	block_slut(y0);
 }
+/* inne på våningen: syns inte i hallen (peopleBehindDoor i render.js) */
+int panel_inne(int f, long *ut, int max)
+{
+	int i, n = 0;
+	for (i = 0; i < S.npeople && n < max; i++)
+	{
+		Person *p = S.people[i];
+		if (!p->dead && p->floor == f && ((p->state == P_OFFICE && !(p->spot && p->spot->win)) || p->state == P_INSTAIRS)) ut[n++] = p->id;
+	}
+	return n;
+}
+static void vknapp(const char *s, int handling, int g, int arg, int av)
+{
+	short w = bredd(s, (int)strlen(s)) + 10;
+	Knapp *k;
+	if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+	if (av) { ruta(kx, y + 2, kx + w, y + 15, 0xc0c0c0); kant(kx, y + 2, kx + w, y + 15, 1); skriv(kx + 5, y + 11, s, 0x808080); }
+	else if ((k = knapp(kx, w, s, handling, arg, 0)) != 0) k->g = g;
+	kx += w + 3;
+}
+/* våningen man följer (followHtml, kind floor): hur många som väntar och är inne, och vad man kan framkalla där */
+static void foljVaning(int f)
+{
+	short y0 = y;
+	long inne[200];
+	int ni = panel_inne(f, inne, 200), w = 0, i;
+	Text t = Tx("V\214ning {0} \341 {1}", vaning_et(f), vaningsdata[f].namn);
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->floor == f && S.people[i]->state == P_WAIT) w++;
+	titel(T_str(&t), 0x000080);
+	t = Tx("{0} v\212ntar p\214 hiss \341 {1} inne{2}", taltext(w), taltext(ni), f == V_CONTROL ? T_in(Tx(" \341 driftcentralen")) : "");
+	textrad(&t, 0x000000);
+	knapprad_borja();
+	if (ni) vknapp(oversatt("F\232lj n\214gon d\212rinne"), PK_INNE, 0, f, 0);
+	if (f > V_LOBBY && f <= V_TOP && vaningsdata[f].tema != TEMA_ROOF) vknapp(oversatt("Brand h\212r"), PK_VANING_TRIG, INC_FIRE, f, S.fire.finns);
+	if (leak_kalla(f)) vknapp(oversatt("Vattenl\212cka h\212r"), PK_VANING_TRIG, INC_LEAK, f, S.leak.finns);
+	vknapp(oversatt("Sl\212pp in en bes\232kare"), PK_BESOK, 0, f, S.fire.finns);
+	if (f == V_LOBBY)
+	{
+		Text b = Tx("Be {0} visa runt", guideName());
+		char s[60];
+		strcpy(s, T_str(&b));
+		vknapp(s, PK_VISNING, 0, VK_NU, visning_fas() >= 0);
+		vknapp(oversatt("Turistbuss!"), PK_FRAMKALLA, 0, TRIG_BUSS, trig_av(TRIG_BUSS));
+	}
+	knapprad_slut();
+	block_slut(y0);
+}
 static void foljer(const PanelLage *L)
 {
 	if (L->hiss >= 0) foljHiss(&S.elevators[L->hiss]);
+	else if (L->vaning >= 0) foljVaning(L->vaning);
 	else if (L->person >= 0) { Person *p = personById(L->person); if (p) foljPerson(L, p); }
 }
 
@@ -1334,6 +1479,73 @@ static void tidslinje(void)
 		}
 	}
 	y += 22;
+}
+
+
+/* dagens siffror i en rad (dayHtml): betyget, resor, väntande, snittväntan och säkerheten – ett klick öppnar Resultat */
+static const char *betyg(double avg, const char **msg);
+static const char *sakerhet(const Siffror *st);
+static void dagensRad(void)
+{
+	const Siffror *st = &S.stats;
+	double avg = st->waitN ? st->waitSum / st->waitN : 0;
+	const char *msg, *b = st->waitN ? betyg(avg, &msg) : "\320";
+	int i, vantar = 0;
+	short y0 = y;
+	Text t;
+	Knapp *k;
+	char snitt[16];
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) vantar++;
+	sprintf(snitt, "%ld", (long)jsround(avg));
+	t = Tx("{0} resor \341 {1} v\212ntar \341 snitt {2} s \341 s\212kerhet {3}", taltext(st->served), taltext(vantar), snitt, sakerhet(st));
+	TextFace(bold); skriv(KANT + 4, y + RAD, b, 0x000080); TextFace(normal);
+	skriv(KANT + 16, y + RAD, T_str(&t), 0x000000);
+	y += RAD + 2;
+	if (nknappar < PANEL_KNAPPAR)
+	{
+		k = &knappar[nknappar++];
+		SetRect(&k->r, KANT, y0, PANEL_B - KANT, y);
+		k->handling = PK_VY; k->arg = 4; k->g = 0; k->nyckel[0] = 0;
+	}
+}
+/* förvarningen: en gul rad överst – något är på gång, ett klick visar var (warnHtml) */
+static void forvarning(void)
+{
+	Text t;
+	Hiss *e = S.warn.finns && S.warn.car != SAKNAS ? &S.elevators[S.warn.car] : 0;
+	short y0 = y, w;
+	Knapp *k;
+	const char *visa = oversatt("visa"), *s;
+	if (!S.warn.finns) return;
+	switch (S.warn.type)
+	{
+	case INC_FIRE: t = Tx("Det luktar br\212nt p\214 {0}", vaning_et(S.warn.floor)); break;
+	case INC_POWER: t = Tx("Lamporna flimrar \311"); break;
+	case INC_STORM: t = Tx("Ett ov\212der drar in"); break;
+	case INC_HEAT: t = Tx("Motorn i {0} brummar", e ? e->name : "en hiss"); break;
+	case INC_CABLE: t = Tx("Linorna i {0} knarrar", e ? e->name : "en hiss"); break;
+	case INC_FAULT: t = Tx("{0} gnisslar", e ? e->name : "En hiss"); break;
+	case INC_HEIST: t = Tx("En sk\214pbil st\214r vid lastkajen med motorn ig\214ng"); break;
+	default: return;
+	}
+	s = T_str(&t);
+	ruta(KANT, y, PANEL_B - KANT, y + RAD + 5, 0xffe14d);
+	kant(KANT, y, PANEL_B - KANT, y + RAD + 5, 1);
+	skriv(KANT + 4, y + RAD + 1, s, 0x000000);
+	w = bredd(visa, (int)strlen(visa));
+	skriv(PANEL_B - KANT - 6 - w, y + RAD + 1, visa, 0x806000);
+	y += RAD + 5;
+	if (nknappar < PANEL_KNAPPAR)
+	{
+		k = &knappar[nknappar++];
+		SetRect(&k->r, KANT, y0, PANEL_B - KANT, y);
+		k->handling = e ? PK_VISA_HISS : PK_VISA_VANING;
+		k->arg = e ? e->id : S.warn.floor != SAKNAS ? S.warn.floor : S.warn.type == INC_STORM ? V_ROOF : V_LOBBY;
+		k->g = 0; k->nyckel[0] = 0;
+	}
+	ruta(0, y, PANEL_B, y + 4, 0x008080);
+	y += 4;
+	(void)y0;
 }
 
 /* ---------- gårdagen (summary.js): dygnets betyg, siffror och händelser ---------- */
@@ -1461,17 +1673,26 @@ static void notiserna(int incident)
 	}
 }
 
+#define RADIO_N 3
+#define RADIO_TYST 25.0
 static void radion(void)
 {
 	short y0 = y;
-	int i, n = 0;
+	int i, n = 0, m;
+	const Logg *rad[RADIO_N];
 	titel(oversatt("Driftradion"), 0x000080);
-	for (i = 0; i < LOGG_MAX && n < 8 && y < ph - RAD; i++)
+	/* de senaste raderna (radioHtml): tre, den nyaste sist; är det tyst sedan RADIO_TYST s är det lugnt på radion */
+	for (i = 0; i < LOGG_MAX && n < RADIO_N; i++)
 	{
 		const Logg *L = logg_rad(i);
-		char s[700];
 		if (!L) break;
-		if (!logg_radio(L)) continue;
+		if (logg_radio(L)) rad[n++] = L;
+	}
+	if (!n || S.t - rad[0]->t > RADIO_TYST) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Lugnt p\214 radion."), 0x404040);
+	else for (m = n - 1; m >= 0 && y < ph - RAD; m--)
+	{
+		const Logg *L = rad[m];
+		char s[700];
 		if (L->vem[0])
 		{
 			const char *w = L->skal.mall ? T_str(&L->skal) : "";
@@ -1480,9 +1701,12 @@ static void radion(void)
 		}
 		else snprintf(s, sizeof(s), "%s %s", klocka(L->h), T_str(&L->text));
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, L->sort == LOGG_CHIEF ? 0x2a3f7a : 0x7a2033);
-		n++;
 	}
-	if (!n) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Lugnt. N\212stan f\232r lugnt."), 0x404040);
+	{
+		/* (ett klick öppnar hela loggen) */
+		Knapp *k;
+		if (nknappar < PANEL_KNAPPAR) { k = &knappar[nknappar++]; SetRect(&k->r, KANT, y0, PANEL_B - KANT, y); k->handling = PK_VY; k->arg = 2; k->g = 0; k->nyckel[0] = 0; }
+	}
 	block_slut(y0);
 }
 
@@ -1521,6 +1745,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 		if (wh > 100 && wh < ph) ph = wh;
 	}
 	huvud(L);
+	forvarning();
 	rundvisningen(L);
 	n = kort_bygg(kort, KORT_MAX);
 	{
@@ -1536,7 +1761,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	{
 		int beslut = 0;
 		for (i = 0; i < n; i++) if (kort[i].larm || (kort[i].nknapp && strcmp(kort[i].nyckel, "move"))) beslut = 1;   /* (informationsrutorna döljer inte Framkalla) */
-		if (!beslut) { framkalla(); installningar(); }
+		if (!beslut) { framkalla(L); installningar(); }
 		if (y < ph - 30) radion();
 	}
 	SetGWorld(gammal, gd);

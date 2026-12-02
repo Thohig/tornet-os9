@@ -174,6 +174,46 @@ int act_framkalla_hiss(int typ, int id)
 	}
 	return 0;
 }
+/* Framkalla på en viss våning (trig:fire:f och trig:leak:f i JS) */
+int act_framkalla_vaning(int typ, int f)
+{
+	if (typ == INC_FIRE) { if (S.fire.finns) return 0; startFire(f); return 1; }
+	if (typ == INC_LEAK) return startLeakAt(f);
+	return 0;
+}
+/* en besökare kommer till våningen (visitor i input.js; act('visitor', f, x)) */
+long act_besokare(int f)
+{
+	Person *p;
+	if (S.fire.finns || f < 0 || f >= V_FLOORS) return -1;
+	p = spawnVisitor(f, 60 + 60 > K_WAIT_X1 - 20 ? K_WAIT_X1 - 20 : 60 + 60, SAKNAS, 0);   /* (BX0 + 60, inom BX0 + 40 … WAIT_X1 - 20) */
+	return p ? p->id : -1;
+}
+/* knappen i Framkalla är grå (trig.off i incui.js) */
+int trig_av(int typ)
+{
+	Hiss *P = 0;
+	int k;
+	switch (typ)
+	{
+	case INC_FIRE: return S.fire.finns;
+	case INC_PANO:
+		for (k = 0; k < HISSAR; k++) if (S.elevators[k].facade) P = &S.elevators[k];
+		return !P || S.pano.finns || P->panoNext || !panoCandidate(P);
+	case INC_HEIST: return S.heist.finns || heist_vantar();
+	case INC_GONDOLA: return S.gondola.finns || !gondolaCandidate();
+	case INC_DOG: return S.dog.finns || !dogPossible();
+	case INC_LEAK: return S.leak.finns || !leakPossible();
+	case INC_CRASH: return !crashPossible();
+	case INC_TUNNEL: return !tunnelPossible();
+	case INC_PANIC: return !panicPossible();
+	case INC_PARTY: return !partyPossible();
+	case INC_RULLTRAPPA: return !rulltrappaPossible();
+	case TRIG_BUSS: return S.fire.finns || S.tour.finns;
+	case TRIG_VISNING: return visning_fas() >= 0;
+	}
+	return 0;
+}
 /* Framkalla: incidenten bryter ut direkt (som act('trigger', typ) utan mål) – 0 om den inte går nu */
 int act_framkalla(int typ)
 {
@@ -186,7 +226,7 @@ int act_framkalla(int typ)
 	case INC_HEAT: return triggerHeat(0);
 	case INC_CABLE: return triggerCable(0);
 	case INC_PANO: return triggerPano();
-	case INC_HEIST: return startHeist(0);
+	case INC_HEIST: return orderHeist();
 	case INC_GONDOLA: return triggerGondola();
 	case INC_DOG: return startDog();
 	case INC_LEAK: return startLeak();
