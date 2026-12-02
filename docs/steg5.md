@@ -45,13 +45,13 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
 
 - **a:** `src/karna/text.c` (mallar, `oversatt`, loggen, `beslut`), `tools/sprak.mjs` → `src/sprak_en.h` (3 186 mallar),
   `tools/textprov.mjs` kollar att mallarna i C finns i tabellen. Alla driftchefens beslut har text, skäl och replik.
-  Husets larm (`log(…, 'alert')`) och personernas dagböcker är inte skrivna än.
+  Husets larm och dagböckerna kom i del g.
 - **b:** panelen i UTM: 29,8 bilder/s med panelen (den tar 12 ms per sekund). Korten har rubrik, läget och chefens
   rad; knapparna för spelarens val kommer i del c. Språkknappen (EN/SV) växlar redan texterna.
 - **c:** `src/karna/handling.c` är `act()` (spelarens åtgärder), och ett val gäller tills incidenten är över
   (`spelaren_valde`, `chef_fri`, `chef_tillbaka` i text.c – modulernas egna beslutsflaggor är ersatta av registret).
-  Korten har JS-versionens knappar och "Låt driftchefen bestämma"; Framkalla, styrlogik (Smart och Rusning – de andra
-  är inte porterade), slumpen och driftchefen på/av visas när det är lugnt. `tools/kortprov.c` provar korten och
+  Korten har JS-versionens knappar och "Låt driftchefen bestämma"; Framkalla, styrlogik (först Smart och Rusning, de
+  andra i del h), slumpen och driftchefen på/av visas när det är lugnt. `tools/kortprov.c` provar korten och
   valen på macOS (branden: spelaren väljer normal drift, lämnar tillbaka, chefen väljer brandzon igen; engelska).
   I UTM (`click x y` över ssh): Normal drift i branden, Låt driftchefen bestämma, 2x, EN och Framkalla Storm
   fungerar.

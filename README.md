@@ -151,6 +151,7 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 4 | Incidenterna: 100 normala och 30 kaosdygn exakt som JS, och i bilden (plan och läge i `docs/steg4.md`) ✓ |
 | 5 | Driftchefen, regissören, HUD:en, svenska och engelska (plan och läge i `docs/steg5.md`) ✓ |
 | 6 | Ljud, musik och tal (läge i `docs/steg6.md`) ✓ |
+| – | Genomgången mot JS-versionen efter steg 6: panelen, starten, loggen, utgåvan (`docs/efter-steg6.md`) ✓ |
 | 7 | Prov på G4:an, fart, en färdig version |
 
 Allt utom mobilläget ska med. Fönstret är byggt för 800×600 eller mer.
