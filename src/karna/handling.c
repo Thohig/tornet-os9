@@ -43,8 +43,10 @@ void act_nodsank(int id)
 void act_ur_drift(int id) { Hiss *e = bil(id); if (e) e->off = !e->off; }
 void act_styrlogik(int k)
 {
+	static const char *const STRAT[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
+	if (k < 0 || k > 5) return;
 	changeStrategy(k);
-	spelaren_valde("strategy", -1, -1, Tx("{0}", k == STRAT_PEAK ? "RUSNING" : "SMART"));
+	spelaren_valde("strategy", -1, -1, Tx("{0}", STRAT[k]));
 }
 void act_slumpen(int v)
 {

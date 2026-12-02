@@ -30,6 +30,14 @@ static void pickAdd(Hiss *e, int f, int d, int n)
 	for (i = 0; i < e->npick; i++) if (e->pick[i].f == f && e->pick[i].d == d) { e->pick[i].n += n; return; }
 	e->pick[e->npick].f = f; e->pick[e->npick].d = d; e->pick[e->npick].n = n; e->npick++;
 }
+/* e.pick[k] = 1 (KNAPPAR: ett anrop är en hämtning, hur många som än väntar) */
+static void pickSet(Hiss *e, int f, int d)
+{
+	int i;
+	d = d > 0 ? 1 : -1;
+	for (i = 0; i < e->npick; i++) if (e->pick[i].f == f && e->pick[i].d == d) { e->pick[i].n = 1; return; }
+	pickAdd(e, f, d, 1);
+}
 
 void rebuildPicks(void)
 {
@@ -48,12 +56,12 @@ void rebuildPicks(void)
 			S.elevators[k].deckFull[0] = S.elevators[k].deckN[0] >= K_CAP;
 			S.elevators[k].deckFull[1] = S.elevators[k].deckN[1] >= K_CAP;
 		}
-	/* (KNAPPAR: hallanropen – STEG 4) */
+	if (buttonsMode()) callPicks(pickSet);   /* KNAPPAR: hissen vet bara om anropen i hallen */
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
 		Hiss *e;
-		if (p->state != P_WAIT || p->assigned == SAKNAS) continue;
+		if (p->state != P_WAIT || p->assigned == SAKNAS || (buttonsMode() && !keyed(p))) continue;
 		e = &S.elevators[p->assigned];
 		if (e->deck2 && e->deckFull[deckOf(e, p->floor)]) continue;
 		pickAdd(e, posOf(e, p->floor), p->dir, 1);
@@ -268,6 +276,7 @@ static double demand(int f, double h)
 }
 
 /* ---------- ETA och kostnad ---------- */
+double ecoCost(Hiss *e, Person *p);
 static double travelV(double dist, double v) { return dist <= 0.001 ? 0 : dist / v + (v / K_ACC) * 0.5; }
 static double etaV(Hiss *e) { return costBased() ? K_VMAX * windMul(e) * heatMul(e) : K_VMAX; }
 
@@ -335,8 +344,31 @@ static double personCost(Hiss *e, Person *p)
 	c += crowd * (S.strategy == STRAT_ECO ? 1 : S.strategy == STRAT_PEAK && S.peakMode ? 1 : 2.5);
 	hot = S.strategy == STRAT_PEAK ? 0.85 : 0.6;
 	if (e->heat > hot) c += (e->heat - hot) * 90;
-	/* (Energisnål: ecoCost – STEG 4) */
+	if (S.strategy == STRAT_ECO) c += ecoCost(e, p);
 	return c;
+}
+
+/* Energisnål (ecoCost i dispatch.js): energin för att hämta p vägs mot väntetiden, 1 kWh ≈ ECO_S_PER_KWH s */
+#define ECO_S_PER_KWH 400.0
+#define ECO_START_S 8.0
+static double moveKwh(double kg, double rated, double floors)
+{
+	double lift;
+	if (!floors) return 0;
+	lift = (kg - K_BALANCE * rated) * sgn(floors) * 9.81 * fabs(floors) * K_FLOOR_M / 3.6e6;
+	return 3.0 * travelV(fabs(floors), K_VMAX) / 3600 + (lift > 0 ? lift / 0.8 : lift * 0.45);
+}
+static double fetchKwh(Hiss *e, Person *p)
+{
+	int s[64], n = stopFloors(e, s), f = posOf(e, p->floor), d = sgn(f - e->pos), i;
+	if (!d) return 0;
+	if (e->dir == d) for (i = 0; i < n; i++) if ((s[i] - f) * d >= 0) return 0;
+	return moveKwh(loadKg(e), e->ratedKg, f - e->pos);
+}
+double ecoCost(Hiss *e, Person *p)
+{
+	int s[64], idle = !stopFloors(e, s) && !e->npass;
+	return ECO_S_PER_KWH * fetchKwh(e, p) + (idle ? ECO_START_S : 0);
 }
 
 static void predict(Person *p, Hiss *e) { p->etaAt = S.t + eta(e, p->floor, p->dir); }
@@ -420,7 +452,7 @@ void requestRide(Person *p)
 		if (!S.hasLearnToday) emptyLearn();
 		S.learnToday[learnBin(hour())][p->floor]++;
 	}
-	/* (KNAPPAR: hallknapparna) */
+	if (buttonsMode() && !keyed(p)) { pressHallButton(p); return; }
 	if (crashed()) return;   /* (styrsystemet ligger nere: man väntar på den första hissen som öppnar åt rätt håll) */
 	if (!keyed(p) && s_rng(ST_) < mistakeRate(0.04))
 	{
@@ -500,7 +532,17 @@ void maybePark(Hiss *e)
 {
 	int z, f, target, learned;
 	if (benched(e) || e->indep || e->medicHold || e->zoneLock || e->hold || e->sleep) return;
-	/* (Energisnål: STEG 4) */
+	if (S.strategy == STRAT_ECO)
+	{
+		double h;
+		int lf, f0;
+		if (e->idleTime < 3) return;
+		e->idleTime = 0;
+		h = hour(); f0 = (int)jsround(e->pos);
+		lf = h < 20 && h >= 6.5 ? learnedFloor(e, h) : SAKNAS;
+		if (lf != SAKNAS && lf > f0) { e->parkTarget = lf; S.stats.learnedParks++; }
+		return;
+	}
 	if (S.strategy != STRAT_SMART && S.strategy != STRAT_PEAK) return;
 	if (e->idleTime < (S.strategy == STRAT_PEAK && S.peakMode == RUSH_UPP ? 0.5 : 3)) return;
 	z = parkFloor(e, hour(), &learned);

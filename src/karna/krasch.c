@@ -39,6 +39,7 @@ static void dropAll(void)
 	int i;
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) S.people[i]->assigned = SAKNAS;
 	for (i = 0; i < HISSAR; i++) S.elevators[i].parkTarget = SAKNAS;
+	callsDrop();
 	rebuildPicks();
 }
 

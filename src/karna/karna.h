@@ -127,7 +127,7 @@ typedef struct {
 	long stairs, transfers, overloads, carsIn, deliveries, vips, wrongPress, ghostStops, faults, repairs, extraTechs; double trappedSec;
 	long crowdSkips, closePresses, stumbles, doorFights, upperDeck, escalator, stairsChoice, learnedParks;
 	long trains, trainIn, trainOut, moves, moveLoads, relevels, heatStops, gripes, cups, holds, chats, serviced;
-	long incidents, smoked, evacuated, cables, stormFaults, panoStuck;
+	long incidents, smoked, evacuated, cables, stormFaults, panoStuck, kidPresses, nuisance;
 	double energy, energyRun, regen, downSec, medicSec; long medical, moveBroken, serviceOrdered;
 	double etaErr, etaAbs; long etaN;
 } Siffror;
@@ -232,6 +232,22 @@ enum { LAGE_LUGN, LAGE_NORMAL, LAGE_KAOS };
 void newSimLage(unsigned long seed, int lage);
 void step(double dt);
 void changeStrategy(int k);
+extern int sim_strategi;
+/* knappar.c (buttons.js): styrlogiken KNAPPAR */
+int buttonsMode(void);
+void knappar_init(void);
+void knappar_tom(void);
+void pressHallButton(Person *p);
+void buttonWaitTick(Person *p, double dt);
+void carButtonMistakes(Person *p, struct Hiss *e);
+void dispatchCalls(int reopt);
+void answerCalls(struct Hiss *e, int f);
+void callPicks(void (*lagg)(struct Hiss *e, int f, int d));
+int releaseCarCalls(struct Hiss *e);
+void callsDrop(void);
+int hallLit(int g, int f, int d);
+void clearCall(int g, int f, int d);
+int knappar_anrop(int i, int *g, int *f, int *d, int *car);   /* styrlogiken som ett nytt dygn börjar med (opts.strategy i newSim) */
 
 /* nästa mål (decideNext, roleNext, crewNext …): ok = 0 är null i JS; leaving -1 = standardvärdet i setTrip */
 typedef struct { int ok, f, leaving; const char *why; } Nasta;

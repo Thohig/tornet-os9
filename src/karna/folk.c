@@ -667,7 +667,7 @@ static void boardDone(Person *p)
 	maybeStumble(e, p);
 	if (moveBoard(e, p)) return;
 	if (!carCallsHas(e, posOf(e, p->dest))) carCallsAdd(e, posOf(e, p->dest));
-	/* (KNAPPAR: felknappar i korgen – STEG 4) */
+	if (buttonsMode() && !keyed(p)) carButtonMistakes(p, e);
 	if (p->cast >= 0) castBoard(p, e);
 	incidentTalk(p, e);
 }

@@ -55,7 +55,7 @@ if (slump) {
 }
 
 if (!LAGEN[lage]) { console.error(`okänt läge: ${lage} (lugn, normal, kaos)`); process.exit(2); }
-newSim(seed, LAGEN[lage]);
+newSim(seed, { ...LAGEN[lage], strategy: args[3] ?? 'smart' });
 let n = 0;
 const rad = () => {
   const hissar = S.elevators.map(e => `${e.name} ${f6(e.pos)} ${f6(e.v)} ${e.state} ${f6(e.door)} ${e.passengers.length}`).join(' | ');

@@ -286,8 +286,16 @@ static void installningar(void)
 	short y0 = y;
 	int i;
 	titel(oversatt("Styrlogik"), 0x000080);
-	knapp(KANT + 4, 60, "SMART", PK_STYRLOGIK, STRAT_SMART, S.strategy == STRAT_SMART);
-	knapp(KANT + 68, 70, "RUSNING", PK_STYRLOGIK, STRAT_PEAK, S.strategy == STRAT_PEAK);
+	{
+		static const char *const STRAT[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
+		int k;
+		for (k = 0; k < 6; k++)
+		{
+			short bx = KANT + 4 + (k % 3) * 70;
+			if (k == 3) y += 16;
+			knapp(bx, 67, oversatt_bild(STRAT[k]), PK_STYRLOGIK, k, S.strategy == k);
+		}
+	}
 	y += 17;
 	skriv(KANT + 4, y + RAD, oversatt("Slumpen"), 0x000000);
 	y += RAD + 1;

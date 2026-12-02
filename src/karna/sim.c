@@ -206,7 +206,7 @@ static void vipLockTick(void)
 			for (i = 0; i < S.npeople; i++)
 			{
 				Person *p = S.people[i];
-				if (p->state == P_WAIT && p->assigned == SAKNAS && !prio(p)) dispatchPerson(p);
+				if (p->state == P_WAIT && p->assigned == SAKNAS && !prio(p) && !(buttonsMode() && !keyed(p))) dispatchPerson(p);
 			}
 		}
 		e->vipLock = (char)lock;
@@ -248,17 +248,19 @@ void step(double dt)
 	{
 		Person *p = S.people[i];
 		if (p->state != P_WAIT) continue;
+		if (buttonsMode() && !keyed(p)) { buttonWaitTick(p, dt); continue; }
 		if (p->assigned != SAKNAS && !canTake(&S.elevators[p->assigned], p)) p->assigned = SAKNAS;
 		if (p->assigned == SAKNAS && !(p->retypeAt > S.t)) dispatchPerson(p);
 	}
+	if (buttonsMode() && !crashed()) dispatchCalls(0);
 	vipLockTick();
 	for (k = 0; k < HISSAR; k++) updateElevator(&S.elevators[k], dt);
 	serviceTick(dt);
 	if (S.strategy == STRAT_PEAK) S.peakMode = trafficMode(hour()); else S.peakMode = RUSH_INGEN;
-	if (costBased() && S.power && !crashed())
+	if ((costBased() || buttonsMode()) && S.power && !crashed())
 	{
 		S.reoptT -= dt;
-		if (S.reoptT <= 0) { S.reoptT = 1.5; reoptimize(); }
+		if (S.reoptT <= 0) { S.reoptT = 1.5; if (buttonsMode()) dispatchCalls(1); else reoptimize(); }
 	}
 	if (hour() >= K_END_H && !S.summaryShown) S.summaryShown = 1;
 }
@@ -274,7 +276,7 @@ static void init(void)
 	/* (strömmarna skapas en gång, som stream() överst i varje modul) */
 	EMP_ = strom("anst\344llda"); VIS_ = strom("bes\366kare"); DOG_ = strom("hund\344gare"); TOUR_ = strom("turister");
 	GYM_ = strom("kv\344llspass"); WEAR_ = strom("slitage");
-	hissar_init(); styrning_init(); drift_init(); stamgaster_init(); folk_init(); liv_init(); besok_init(); tag_init(); takskena_init(); incidenter_init(); fasad_init(); rulltrappa_init(); lacka_init(); krasch_init(); panik_init(); fest_init(); hund_init(); gondol_init(); kupp_init();
+	hissar_init(); styrning_init(); drift_init(); stamgaster_init(); folk_init(); liv_init(); besok_init(); tag_init(); takskena_init(); incidenter_init(); fasad_init(); rulltrappa_init(); lacka_init(); krasch_init(); panik_init(); fest_init(); hund_init(); gondol_init(); kupp_init(); knappar_init();
 }
 
 static void resetDay(void)
@@ -283,7 +285,7 @@ static void resetDay(void)
 	slump_seed(daySeed());
 	learnBlend(); emptyLearn();
 	S.t = 0; S.clock = 0; makeSchedule(); S.summaryShown = 0; S.nextId = 1; S.reoptT = 0;
-	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats)); logg_tom(); notis_tom(); handelse_tom(); dagbok_tom();
+	S.npeople = 0; folk_tom(); knappar_tom(); memset(&S.stats, 0, sizeof(S.stats)); logg_tom(); notis_tom(); handelse_tom(); dagbok_tom();
 	S.fire.finns = 0; S.power = 1; S.outage.finns = 0; S.foreman.finns = 0; S.pano.finns = 0; S.brigade.finns = 0; S.powerBack = UNDEF;
 	S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF; S.extraAt = UNDEF; S.techCall.finns = 0;
 	memset(S.occ, 0, sizeof(S.occ));
@@ -310,12 +312,13 @@ static void resetDay(void)
 	crewStart();
 }
 
+int sim_strategi = STRAT_SMART;
 void newSimOpt(unsigned long seed, int incLevel, int mistakes, int maint, int chiefStrat)
 {
 	init();
 	memset(&S, 0, sizeof(S));
 	S.seed = seed & 0xFFFFFFFFUL; S.day = 1;
-	S.strategy = STRAT_SMART; S.incLevel = incLevel; S.mistakes = mistakes; S.maint = maint; S.chiefOn = 1; S.chiefStrat = (char)chiefStrat;
+	S.strategy = sim_strategi; S.incLevel = incLevel; S.mistakes = mistakes; S.maint = maint; S.chiefOn = 1; S.chiefStrat = (char)chiefStrat;
 	satt_tempo(TEMPO_LANG);
 	resetDay();
 }
@@ -325,10 +328,11 @@ void changeStrategy(int k)
 	int i;
 	if (S.strategy == k) return;
 	S.strategy = k;
+	knappar_tom();
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
-		if (p->state == P_WAIT) { p->assigned = SAKNAS; p->bank = SAKNAS; p->fixAt = 0; }
+		if (p->state == P_WAIT) { p->assigned = SAKNAS; p->bank = SAKNAS; p->fixAt = 0; pev(p, "Styrlogiken byttes \320 f\214r en ny hiss"); }
 	}
 	for (i = 0; i < HISSAR; i++) { S.elevators[i].parkTarget = SAKNAS; S.elevators[i].sleep = 0; }
 	S.peakMode = RUSH_INGEN;

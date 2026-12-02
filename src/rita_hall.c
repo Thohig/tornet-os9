@@ -572,7 +572,7 @@ static void terminal(int f)
 	int k, i, betjanas = 0;
 	Person *best = 0;
 	for (k = 0; k < HISSAR; k++) if ((S.elevators[k].serves >> f) & 1) betjanas = 1;
-	if (!betjanas || y > yta->h || bot < 0) return;
+	if (buttonsMode() || !betjanas || y > yta->h || bot < 0) return;   /* (KNAPPAR: inga destinationsterminaler) */
 	R(x + 1, bot - 4, 9, 1, INK); R(x + 2, bot - 5, 7, 1, 0x6b7280);
 	R(x + 4, y + 8, 3, bot - 5 - (y + 8), INK); R(x + 5, y + 8, 1, bot - 5 - (y + 8), 0x9aa3ad);
 	box(x, y, 11, 9, PAL_panel); R(x + 1, y + 1, 9, 1, 0xffffff);
@@ -795,7 +795,8 @@ static int destsAt(Hiss *e, int f, int *ut)
 
 static void lantern(Hiss *e, int f)
 {
-	const long w = 45;
+	const int buttons = buttonsMode();
+	const long w = buttons ? 31 : 45;
 	long x = X(hissdata[e->id].shaftX + 52) - w / 2, y = Y(FLOOR_Y(f) - 108);
 	int cp = posOf(e, f), up = f - cp, here, nd, dests[V_FLOORS], i, ledf;
 	unsigned long col;
@@ -804,8 +805,8 @@ static void lantern(Hiss *e, int f)
 	box(x, y, w, 11, PAL_lantern);
 	if (!S.power) return;
 	here = fabs(e->pos - cp) < 0.05 && e->state == H_DOORS;
-	nd = destsAt(e, f, dests);
-	if (!here && !nd && fabs(e->pos - cp) > 1.5 && !carCallsHas(e, cp) && !assignedTo(e, cp, 1) && !assignedTo(e, cp, -1))
+	nd = buttons ? 0 : destsAt(e, f, dests);
+	if (!here && !nd && !(buttons && (hallLit(e->group, f, 1) || hallLit(e->group, f, -1))) && fabs(e->pos - cp) > 1.5 && !carCallsHas(e, cp) && !assignedTo(e, cp, 1) && !assignedTo(e, cp, -1))
 	{
 		R(x + w / 2 - 1, y + 5, 3, 1, PAL_dim);
 		return;
@@ -818,6 +819,21 @@ static void lantern(Hiss *e, int f)
 		led(x + 14 - (led_w(et) + 1) / 2, y + 2, et, col, 0xFFFFFFFFUL);
 	}
 	if (e->dir && (e->state == H_MOVING || here)) { char pil[2]; pil[0] = (char)(e->dir > 0 ? 1 : 2); pil[1] = 0; led(x + 2, y + 2, pil, col, 0xFFFFFFFFUL); }
+	if (buttons)
+	{
+		/* hallknapparna: i KNAPPAR-läget lyser gruppens gemensamma knapp */
+		int d;
+		for (d = 1; d >= -1; d -= 2)
+		{
+			long lx = x + w - 6, ly = y + (d > 0 ? 2 : 6);
+			unsigned long c;
+			if ((d == 1 && cp >= e->maxF) || (d == -1 && cp <= e->minF)) continue;
+			c = hallLit(e->group, f, d) ? 0xffe14d : PAL_dim;
+			if (d > 0) { R(lx + 2, ly, 1, 1, c); R(lx + 1, ly + 1, 3, 1, c); R(lx, ly + 2, 5, 1, c); }
+			else { R(lx, ly, 5, 1, c); R(lx + 1, ly + 1, 3, 1, c); R(lx + 2, ly + 2, 1, 1, c); }
+		}
+		return;
+	}
 	R(x + 24, y + 2, 1, 7, PAL_dim);
 	if (!nd) { R(x + 27, y + 5, 2, 1, PAL_dim); return; }
 	s[0] = 0;

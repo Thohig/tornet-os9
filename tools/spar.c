@@ -64,7 +64,10 @@ int main(int argc, char **argv)
 {
 	unsigned long seed = argc > 1 ? strtoul(argv[1], 0, 10) : 101;
 	long every = argc > 2 ? atol(argv[2]) : 30;
-	const char *lage = argc > 3 ? argv[3] : "lugn";
+	const char *lage = argc > 3 ? argv[3] : "lugn", *strat = argc > 4 ? argv[4] : "smart";
+	static const char *const NAMN[6] = { "smart", "peak", "eco", "nearest", "random", "buttons" };
+	int k;
+	for (k = 0; k < 6; k++) if (strcmp(strat, NAMN[k]) == 0) sim_strategi = k;
 	newSimLage(seed, strcmp(lage, "normal") == 0 ? LAGE_NORMAL : strcmp(lage, "kaos") == 0 ? LAGE_KAOS : LAGE_LUGN);
 	rad();
 	while (!S.summaryShown)

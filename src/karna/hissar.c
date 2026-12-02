@@ -108,7 +108,7 @@ static void releaseCallsKeep(Hiss *e, int (*keep)(Person *))
 		Person *p = S.people[i];
 		if (p->state == P_WAIT && p->assigned == e->id && !(keep && keep(p))) { p->assigned = SAKNAS; n++; }
 	}
-	/* (hallanropen i KNAPPAR: STEG 4) */
+	if (releaseCarCalls(e)) n++;   /* (hallanropen i KNAPPAR går tillbaka till gruppen) */
 	if (n) rebuildPicks();
 }
 void releaseCalls(Hiss *e) { releaseCallsKeep(e, 0); }
@@ -124,6 +124,7 @@ static void arrive(Hiss *e, int f)
 	else if (!assignedTo(e, f, d) && !aheadOf(e, f, d)) d = (assignedTo(e, f, -d) || aheadOf(e, f, -d)) ? -d : 0;
 	if (crashRun(e)) { d = sweepDir(e, f); crashStop(); }
 	e->dir = d;
+	if (buttonsMode()) answerCalls(e, f);
 	e->state = H_DOORS; e->doorPhase = D_OPENING; e->dwell = 0; e->dwellNeed = K_DWELL;
 	e->lastOff = 0; e->lastOn = 0; e->trips++; e->target = SAKNAS;
 	heatOnStop(e); levelStart(e);
@@ -308,7 +309,7 @@ static int fore(Person *a, Person *b)
 static void load(Hiss *e, int f)
 {
 	Person *waiting[MAXFOLK];
-	int nw = 0, i, j, boarded = 0, sweep = crashRun(e);
+	int nw = 0, i, j, boarded = 0, sweep = crashRun(e), buttons = buttonsMode(), any = buttons || sweep;
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
@@ -326,14 +327,16 @@ static void load(Hiss *e, int f)
 		Person *p = waiting[i];
 		double n, w;
 		int room;
-		/* nödläget: man kliver på vilken hiss som helst som går hela vägen och öppnar åt rätt håll (KNAPPAR: inte porterat) */
+		/* KNAPPAR: man kliver på vilken hiss som helst i sin grupp som öppnar åt rätt håll; i nödläget på vilken hiss
+		 * som helst som går hela vägen och öppnar åt rätt håll */
 		{
 			int mine = sweep && !keyed(p) ? legsCoverPublic(e, p->floor, p->dest) && allowedDest(e, p) && elevatorAllows(e->def, p)
+				: buttons && !keyed(p) ? p->bank == e->group && legsCoverPublic(e, p->floor, p->dest) && allowedDest(e, p) && !e->vipLock && !e->indep
 				: p->assigned == e->id;
-			if (mine && sweep && dogBlocks(p)) continue;
+			if (mine && any && dogBlocks(p)) continue;
 			if (!mine)
 			{
-				if (sweep && !keyed(p)) continue;
+				if (any && !keyed(p)) continue;
 				if (p->assigned != SAKNAS && p->seenBy[e->id] != e->trips + 1) { p->seenBy[e->id] = e->trips + 1; pev(p, "Hiss {0} \232ppnar \320 men jag ska ta {1}", e->name, S.elevators[p->assigned].name); }
 				continue;
 			}
@@ -351,7 +354,7 @@ static void load(Hiss *e, int f)
 		{
 			p->crowdSkipE = e->id; p->crowdSkipTrip = e->trips; S.stats.crowdSkips++; e->skipTrip = e->trips;
 			pev(p, "Hiss {0} ser tr\214ng ut ({1} personer) \320 v\212ntar hellre p\214 n\212sta", e->name, taltext(e->npass + e->reserved));
-			p->assigned = SAKNAS; p->avoid = e->id; rebuildPicks();
+			if (!buttons) { p->assigned = SAKNAS; p->avoid = e->id; rebuildPicks(); }
 			continue;
 		}
 		if (slotsFull(e) || loadKg(e) >= e->ratedKg || deckFull(e, p)) { e->fullFlash = 1.2; continue; }
@@ -367,6 +370,8 @@ static void load(Hiss *e, int f)
 		p->rideStart = S.t;
 		pev(p, "Kliver p\214 hiss {0} efter {1}s v\212ntan", e->name, taltext(jsround(w)));
 	}
+	/* KNAPPAR: hissen som står här åt det hållet släcker knappen i hallen */
+	if (boarded && buttons && e->dir) { clearCall(e->group, f, e->dir); if (e->deck2) clearCall(e->group, f + 1, e->dir); }
 	if (boarded) rebuildPicks();
 }
 
@@ -382,7 +387,12 @@ static void closePress(Hiss *e)
 	e->closeTrip = e->trips;
 	if (HISS_RNG() > 0.35) return;
 	S.stats.closePresses++;
-	/* (KNAPPAR: dörren stänger lite tidigare – STEG 4) */
+	if (buttonsMode())
+	{
+		e->dwellNeed = e->dwell + 0.1 > e->dwellNeed - 0.6 ? e->dwell + 0.1 : e->dwellNeed - 0.6;
+		pev(p, "Trycker p\214 ST\200NG fem g\214nger \320 d\232rren g\214r igen lite tidigare");
+	}
+	else pev(p, "Trycker p\214 ST\200NG fem g\214nger \320 knappen \212r inte ens kopplad i det h\212r systemet");
 }
 
 static void updateDoors(Hiss *e, double dt)
