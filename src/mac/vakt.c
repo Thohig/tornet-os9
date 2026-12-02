@@ -5,6 +5,7 @@
  * Tillägg och startas vid varje start. Var tionde tick tittar det på musens läge, musknappen och tangentbordet
  * (GetKeys), och frågar Power Manager (GetLastActivity) om den svarar. Inställningarna läses ur Preferences:
  * "Tornet vakt prefs" (vaktprefs.c) och läses om när inställningspanelen skickar Apple-händelsen TrnW/prfs.
+ * Panelens "Prova" skickar TrnW/prov, och då startar vakten Tornet vila genast.
  *
  * Tornet vila startas
  *  - när ingen aktivitet har märkts på väntetiden,
@@ -195,6 +196,13 @@ static int vilket_horn(Point m)
 static pascal OSErr ae_ok(const AppleEvent *e, AppleEvent *r, long ref) { return noErr; }
 static pascal OSErr ae_avsluta(const AppleEvent *e, AppleEvent *r, long ref) { klar = 1; return noErr; }
 static pascal OSErr ae_prefs(const AppleEvent *e, AppleEvent *r, long ref) { las_prefs(); return noErr; }
+/* "Prova" i inställningspanelen */
+static pascal OSErr ae_prova(const AppleEvent *e, AppleEvent *r, long ref)
+{
+	OSErr err = kor(SKAPARE_VILA, NULL) ? noErr : starta_vila();
+	logga("startar Tornet vila (prova i panelen): %d", err);
+	return noErr;
+}
 
 int main(void)
 {
@@ -211,6 +219,7 @@ int main(void)
 	AEInstallEventHandler(kCoreEventClass, kAEOpenApplication, NewAEEventHandlerUPP(ae_ok), 0, false);
 	AEInstallEventHandler(kCoreEventClass, kAEQuitApplication, NewAEEventHandlerUPP(ae_avsluta), 0, false);
 	AEInstallEventHandler(SKAPARE_VAKT, 'prfs', NewAEEventHandlerUPP(ae_prefs), 0, false);
+	AEInstallEventHandler(SKAPARE_VAKT, 'prov', NewAEEventHandlerUPP(ae_prova), 0, false);
 
 	Gestalt(gestaltPowerMgrAttr, &pm);
 	ai.ActivityType = UsrActivity;

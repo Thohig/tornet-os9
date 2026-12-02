@@ -85,6 +85,17 @@ add_application(TornetVakt
 set_target_properties(TornetVakt PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-Wdeclaration-after-statement;-Wall;-Wno-pointer-sign")
 target_link_libraries(TornetVakt PowerMgrLib MenusLib)
 
+# Inställningspanelen för skärmsläckaren: ett program av typen APPC i Kontrollpaneler.
+add_application(TornetVaktPanel
+    src/mac/vaktpanel.c
+    src/mac/vaktprefs.c
+    src/mac/vaktpanel.r
+    TYPE "APPC"
+    CREATOR "TrnP"
+)
+set_target_properties(TornetVaktPanel PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-Wdeclaration-after-statement;-Wall;-Wno-pointer-sign")
+target_link_libraries(TornetVaktPanel AppearanceLib ControlsLib DialogsLib)
+
 if(DEFINED PROV_FRO AND DEFINED PROV_TIMME)
     target_compile_definitions(Tornet PRIVATE PROV_FRO=${PROV_FRO} PROV_TIMME=${PROV_TIMME})
 endif()
