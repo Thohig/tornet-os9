@@ -111,13 +111,29 @@ senare med Color QuickDraw ([Internet Archive, Tucows-kopian](https://archive.or
 Arkivet `MacDim_2.2.1_and_Modules.sit` (1,2 MB, StuffIt 5, hämtat 2026-12-02) visar hur det ser ut: MacDim själv
 är en kontrollpanel (typ `cdev`, skapare `MDim`), och alla elva modulerna (Blackout, ChaosZoom, Coral, Fireballs,
 Flame, Henon, LangtonAnts, Molecules, PixelGallery, ShadeCluster och Tunnelvision) är vanliga program med typen
-`APPL` i mappen MacDim Modules. Dokumentationen (`Read Me!`, `About the modules` och en ReadMe per modul) är packad
-med StuffIts metod 13 och är inte uppackad än.
+`APPL` i mappen MacDim Modules. Arkivet är uppackat med `unar`, och det här står i dokumentationen och resurserna:
 
-Det betyder att **MacDim kan ersätta vakten** i väg A: Tornet vila läggs in som det program MacDim startar.
-Tornet vila avslutar sig ändå själv vid mus eller tangent. **Obekräftat:** hur MacDim avslutar ett program den
-startat, om den alls gör det, och om en riktig MacDim-modul behöver något mer än ett vanligt program. Svaret står
-troligen i dokumentationen i arkivet `MacDim_2.2.1_and_Modules.sit` på Macintosh Repository.
+- `Read Me!` (MacDim 2.2.1, 23 december 1999): "MacDim is FREEWARE!" Den kan starta "A MacDim module or almost any
+  other program or file". Från 2.2: "Now quits programs better". Från 1.0 stöder den After Darks Gestalt-väljare
+  `SAVR` och `SAVC`. Om programmering står bara: "Get the MacDim-module developer kit from the web."
+- `About the modules`: "A MacDim module is a program that can interact with MacDim … MacDim is capable of quitting
+  the modules". Och: "The modules are launched with an Apple Event by the Finder. The modules contain a MDim
+  resource with some info for MacDim." Mer finns på `www.ibrium.se/macdim/modules/developer_info.html`, som bara
+  finns kvar i Wayback Machine och inte är läst.
+- Resurserna i MacDim (kod och kontrollpanel): den ber Finder starta modulen (`MACS`/`FNDR`), och den skickar
+  `aevt`/`quit` till modulen när man väcker skärmen. Inställningarna har "Quit module when leaving screensaver",
+  "Wake the screen by moving the mouse" och "… by pressing the mouse button". Den registrerar Gestalt-väljarna
+  `MDim` och `SAVR`.
+- Modulerna: alla utom Blackout är PowerPC-program (`cfrg` med `pwpc`). Var och en har en egen skapare (`MDt0`,
+  `MDm1` …), en `'MDim' 400` på fyra byte (0x15, 0x17 eller 0x1F, troligen flaggor) och en `'MDim' 999` på 1 138
+  byte. Den senare är en 68k-kodresurs som är likadan i alla moduler och troligen kommer från utvecklarpaketet. Vad
+  de två gör är inte känt.
+
+Det betyder att **MacDim kan ersätta vakten** i väg A: Tornet vila läggs in i MacDims programlista, och MacDim
+startar den efter vald tid och avslutar den med `aevt`/`quit` när någon rör musen. Tornet hanterar redan den
+händelsen (`ae_avsluta` i `main.c`) och avslutar sig dessutom själv vid mus eller tangent. För att räknas som en
+riktig MacDim-modul behövs troligen också `'MDim'`-resurserna. **Obekräftat:** att MacDim startar Tornet vila
+som vilket program som helst utan dem. Det går att prova i UTM.
 
 ### Andra skärmsläckare för OS 9
 
