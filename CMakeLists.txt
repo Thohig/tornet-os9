@@ -9,9 +9,22 @@
 # Provbygge som börjar i ett bestämt dygn, framspolat till ett klockslag (en incident):
 #   cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.5      (tillbaka: cmake .. -UPROV_FRO -UPROV_TIMME)
 cmake_minimum_required(VERSION 3.10)
-project(Tornet C)
+# Versionen finns bara här: den hamnar i 'vers'-resursen och i filnamnen från tools/paketera.sh.
+project(Tornet VERSION 0.9 LANGUAGES C)
 
 include_directories(src)
+
+# 'vers' (1): versionen i BCD, en siffra per halvbyte (0.9 blir 0x00, 0x90)
+set(VERS_MAJOR ${PROJECT_VERSION_MAJOR})
+if(PROJECT_VERSION_MAJOR LESS 10)
+    set(VERS_MAJOR 0${PROJECT_VERSION_MAJOR})
+endif()
+set(VERS_MINOR ${PROJECT_VERSION_MINOR})
+set(VERS_PATCH 0)
+if(PROJECT_VERSION_PATCH)
+    set(VERS_PATCH ${PROJECT_VERSION_PATCH})
+endif()
+configure_file(src/mac/version.r.in ${CMAKE_BINARY_DIR}/version.r @ONLY)
 
 file(GLOB KARNA src/karna/*.c)
 add_application(Tornet
@@ -31,6 +44,7 @@ add_application(Tornet
     ${KARNA}
     src/mac/tornet.r
     src/mac/ikon.r
+    ${CMAKE_BINARY_DIR}/version.r
     CREATOR "TrnT"
 )
 # Finder läser programmets BNDL (ikonen) bara om flaggan hasBundle är satt.

@@ -7,7 +7,7 @@
 #   dist/Tornet-<version>.hqx   BinHex 4.0, ren text som tål allt (tools/binhex.py)
 #   dist/Tornet-<version>.dsk   HFS-skiva med programmet, för emulatorer och Disk Copy
 #
-# Utan version tas den från git (git describe --tags --always --dirty).
+# Utan argument tas versionen från project() i CMakeLists.txt, samma som i 'vers'-resursen.
 # Retro68:s Tornet.dsk saknar hasBundle (flaggan sätts i Tornet.bin efter bygget),
 # så skivan görs om här ur Tornet.bin med hfsutils från Retro68.
 set -eu
@@ -18,7 +18,8 @@ UT=${UT:-$ROT/dist}
 RETRO68=${RETRO68:-$HOME/git/Retro68-build/toolchain}
 PATH=$RETRO68/bin:$PATH
 
-VERSION=${1:-$(git -C "$ROT" describe --tags --always --dirty)}
+VERSION=${1:-$(sed -n 's/^project(Tornet VERSION \([0-9.]*\).*/\1/p' "$ROT/CMakeLists.txt")}
+[ -n "$VERSION" ] || { echo "hittar ingen version i CMakeLists.txt" >&2; exit 1; }
 NAMN=Tornet-$VERSION
 BIN=$BYGGE/Tornet.bin
 

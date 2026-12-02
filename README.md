@@ -72,10 +72,12 @@ mac9 --utm --seconds 20     # kör längre före skärmbilden
 
 Programmet skriver sin logg till `Tornet log` i Preferences, och `mac9` hämtar den till `out/log.txt`.
 
-Paketet för en release (`.bin`, `.hqx` och `.dsk` med versionen i namnet, i `dist/`) görs ur bygget:
+Paketet för en release (`.bin`, `.hqx` och `.dsk` med versionen i namnet, i `dist/`) görs ur bygget.
+Versionen står bara i `project()` i `CMakeLists.txt` och hamnar både i filnamnen och i programmets
+`vers`-resurs (Visa info i Findern):
 
 ```bash
-cmake --build build && tools/paketera.sh 1.0
+cmake --build build && tools/paketera.sh
 ```
 
 Skriptet kontrollerar att skivan och BinHex-filen innehåller samma program som `build/Tornet.bin`, med
