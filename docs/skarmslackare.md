@@ -125,9 +125,26 @@ Flame, Henon, LangtonAnts, Molecules, PixelGallery, ShadeCluster och Tunnelvisio
   "Wake the screen by moving the mouse" och "… by pressing the mouse button". Den registrerar Gestalt-väljarna
   `MDim` och `SAVR`.
 - Modulerna: alla utom Blackout är PowerPC-program (`cfrg` med `pwpc`). Var och en har en egen skapare (`MDt0`,
-  `MDm1` …), en `'MDim' 400` på fyra byte (0x15, 0x17 eller 0x1F, troligen flaggor) och en `'MDim' 999` på 1 138
-  byte. Den senare är en 68k-kodresurs som är likadan i alla moduler och troligen kommer från utvecklarpaketet. Vad
-  de två gör är inte känt.
+  `MDm1` …), en `'MDim' 400` på fyra byte och en `'MDim' 999` på 1 138 byte.
+- **`'MDim' 400`** beskrivs av ResEdit-mallen `TMPL` 128 "MDim" i ChaosZoom och flera andra moduler. Den består av
+  tre reservbyte och sedan en byte med flaggor, från högsta biten: tre reserverade, *Inhibit Drawing*, *Only PowerPC*,
+  *Runtime Prefs*, *Forbid Dimming combined with program* och *Have Prefs*. Modulerna har 0x15 (Blackout,
+  PixelGallery), 0x17 (Coral, Fireballs m.fl.) eller 0x1F (ChaosZoom, Molecules, Tunnelvision). Alla har alltså
+  *Inhibit Drawing* och *Runtime Prefs*. För Tornet vila vore det rimliga *Inhibit Drawing* och *Only PowerPC*
+  (0x18), och *Forbid Dimming* om MacDim inte ska dimma samtidigt. Vad varje flagga gör i MacDim är inte beskrivet
+  någonstans, så det här är tolkat utifrån namnen.
+- **`'MDim' 999`** är en 68k-kodresurs, byte för byte likadan i alla elva modulerna. Avkodad för hand (det finns
+  ingen 68k-disassemblerare här): huvudet är det vanliga för en kodresurs från THINK C eller CodeWarrior (`BRA`,
+  plats för typ och id med `XXXX`, sedan uppsättning av A4 för globala variabler med `StripAddress`). `main` tar ett
+  meddelande (short) och en parameter (long) och väljer gren på meddelandet (bland annat 2 och 10). Den använder
+  `HLock`, `HUnlock`, `BlockMove`, `DisposeHandle`, `Control` och `Status`. Det är troligen MacDim som laddar den ur
+  modulfilen och anropar den, till exempel för inställningarna, och den kommer troligen från utvecklarpaketet. Det
+  är Ibriums kod, så den kan inte kopieras in i Tornet utan vidare.
+
+Utvecklarpaketet finns inte i Info-Mac-arkivet (`app/ss`, `dev`, `dev/src` och `dev/lib` är genomsökta). Där finns
+däremot **iDim 1.0** (Vincent Jalby, 2000, freeware, `app/ss/idim-10.hqx`, 600 kB), "an application which can be
+used as a ScreenSaver Module, with MacDim or such utilities". Den är gjord av någon utanför Ibrium och skulle visa
+om en utomstående modul har `'MDim'`-resurserna. Den är inte hämtad.
 
 Det betyder att **MacDim kan ersätta vakten** i väg A: Tornet vila läggs in i MacDims programlista, och MacDim
 startar den efter vald tid och avslutar den med `aevt`/`quit` när någon rör musen. Tornet hanterar redan den
