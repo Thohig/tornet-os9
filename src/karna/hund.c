@@ -15,6 +15,9 @@ void hund_init(void) { if (!HU_) HU_ = strom("hunden"); }
 
 static const char *const DOG_NAMES[7] = { "Fifi", "Pompe", "Trissan", "Sixten", "Bella", "Kajsa", "Lord Bubbel" };
 const char *dogName(void) { return DOG_NAMES[S.dog.namn]; }
+/* vad hunden gör när den stannar */
+static const char *const SNIFF[8] = { "Nosar p\214 en krukv\212xt", "\200ter upp n\214gons munk", "G\232mmer sig bakom en papperskorg", "Sk\212ller p\214 hissd\232rrarna",
+	"Jagar sin egen svans", "Rullar sig p\214 mattan", "H\212lsar glatt p\214 alla", "Dricker ur n\214gons kaffekopp" };
 #define CATCH_T 2.5
 #define DOG_TIRED_S 200.0
 #define DOG_LOCK_S 60.0
@@ -54,10 +57,11 @@ const Plats *dogSpot(Person *p)
 {
 	double x;
 	int face;
-	(void)s_pick(HU_, 8);   /* (vad den gör: SNIFF) */
+	p->task = SNIFF[s_pick(HU_, 8)];
 	x = s_rand(HU_, 380, 560);
 	face = s_rng(HU_) < 0.5 ? 1 : -1;
-	return folk_egen(p, x, PLATS_STAND, face, SYNS_HALL);
+	folk_egen(p, x, PLATS_STAND, face, SYNS_HALL);
+	return folk_desc(p, p->task);
 }
 /* den som jagar hunden: dit hunden är (n->ok = 0: stanna) */
 void chaseNext(Person *p, Nasta *n)
@@ -71,7 +75,8 @@ const Plats *chaseSpot(Person *p)
 {
 	Person *dog = S.dog.finns ? personById(S.dog.dog) : 0;
 	double x = dog && dog->floor == p->floor ? (dog->x - 30 > 300 ? dog->x - 30 : 300) : 360;
-	return folk_egen(p, x, PLATS_STAND, 1, SYNS_HALL);
+	folk_egen(p, x, PLATS_STAND, 1, SYNS_HALL);
+	return folk_desc(p, S.dog.finns ? T_in(Tx("Ropar p\214 {0}", dogName())) : "Andas ut");
 }
 double dogTimer(void) { return s_rand(HU_, 4, 8) * (1 + (S.dog.finns ? S.dog.stops : 0) * 0.15); }
 void dogArrived(Person *p) { if (S.dog.finns) { S.dog.stops++; fx(p->x, 0, "VOFF!", 0xffffff, 1.2, 0); } }
@@ -97,6 +102,7 @@ int startDog(void)
 	dog->kg = owner && owner->cargo.kind ? owner->cargo.kg : 8;
 	dog->fit = 0; dog->speedMul = 1.7; dog->depth = -1; dog->patience = 999; dog->space = 9; dog->polite = 0;
 	dog->role = ROLL_HUND; dog->dog = 1;
+	dog->task = SNIFF[0];
 	chaser = owner;
 	if (owner)
 	{
@@ -118,6 +124,7 @@ int startDog(void)
 		chaser->role = ROLL_HUNDFRISOR; chaser->chase = 1; chaser->exitFloor = V_LOBBY;
 		chaser->state = P_OFFICE; chaser->timer = 0.5;
 		folk_egen(chaser, 420, PLATS_STAND, -1, SYNS_HALL);
+		folk_desc(chaser, T_in(Tx("Ropar p\214 {0}", DOG_NAMES[namn])));
 		folk_add(chaser);
 		pev(chaser, "{0} smet ut ur kenneln! Efter henne!", DOG_NAMES[namn]);
 	}

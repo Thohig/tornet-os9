@@ -152,7 +152,8 @@ const Plats *heistSpot(Person *p, int f)
 	int j = jobOf(p), i = gangIndex(p);
 	double x = K_DOOR_X + (j == J_BORR && f == BANK ? 22 + i * 22 : j == J_LEDARE && f == V_CONTROL ? 70 : j == J_VAKT && f == V_CAFE ? 30
 		: j == J_BIL && f == V_DOCK ? 120 : 40 + i * 18);
-	return folk_egen(p, x, PLATS_STAND, j == J_BORR ? -1 : 1, SYNS_HALL);
+	folk_egen(p, x, PLATS_STAND, j == J_BORR ? -1 : 1, SYNS_HALL);
+	return folk_desc(p, p->caught ? "Gripen \320 v\212ntar p\214 polisen" : f == postOf(j) ? GANG[i < 0 ? 0 : i].task : "Smyger med bytet");
 }
 
 static void hijack(int on) { int k; for (k = 0; k < HISSAR; k++) if (!S.elevators[k].freight) S.elevators[k].hijack = (char)on; }

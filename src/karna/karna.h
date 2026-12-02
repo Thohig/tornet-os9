@@ -46,8 +46,9 @@ enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, L
 	LAST_VASKA, LAST_BAR, LAST_BARP, LAST_GULD };
 typedef struct { int kind; double kg; const char *figur; int namnKind; char namn[32]; } Last;   /* figur: flyttlassets figur (BOHAG.sprite); namn: cargo.name när det inte är sortens vanliga (gäller bara så länge kind == namnKind) */
 
-/* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
-typedef struct { Plats p; char aktiv; } Egenplats;
+/* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …); descBuf: platsens text
+ * (desc) när den byggs för stunden, med namn (T_in), så att den finns kvar så länge personen står där */
+typedef struct { Plats p; char aktiv; char descBuf[128]; } Egenplats;
 
 /* en rast i personalens schema (CrewBreak) */
 typedef struct { double at, len; int where; const char *why; char done; } Personalrast;
@@ -92,6 +93,7 @@ typedef struct Person {
 	struct { char har, vis, fromDoor, win; int state, floor; double vx, x0, vx0; } syn;
 } Person;
 void last_namn(Person *p, const char *namn);   /* sätt lastens namn (cargo.name) för den last personen bär nu */
+const Plats *folk_desc(Person *p, const char *desc);   /* sätt den egna platsens text (kopieras), ger platsen */
 
 /* en hämtning: personer på våningen f (korgens läge) som ska åt hållet d (e.pick['3u']) */
 typedef struct { int f, d, n; } Hamtning;
@@ -262,7 +264,7 @@ int spawnBus(void);
 double busFrom(double h);
 void tourTick(double dt);
 void tourReset(void);
-int tourSpotX(Person *p, int f, double *x, int *face);
+int tourSpotX(Person *p, int f, double *x, int *face, const char **desc);
 void stadstur_init(void);
 int moveReady(void);
 int startChaos(void);
@@ -467,7 +469,7 @@ int visningDone(void);
 int visningOn(void);
 int touringNow(void);
 int onTour(Person *p);
-int visningSpotX(Person *p, int f, double *x, int *face);
+int visningSpotX(Person *p, int f, double *x, int *face, const char **desc);
 int guestNext(Person *p, Nasta *n);
 int keyNext(Person *p, Nasta *n);
 int unlockedFloor(void);

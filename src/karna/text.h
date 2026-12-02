@@ -20,6 +20,7 @@ const char *klocka(double h);                 /* klockslaget hh:mm ur hour() */
 #include <stdarg.h>
 void T_vsatt(Text *t, const char *mall, va_list ap);
 const char *T_in(Text t);                     /* en text som värde i en annan (översätts för sig) */
+const char *T_varde(const char *v);           /* ett värde på valt språk: en mall, eller en text ur T_in */
 Text Tx(const char *mall, ...);               /* en ny text (som sv`…`) */
 
 /* driftchefens beslut (decide i chief.js): nyckeln (storm, fire, heat3 …), incidenten, hissen (-1), texten,

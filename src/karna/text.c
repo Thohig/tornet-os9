@@ -224,6 +224,8 @@ const char *T_in(Text t)
 	}
 	return ut;
 }
+static const char *varde(const char *v);
+const char *T_varde(const char *v) { return v ? varde(v) : v; }
 static const char *varde(const char *v)
 {
 	long nr;

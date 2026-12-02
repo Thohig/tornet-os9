@@ -720,13 +720,14 @@ void visningTick(double dt)
 }
 
 /* var guiden och gästen står vid ett stopp: synligt i hallen, guiden närmast korridoren och gästen bredvid */
-int visningSpotX(Person *p, int f, double *x, int *face)
+int visningSpotX(Person *p, int f, double *x, int *face, const char **desc)
 {
 	int isB;
 	if (!V.finns || !onTour(p)) return 0;
 	isB = p->id == V.host;
 	*x = f == V_LOBBY ? (isB ? 300 : 322) : K_DOOR_X + (isB ? 26 : 48);
 	*face = isB ? 1 : -1;
+	*desc = isB ? "Visar runt \320 ber\212ttar f\232r g\212sten" : T_in(Tx("Lyssnar p\214 {0}", guideName()));
 	return 1;
 }
 /* gästen stannar så länge rundvisningen pågår (guestNext) */

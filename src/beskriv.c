@@ -109,9 +109,9 @@ void person_detalj(Person *p, char *ut, int max)
 		t = Tx("-> {0}{1} \341 \214kt {2} s", vaning_et(p->dest), p->goal != p->dest ? T_in(Tx(" (sedan {0})", vaning_et(p->goal))) : "",
 			taltext(jsround(S.t - (p->rideStart ? p->rideStart : S.t))));
 		break;
-	case P_EXITING: snprintf(ut, max, "%s", oversatt(p->spot && p->spot->desc && p->spot->desc[0] ? p->spot->desc : "P\214 v\212g ut")); return;
+	case P_EXITING: snprintf(ut, max, "%s", T_varde(p->spot && p->spot->desc && p->spot->desc[0] ? p->spot->desc : "P\214 v\212g ut")); return;
 	case P_STAIRS: case P_INSTAIRS: t = Tx("Trappan till {0}", vaning_et(p->dest)); break;
-	case P_OFFICE: snprintf(ut, max, "%s (%s)", oversatt(rumstext(p)), oversatt(vaningsdata[p->floor].kort)); return;
+	case P_OFFICE: snprintf(ut, max, "%s (%s)", T_varde(rumstext(p)), oversatt(vaningsdata[p->floor].kort)); return;
 	case P_AWAY: snprintf(ut, max, "%s", oversatt("Inte i huset just nu")); return;
 	case P_ASSEMBLY: snprintf(ut, max, "%s", oversatt("V\212ntar p\214 \214tersamlingsplatsen utanf\232r entr\216n")); return;
 	case P_INCAR: t = Tx("K\232r in i garaget p\214 {0}", vaning_et(p->floor)); break;
