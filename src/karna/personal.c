@@ -421,6 +421,17 @@ Person *spawnCrew(int i, int atStart, int from)
 	return p;
 }
 
+/* mjukt dygnsskifte: nattskiftet går hem när dagskiftet har kommit, och dagskiftet kommer in genom entrén */
+void crewRoll(void)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->crewId >= 0 && personal[p->crewId].until < 0 && personal[p->crewId].sub < 0) { p->shiftEnd = 1; if (p->timer > CREW_LOOK) p->timer = CREW_LOOK; }
+	}
+	for (i = 0; i < PERSONAL; i++) if (personal[i].arrive == -1 && !crewPerson(i)) spawnCrew(i, 0, V_LOBBY);
+}
 void crewStart(void)
 {
 	int i;

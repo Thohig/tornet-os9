@@ -3,6 +3,7 @@
  * dygnets början. Ordningen i step() är exakt som i JS, eftersom den avgör vem som får vilken hiss.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "karna.h"
@@ -264,7 +265,11 @@ void step(double dt)
 		S.reoptT -= dt;
 		if (S.reoptT <= 0) { S.reoptT = 1.5; if (buttonsMode()) dispatchCalls(1); else reoptimize(); }
 	}
-	if (hour() >= K_END_H && !S.summaryShown) S.summaryShown = 1;
+	if (hour() >= K_END_H)
+	{
+		if (sim_mjuk) rollDay();   /* (mjukt dygnsskifte: huset rullar vidare) */
+		else if (!S.summaryShown) S.summaryShown = 1;
+	}
 }
 
 /* ---------- dygnet ---------- */
@@ -315,6 +320,67 @@ static void resetDay(void)
 }
 
 int sim_strategi = STRAT_SMART;
+
+/* ---------- mjukt dygnsskifte (rollDay i sim.js) ----------
+ * Kl 06 börjar klockan om och dygnets planer (ankomster, incidenter, besök, väder, tåg) görs om med dygnets frö,
+ * men huset fortsätter: S.t, hissarna, folket, fel och pågående incidenter. */
+int sim_mjuk;
+void (*sim_dygnsslut)(void);
+Siffror sim_igar;
+long sim_igarDag;
+void chiefRoll(void);
+void crewRoll(void);
+void lifeRoll(void);
+void visitsRoll(void);
+void rollDay(void)
+{
+	int i, k, harW = S.warn.finns;
+	double avg;
+	if (sim_dygnsslut) sim_dygnsslut();   /* (gränssnittet sparar gårdagens sammanfattning) */
+	sim_igar = S.stats; sim_igarDag = S.day;
+	S.day++;
+	slump_seed(daySeed());
+	learnBlend(); emptyLearn();
+	S.clock = 0; makeSchedule(); S.summaryShown = 0;
+	memset(&S.stats, 0, sizeof(S.stats));
+	handelse_tom();
+	for (k = 0; k < HISSAR; k++) S.elevators[k].kwh = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->kind == SORT_EMP) { p->leaveAt = 0; p->lunched = 1; }
+		if (p->role == ROLL_VAKTARE || p->role == ROLL_NATTDJ || p->role == ROLL_NATTEKNIKER) p->shiftEnd = 1;
+	}
+	/* delsystemen med roll, i registrets ordning (de andra fortsätter som de är) */
+	lifeRoll();
+	if (!trainHere()) trainReset();
+	visitsRoll();
+	{
+		char st[sizeof(S.storm)];
+		memcpy(st, &S.storm, sizeof(S.storm));
+		weatherReset();
+		memcpy(&S.storm, st, sizeof(S.storm));
+	}
+	{
+		/* en förvarning som pågår bryter ut som planerat */
+		char w[sizeof(S.warn)];
+		memcpy(w, &S.warn, sizeof(S.warn));
+		planIncidents(6);
+		if (harW) memcpy(&S.warn, w, sizeof(S.warn));
+	}
+	chiefRoll();
+	crewRoll();
+	avg = sim_igar.waitN ? sim_igar.waitSum / sim_igar.waitN : 0;
+	{
+		char a[16];
+		sprintf(a, "%.1f", avg);
+		if (sim_igar.incidents == 1)
+			notis(NOTIS_DAG, Tx("Dag {0} b\232rjar", taltext(S.day)), Tx("I g\214r: {0} resor, snittv\212ntan {1} s, en incident. Huset rullar vidare \320 det som p\214gick forts\212tter.", taltext(sim_igar.served), a), -1, -1);
+		else
+			notis(NOTIS_DAG, Tx("Dag {0} b\232rjar", taltext(S.day)), Tx("I g\214r: {0} resor, snittv\212ntan {1} s, {2} incidenter. Huset rullar vidare \320 det som p\214gick forts\212tter.", taltext(sim_igar.served), a, taltext(sim_igar.incidents)), -1, -1);
+	}
+	logg(LOGG_SYS, -1, -1, "Dag {0} b\232rjar \320 huset rullar vidare", taltext(S.day));
+}
 void newSimOpt(unsigned long seed, int incLevel, int mistakes, int maint, int chiefStrat)
 {
 	init();

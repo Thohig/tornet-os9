@@ -237,6 +237,12 @@ void newSimLage(unsigned long seed, int lage);
 void step(double dt);
 void changeStrategy(int k);
 extern int sim_strategi;
+extern int sim_mjuk;                    /* mjukt dygnsskifte (S.roll === 'mjuk'): huset rullar vidare kl 06 */
+extern void (*sim_dygnsslut)(void);     /* anropas just före skiftet (hooks.dayEnd) */
+extern long sim_igarDag;
+extern Siffror sim_igar;
+int trainHere(void);
+void rollDay(void);
 /* spelarens extra händelser (EXTRA_TRIGGERS i actions.js) */
 int vipNow(void);
 int moveNow(void);

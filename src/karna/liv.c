@@ -262,7 +262,7 @@ static void routine(Person *p, const char *type)
 		double a, b, c, d;
 		p->wake = s_rand(L, 10.5, 11.5); p->sleepAt = s_rand(L, 26.5, 28);
 		a = s_rand(L, 12.5, 13); b = s_rand(L, 14, 14.5); c = s_rand(L, 21.5, 22.5); d = s_rand(L, 24.5, 26);
-		steg(p, a, roof, "Skissar utsikten fr\214n taket"); steg(p, b, GO_HOME, "Tillbaka till ateljén");
+		steg(p, a, roof, "Skissar utsikten fr\214n taket"); steg(p, b, GO_HOME, "Tillbaka till atelj\216n");
 		steg(p, c, GO_OUT, "Vernissage p\214 stan"); steg(p, d, GO_HOME, "Hem fr\214n vernissagen");
 	}
 	else { p->wake = 7; p->sleepAt = 23; }
@@ -299,7 +299,15 @@ static const char *const HUSHALL[3][2][3] = {
 	{ { "vd:bil", 0, 0 }, { "artist", 0, 0 } },
 };
 
-static void makeResidents(void)
+static int bor(int f, int apt)
+{
+	int i;
+	for (i = 0; i < S.npeople; i++) { Person *p = S.people[i]; if (p->kind == SORT_RES && !p->dead && p->home == f && p->apt == apt) return 1; }
+	return 0;
+}
+static void makeResidentsOnly(int bara_tomma);
+static void makeResidents(void) { makeResidentsOnly(0); }
+static void makeResidentsOnly(int bara_tomma)
 {
 	int homes[V_FLOORS], nh = 0, i, apt, m, f;
 	for (f = 0; f < V_FLOORS; f++) if (vaningsdata[f].tags & TAG_HOME) homes[nh++] = f;
@@ -308,17 +316,19 @@ static void makeResidents(void)
 		if (i >= nh) continue;
 		f = homes[i];
 		for (apt = 0; apt < 2; apt++)
+		{
+			if (bara_tomma && bor(f, apt)) continue;
 			for (m = 0; m < 3 && HUSHALL[i][apt][m]; m++)
 			{
 				const char *def = HUSHALL[i][apt][m];
-				static char typer[32][16];
-				static int ntyper;
-				char *typ = typer[ntyper++ % 32];
+				static const char *const TYPER[6] = { "worker", "child", "student", "pensioner", "vd", "artist" };
+				const char *typ = "worker";
 				const char *kolon = strchr(def, ':');
 				Person *p = makePerson(SORT_RES, f, 0, 0);
 				const Plats *s;
 				size_t n = kolon ? (size_t)(kolon - def) : strlen(def);
-				memcpy(typ, def, n); typ[n] = 0;
+				int t;
+				for (t = 0; t < 6; t++) if (strlen(TYPER[t]) == n && !strncmp(TYPER[t], def, n)) typ = TYPER[t];   /* (rtype pekar på en fast sträng) */
 				p->home = f; p->apt = apt; p->rtype = typ; p->child = strcmp(typ, "child") == 0; p->goal = f; p->dest = f;
 				castResident(p);
 				routine(p, typ);
@@ -331,6 +341,7 @@ static void makeResidents(void)
 				p->face = s->face ? s->face : 1;
 				S.people[S.npeople++] = p;
 			}
+		}
 	}
 }
 
@@ -440,6 +451,35 @@ void lifeReset(void)
 	vip[1].at = s_rand(LI_, 15, 15.8); vip[1].goal = law >= 0 ? law : off[0]; vip[1].done = 0;
 	nvip = V_ROOF < 0 ? 0 : 2;
 	makeResidents();
+}
+
+/* mjukt dygnsskifte (lifeRoll): nya VIP-besök, de boende får en ny dag, tomma lägenheter får nya hyresgäster */
+void lifeRoll(void)
+{
+	int bank = floorWithTag(TAG_BANK), law = floorWithTag(TAG_LAW), off[V_FLOORS], i, k, before;
+	officeFloors(off);
+	vip[0].at = s_rand(LI_, 10.8, 11.6); vip[0].goal = bank >= 0 ? bank : off[0]; vip[0].done = 0;
+	vip[1].at = s_rand(LI_, 15, 15.8); vip[1].goal = law >= 0 ? law : off[0]; vip[1].done = 0;
+	nvip = V_ROOF < 0 ? 0 : 2;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->kind != SORT_RES || p->dead) continue;
+		routine(p, p->rtype);
+		if (p->state == P_AWAY)
+		{
+			double r = DEF(p->returnAt) ? p->returnAt : 99;
+			if (r > 30.5) r = 30.5;
+			r -= 24; if (r < 6) r = 6;
+			p->returnAt = r;
+			for (k = p->nsched; k > 0; k--) p->sched[k] = p->sched[k - 1];
+			p->sched[0].at = r; p->sched[0].go = GO_HOME; p->sched[0].why = "Hem efter natten ute"; p->sched[0].done = 0;
+			p->nsched++;
+		}
+	}
+	before = S.npeople;
+	makeResidentsOnly(1);
+	if (S.npeople > before) logg(LOGG_SYS, -1, -1, "Nya hyresg\212ster har flyttat in i den tomma l\212genheten");
 }
 
 void lifeTick(double dt)

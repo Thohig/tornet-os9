@@ -68,9 +68,10 @@ int main(int argc, char **argv)
 	static const char *const NAMN[6] = { "smart", "peak", "eco", "nearest", "random", "buttons" };
 	int k;
 	for (k = 0; k < 6; k++) if (strcmp(strat, NAMN[k]) == 0) sim_strategi = k;
+	if (getenv("DAGAR")) sim_mjuk = 1;   /* DAGAR=3: tre dygn med det mjuka dygnsskiftet */
 	newSimLage(seed, strcmp(lage, "normal") == 0 ? LAGE_NORMAL : strcmp(lage, "kaos") == 0 ? LAGE_KAOS : LAGE_LUGN);
 	rad();
-	while (!S.summaryShown)
+	while (!S.summaryShown && !(getenv("DAGAR") && S.day > atol(getenv("DAGAR"))))
 	{
 		static int bussSkickad;   /* BUSS=10.5: spelaren skickar Stadsturen klockan 10.30 */
 		static int visnBest;     /* VISNING=10.2: spelaren beställer en rundvisning (VISNU=1: direkt) */

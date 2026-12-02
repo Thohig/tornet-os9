@@ -19,6 +19,7 @@ int crewAlarm(void);
 void startFan(Hiss *e);
 void orderService(Hiss *e);
 
+void chiefRoll(void) { C.svcN = 0; }
 void chiefReset(void) { memset(&C, 0, sizeof(C)); C.stormT = -99; C.fireT0 = UNDEF; beslut_tom(); }
 
 static void lookUpOnBreak(void)

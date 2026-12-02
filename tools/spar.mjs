@@ -55,7 +55,9 @@ if (slump) {
 }
 
 if (!LAGEN[lage]) { console.error(`okänt läge: ${lage} (lugn, normal, kaos)`); process.exit(2); }
-newSim(seed, { ...LAGEN[lage], strategy: args[3] ?? 'smart' });
+// DAGAR=3: tre dygn med det mjuka dygnsskiftet (spelets roll: 'mjuk')
+const dagar = process.env.DAGAR ? Number(process.env.DAGAR) : 0;
+newSim(seed, { ...LAGEN[lage], strategy: args[3] ?? 'smart', ...(dagar ? { roll: 'mjuk' } : {}) });
 let n = 0;
 const rad = () => {
   const hissar = S.elevators.map(e => `${e.name} ${f6(e.pos)} ${f6(e.v)} ${e.state} ${f6(e.door)} ${e.passengers.length}`).join(' | ');
@@ -71,7 +73,7 @@ const visn = process.env.VISNING ? Number(process.env.VISNING) : null;
 const { orderVisning } = await import(src + 'visning.js');
 let visnBest = false;
 rad();
-while (!S.summaryShown) {
+while (!S.summaryShown && !(dagar && S.day > dagar)) {
   if (buss !== null && !bussSkickad && hour() >= buss) { bussSkickad = true; spawnBus(); }
   if (visn !== null && !visnBest && hour() >= visn) { visnBest = true; orderVisning(!!process.env.VISNU); }
   step(DT); n++;

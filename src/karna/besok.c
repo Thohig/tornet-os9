@@ -698,6 +698,19 @@ int sysRole(Person *p, double h, Nasta *n)
 	return 0;
 }
 
+/* mjukt dygnsskifte: en flytt som pågår och ambulansen fortsätter, dygnets nya planer görs */
+void visitsRoll(void)
+{
+	int on = M.finns && M.state == MV_ON, k;
+	static char sparM[sizeof(M)], sparA[sizeof(A)];
+	memcpy(sparA, &A, sizeof(A));
+	if (on) memcpy(sparM, &M, sizeof(M));
+	k = A.finns;
+	visitsReset();
+	if (on) memcpy(&M, sparM, sizeof(M));
+	memcpy(&A, sparA, sizeof(A));
+	(void)k;
+}
 void visitsReset(void)
 {
 	M.finns = 0; A.finns = 0;
