@@ -40,7 +40,13 @@ int triggerPano(void)
 	for (k = 0; k < HISSAR; k++)
 	{
 		Hiss *e = &S.elevators[k];
-		if (e->facade) { if (!panoCandidate(e) || S.pano.finns) return 0; e->panoNext = 1; return 1; }
+		if (e->facade)
+		{
+			if (!panoCandidate(e) || S.pano.finns) return 0;
+			e->panoNext = 1;
+			logg(LOGG_ALERT, e->id, -1, "{0} hackar p\214 fasaden \320 det luktar hydraulolja\311", e->name);
+			return 1;
+		}
 	}
 	return 0;
 }
@@ -65,6 +71,11 @@ void panoStick(Hiss *e)
 	S.pano.finns = 1; S.pano.car = e->id; S.pano.t0 = S.t; S.pano.ph = PA_STUCK; S.pano.how = PH_INGEN;
 	S.pano.crewAt = S.t + PANO_CREW_S; S.pano.n = e->npass; S.pano.toF = high ? V_TERRACE_F : V_LOBBY;
 	S.stats.faults++; S.stats.panoStuck++;
+	{
+		int i;
+		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Hiss {0} tv\212rstannade utanp\214 huset \320 vi h\212nger p\214 fasaden! (hydrauliken)", e->name);
+	}
+	logg(LOGG_ALERT, e->id, -1, "{0} sitter fast p\214 fasaden mellan tv\214 v\214ningar \320 {1} inst\212ngda, r\212ddningstj\212nsten larmas", e->name, taltext(e->npass));
 	rerouteStranded();
 	rebuildPicks();
 	incidentStarted();
@@ -80,6 +91,7 @@ int setPanoHow(int how, int by)
 	if (how == PH_LADDER && !ladderReach(e)) return 0;
 	if (S.pano.how == how) return 1;
 	S.pano.how = how; S.pano.by = by;
+	if (by == 2) logg(LOGG_ALERT, e->id, -1, "R\212ddningsledaren best\212mmer: {0}", how == PH_ROPE ? "firas ner med rep fr\214n taket" : "stegbilen fr\214n gatan");
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->rescue && S.people[i]->state == P_OFFICE) S.people[i]->timer = 0;
 	return 1;
 }
@@ -133,7 +145,9 @@ static void land(Hiss *e, Person *p)
 	S.pano.out++;
 	exitOne(e, p, f);
 	p->x = f == V_LOBBY ? -30 : K_INNER_X1 - 8;
-	(void)s_rng(PA_);   /* (benen skakar / aldrig mer panoramahiss) */
+	pev(p, "{0} efter {1} s p\214 fasaden \320 {2}", S.pano.setup == PH_ROPE ? "Firad ner" : "Nere p\214 gatan", taltext(jsround(S.t - S.pano.t0)),
+		s_rng(PA_) < 0.5 ? "benen skakar" : "aldrig mer panoramahiss");
+	logg(LOGG_ALERT, e->id, p->id, "{0} \212r nere {1} ({2}/{3})", pnamn(p), f == V_LOBBY ? "p\214 gatan" : "p\214 takterrassen", taltext(S.pano.out), taltext(S.pano.n));
 }
 
 static void finish(Hiss *e)
@@ -146,7 +160,14 @@ static void finish(Hiss *e)
 		Person *p = S.people[i];
 		if (p->rescue && p->state == P_OFFICE && p->timer > 1) p->timer = 1;
 	}
-	incidentOver(INC_PANO);
+	{
+		const char *how = S.pano.setup == PH_ROPE
+			? (S.pano.n == 1 ? "r\212ddningstj\212nsten firade ner hen med rep fr\214n taket" : "r\212ddningstj\212nsten firade ner dem en i taget med rep fr\214n taket")
+			: (S.pano.n == 1 ? "hen kl\212ttrade ner f\232r stegbilens stege" : "de kl\212ttrade ner f\232r stegbilens stege");
+		logg(LOGG_ALERT, e->id, -1, "Alla ute ur {0} \320 {1} r\212ddade p\214 {2} s", e->name, taltext(S.pano.out), taltext(jsround(S.t - S.pano.t0)));
+		incidentOverT(INC_PANO, Tx("Alla \212r ute ur {0}", e->name), Tx("{0} satt fast p\214 fasaden i {1} s \320 {2}. Hissteknikern byter hydraulventilen innan {3} g\214r igen.",
+			taltext(S.pano.n), taltext(jsround(S.t - S.pano.t0)), how, e->name), -1, e->id);
+	}
 }
 
 void panoTick(void)
@@ -157,9 +178,11 @@ void panoTick(void)
 	double y0, y1, dur;
 	if (!S.pano.finns) return;
 	e = &S.elevators[S.pano.car];
-	if (S.pano.ph == PA_DONE) { if (!anyRescuer()) S.pano.finns = 0; return; }
+	if (S.pano.ph == PA_DONE) { if (!anyRescuer()) { S.pano.finns = 0; logg(LOGG_ALERT, -1, -1, "R\212ddningsbilen \214ker iv\212g"); } return; }
 	if (S.t >= S.pano.crewAt && !S.fire.finns && !anyRescuer())
 	{
+		if (S.pano.crew) logg(LOGG_ALERT, e->id, -1, "R\212ddningstj\212nsten \212r tillbaka vid panoramahissen");
+		else logg(LOGG_ALERT, e->id, -1, "R\212ddningstj\212nsten \212r p\214 plats vid {0}", e->name);
 		S.pano.crew = 1;
 		for (i = 0; i < 2; i++) spawnRescuer(i);
 	}
@@ -171,6 +194,9 @@ void panoTick(void)
 	{
 		if (S.pano.how == PH_ROPE ? !crewAtFloor(V_ROOF) : !crewAtFloor(V_LOBBY)) return;
 		S.pano.ph = PA_RIG; S.pano.t = S.t + (S.pano.how == PH_ROPE ? RIG_T : RAISE_T); S.pano.setup = S.pano.how;
+		if (S.pano.how == PH_ROPE) logg(LOGG_ALERT, e->id, -1, "R\212ddarna riggar ett rep p\214 taket ovanf\232r {0}", e->name);
+		else logg(LOGG_ALERT, e->id, -1, "Stegbilen reser stegen upp mot {0}", e->name);
+		for (i = 0; i < e->npass; i++) pev(e->passengers[i], S.pano.how == PH_ROPE ? "R\212ddningstj\212nsten \212r p\214 taket ovanf\232r oss!" : "Stegbilen kommer \320 de reser stegen mot oss!");
 		return;
 	}
 	if (S.pano.ph == PA_RIG) { if (S.t >= S.pano.t) { S.pano.ph = PA_LOWER; S.pano.next = S.t; } return; }
@@ -187,7 +213,12 @@ void panoTick(void)
 	if (S.t < S.pano.next) return;
 	p = nextOutPublic(e);
 	if (!p) { finish(e); return; }
-	if (S.pano.setup == PH_ROPE && ropeWindy()) { S.pano.noted = 1; return; }
+	if (S.pano.setup == PH_ROPE && ropeWindy())
+	{
+		if (!S.pano.noted) logg(LOGG_ALERT, e->id, -1, "F\232r bl\214sigt f\232r repet \320 r\212ddarna v\212ntar ut vinden p\214 taket");
+		S.pano.noted = 1;
+		return;
+	}
 	S.pano.noted = 0;
 	toF = S.pano.setup == PH_ROPE ? S.pano.toF : V_LOBBY;
 	y0 = K_FLOOR_Y(e->pos); y1 = toF == V_LOBBY ? K_GROUND_Y : TERRACE_Y;
@@ -200,6 +231,8 @@ void panoTick(void)
 	p->state = P_ROPE; p->ropeF = toF;
 	S.pano.rider.finns = 1; S.pano.rider.id = p->id; S.pano.rider.t0 = S.t; S.pano.rider.dur = dur;
 	S.pano.rider.y0 = y0; S.pano.rider.y1 = y1; S.pano.rider.how = S.pano.setup;
+	if (S.pano.setup == PH_ROPE) pev(p, "Selen p\214 \320 firas ner l\212ngs fasaden till {0}", toF == V_LOBBY ? "gatan" : "takterrassen");
+	else pev(p, "Kl\212ttrar ut p\214 stegen och ner mot gatan");
 	if (p->cast >= 0) say(p, REPLIK_ROPE, 0);
 }
 

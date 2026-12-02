@@ -27,7 +27,17 @@ static struct {
 	int state; double t0, t1;
 	int windChoice;   /* 0 = null, WIND_VARU, WIND_WAIT */
 	int planSedd;     /* driftchefen har berättat planen */
+	char who[24];     /* hushållet (bara texterna) */
 } M;
+static const char *moveWho(void)
+{
+	Person *p = 0;
+	int i;
+	for (i = 0; i < M.nfamily && !p; i++) { Person *q = personById(M.family[i]); if (q && !q->child) p = q; }
+	if (!p && M.nfamily) p = personById(M.family[0]);
+	if (p && !M.who[0]) strncpy(M.who, p->name, sizeof(M.who) - 1);
+	return M.who[0] ? M.who : "Ett hush\214ll";
+}
 enum { WIND_VARU = 1, WIND_WAIT = 2 };
 int hoistHalt(void);
 
@@ -173,7 +183,7 @@ static void planMove(int smart, double at)
 	M.crew = M.nitems > 9 ? 3 : 2; M.hoist = hoistServes(M.floor);
 	M.blankets = 1; M.crewAt = 0; M.crewOut = 0;
 	M.pivots = M.stuck = M.broken = M.scratches = M.hoisted = M.viaV = 0; M.indepSec = M.dockWait = M.budWait = 0;
-	M.state = MV_PLANNED; M.t0 = M.t1 = 0;
+	M.state = MV_PLANNED; M.t0 = M.t1 = 0; M.who[0] = 0;
 }
 
 /* (ett lass i hissbalken och panoramahissen, takskena.c) */
@@ -251,6 +261,8 @@ static void moveTick(double dt)
 		if (heistVanAtDock()) { M.dockWait += dt; return; }   /* (kuppens skåpbil står vid kajen) */
 		M.state = MV_ON; M.t0 = S.t;
 		M.crewAt = S.t + (M.blankets ? 10 : 0);
+		logg(LOGG_ALERT, V->id, -1, "{0}{1}", T_in(Tx("Flyttdag: {0} flyttar fr\214n {1} \320 Flyttfirman Lyft & B\212r kommer med {2} man f\232r {3} lass", moveWho(), vaning_et(M.floor),
+			taltext(M.crew + 1), taltext(M.loads))), M.blankets ? T_in(Tx(" \341 f\232rst kl\212s {0} med skyddsfiltar", V->name)) : "");
 		spawnMover(M.crew, 1);
 		if (M.hoist)
 		{
@@ -331,6 +343,14 @@ static void moveTick(double dt)
 		M.state = MV_DONE; M.t1 = S.t;
 		if (V) V->indep = 0;
 		S.stats.moves++;
+		{
+			const char *sec = taltext(jsround(S.t - M.t0));
+			dag_handelse(NOTIS_INFO, Tx("Flytten fr\214n {0} \212r klar", vaning_et(M.floor)), Tx("{0} flyttade: {1} lass p\214 {2} s{3}{4}{5}.", moveWho(), taltext(M.loads), sec,
+				M.broken ? T_in(Tx(", {0} tappade", taltext(M.broken))) : "", !M.blankets && M.scratches ? T_in(Tx(", {0} repor utan filtar", taltext(M.scratches))) : "",
+				M.pivots ? T_in(Tx(", {0} {1} fick v\212ndas i d\232rren", taltext(M.pivots), M.pivots == 1 ? "m\232bel" : "m\232bler")) : ""));
+			logg(LOGG_ALERT, V ? V->id : -1, -1, "Flytten fr\214n {0} \212r klar \320 {1} lass p\214 {2} s{3} \341 {4} g\214r i vanlig trafik igen", vaning_et(M.floor), taltext(M.loads), sec,
+				M.pivots ? T_in(Tx(" ({0} g\214nger fick en m\232bel v\212ndas i hissd\232rren)", taltext(M.pivots))) : "", V ? V->name : "varuhissen");
+		}
 	}
 }
 
@@ -441,7 +461,7 @@ int movingResNext(Person *p, Nasta *n)
 
 /* ---------- ambulansen ---------- */
 enum { AM_CALLED, AM_ONWAY, AM_TRANSPORT, AM_DONE };
-static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; } A;
+static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; char pname[24]; } A;
 static double medicAt;
 static int harMedicAt;
 
@@ -475,7 +495,10 @@ static int startMedical(void)
 	p->collapsed = 1; p->timer = 1e9; p->mood = 1;
 	A.finns = 1; A.pid = p->id; A.floor = p->floor; A.t0 = S.t; A.crewAt = S.t + s_rand(HA_, 6, 10); A.state = AM_CALLED;
 	A.taken = 0; A.t1 = 0; A.car = SAKNAS; A.held = 0; A.spotX = p->spot ? p->spot->x : 300;
+	strncpy(A.pname, p->name, sizeof(A.pname) - 1); A.pname[sizeof(A.pname) - 1] = 0;
 	S.stats.medical++;
+	pev(p, p->floor == aerobic ? "Svimmar mitt i passet! N\214gon ringer 112" : "M\214r d\214ligt och svimmar \320 n\214gon ringer 112");
+	logg(LOGG_ALERT, -1, p->id, "{0} har svimmat p\214 {1} ({2}) \320 ambulans larmad", pnamn(p), vaningsdata[p->floor].namn, vaning_et(p->floor));
 	return 1;
 }
 
@@ -518,6 +541,7 @@ static void holdTick(Person **crew, int nc)
 				if (e->mode == M_NORMAL && !outReason(e))
 				{
 					A.car = e->id; A.held = 1; e->medicHold = 1; e->parkTarget = SAKNAS;
+					logg(LOGG_ALERT, e->id, -1, "{0} st\214r kvar p\214 {1} med ambulansens nyckel \320 v\212ntar p\214 personalen och b\214ren", e->name, vaning_et(A.floor));
 					holdClear(e);
 				}
 				break;
@@ -530,6 +554,7 @@ static void holdTick(Person **crew, int nc)
 	out = !gone && outReason(e);
 	if (!gone && !out) return;
 	e->medicHold = 0; A.car = SAKNAS;
+	if (out) logg(LOGG_ALERT, e->id, -1, "{0} kan inte v\212nta l\212ngre p\214 ambulansen \320 personalen f\214r en annan hiss med f\232rtur", e->name);
 }
 
 static void medicTick(void)
@@ -546,6 +571,7 @@ static void medicTick(void)
 	{
 		A.state = AM_ONWAY;
 		for (i = 0; i < 2; i++) spawnMedic(i);
+		logg(LOGG_ALERT, -1, -1, S.power ? "Ambulansen \212r framme vid entr\216n \320 personalen tar varuhissen med prioritet" : "Ambulansen \212r framme vid entr\216n \320 str\232mavbrott, personalen springer i trapporna");
 	}
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->medic && nc < 8) crew[nc++] = S.people[i];
 	holdTick(crew, nc);
@@ -560,10 +586,16 @@ static void medicTick(void)
 				{
 					pat->collapsed = 0;
 					if (pat->state == P_OFFICE && 2 < pat->timer) pat->timer = 2;
+					pev(pat, "Kvicknar till \320 ambulansen har redan \214kt");
 					break;
 				}
 			}
 		S.stats.medicSec += S.t - A.t0;
+		{
+			const char *sec = taltext(jsround(S.t - A.t0));
+			dag_handelse(NOTIS_INFO, Tx("Ambulansen har k\232rt"), Tx("{0} \320 {1} s fr\214n larm till avf\212rd.", A.taken ? T_in(Tx("{0} f\232rdes till sjukhuset", A.pname)) : "Ambulansen \214kte tom", sec));
+			logg(LOGG_ALERT, -1, -1, "Ambulansen k\232r iv\212g{0} \320 {1} s fr\214n larm till avf\212rd", A.taken ? T_in(Tx(" med {0}", A.pname)) : "", sec);
+		}
 	}
 }
 
@@ -578,6 +610,8 @@ static void medicNext(Person *p, Nasta *n)
 			&& p->cargo.kind == LAST_BAR && !A.taken)
 		{
 			A.taken = 1; A.state = AM_TRANSPORT;
+			pev(pat, "L\212ggs p\214 b\214ren och b\212rs ut till ambulansen av {0}", p->name);
+			logg(LOGG_ALERT, -1, p->id, "{0} b\212rs ut p\214 b\214r fr\214n {1}", pat->name, vaning_et(A.floor));
 			releaseSpot(pat);
 			pat->dead = 1; pat->collapsed = 0;
 			p->cargo.kind = LAST_BARP; p->cargo.kg = 30 + pat->kg;

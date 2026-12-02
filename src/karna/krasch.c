@@ -49,6 +49,7 @@ int startCrash(void)
 	S.crash.finns = 1; S.crash.t0 = S.t; S.crash.ph = KR_NOD; S.crash.mode = KR_INGEN;
 	S.crash.until = S.t + s_rand(KR_, 110, 160); S.crash.nextLine = S.t + SUPPORT_DT[0];
 	dropAll();
+	logg(LOGG_ALERT, -1, -1, "Hiss-O-Matic 3000 har kraschat! Hissarna g\214r i n\232dl\212ge och stannar p\214 varje v\214ning");
 	incidentStarted();
 	return 1;
 }
@@ -58,12 +59,14 @@ static void boot(void)
 	int k;
 	S.crash.ph = KR_BOOT; S.crash.bootEnd = S.t + BOOT_S; S.crash.boots++;
 	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL) S.elevators[k].restartAt = S.crash.bootEnd + k * 0.7;
+	logg(LOGG_ALERT, -1, -1, "Hiss-O-Matic startas om \320 alla hissar st\214r still i {0} s", taltext(jsround(BOOT_S)));
 }
 int setCrashMode(int mode)
 {
 	if (!S.crash.finns || S.crash.ph != KR_NOD) return 0;
 	S.crash.mode = mode;
 	if (mode == KR_BOOTMODE) boot();
+	else logg(LOGG_ALERT, -1, -1, "Hissarna g\214r i n\232dl\212ge tills supporten har hittat felet");
 	return 1;
 }
 
@@ -73,7 +76,11 @@ static void finish(void)
 	for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL) S.elevators[k].restartAt = S.t + 0.5 + k * 0.5;
 	S.crash.finns = 0;
 	rebuildPicks();
-	incidentOver(INC_CRASH);
+	logg(LOGG_ALERT, -1, -1, "Hiss-O-Matic 3000 \212r ig\214ng igen \320 hissarna styrs som vanligt");
+	incidentOverT(INC_CRASH, Tx("Hiss-O-Matic \212r ig\214ng igen"), Tx("Styrsystemet l\214g nere i {0} s. {1} Hissarna stannade {2} g\214nger i n\232dl\212ge.", taltext(jsround(S.t - S.crash.t0)),
+		S.crash.boots && !S.crash.failed ? "En omstart l\232ste det."
+		: S.crash.failed ? T_in(Tx("Omstarten misslyckades {0} innan systemet kom upp.", S.crash.failed == 1 ? "en g\214ng" : T_in(Tx("{0} g\214nger", taltext(S.crash.failed)))))
+		: "Hissarna gick i n\232dl\212ge tills supporten hade hittat felet.", taltext(S.crash.stops)), -1, -1);
 }
 
 void crashTick(double dt)
@@ -82,6 +89,10 @@ void crashTick(double dt)
 	if (!S.crash.finns) return;
 	if (S.crash.line < 4 && S.t >= S.crash.nextLine)
 	{
+		static const char *const SUPPORT[4] = { "Driftcentralen ringer Hiss-O-Matics support: \323Ni st\214r i k\232. Ni \212r nummer fjorton.\323",
+			"Supporten: \323Har ni testat att starta om?\323", "Supporten: \323Vi ser felet i loggen. Det \212r en minnesl\212cka i hallanropen.\323",
+			"Supporten: \323Vi skickar en r\212ttning p\214 diskett med bud.\323" };
+		logg(LOGG_CHIEF, -1, -1, SUPPORT[S.crash.line]);
 		S.crash.line++;
 		if (S.crash.line < 4) S.crash.nextLine = S.t + SUPPORT_DT[S.crash.line];
 	}
@@ -97,6 +108,7 @@ void crashTick(double dt)
 		if (u > S.crash.until) S.crash.until = u;
 		for (k = 0; k < HISSAR; k++) S.elevators[k].restartAt = 0;
 		dropAll();
+		logg(LOGG_ALERT, -1, -1, "BL\201 SK\200RM! Omstarten misslyckades \320 hissarna g\214r i n\232dl\212ge igen");
 		return;
 	}
 	if (S.crash.ph == KR_NOD && S.t >= S.crash.until) finish();

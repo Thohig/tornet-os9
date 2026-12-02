@@ -11,12 +11,14 @@ extern int sprak_en;                          /* 1 = engelska */
 void T_satt(Text *t, const char *mall, ...);  /* värdena är strängar (const char *), så många som mallen har */
 const char *T_str(const Text *t);             /* texten på valt språk (en av åtta roterande buffertar) */
 const char *oversatt(const char *sv);               /* en hel text på valt språk (den svenska om mallen saknas) */
-const char *taltext(long n);                      /* ett tal som text (roterande buffertar) */
+const char *taltext(long n);
+const char *taltext1(double x);                   /* Math.round(x * 10) / 10 som text (3.4, 4) */                      /* ett tal som text (roterande buffertar) */
 const char *vaning_et(int f);                        /* våningens etikett (E, P1, 7 …) */
 const char *klocka(double h);                 /* klockslaget hh:mm ur hour() */
 
 #include <stdarg.h>
 void T_vsatt(Text *t, const char *mall, va_list ap);
+const char *T_in(Text t);                     /* en text som värde i en annan (översätts för sig) */
 Text Tx(const char *mall, ...);               /* en ny text (som sv`…`) */
 
 /* driftchefens beslut (decide i chief.js): nyckeln (storm, fire, heat3 …), incidenten, hissen (-1), texten,
@@ -48,5 +50,30 @@ const Logg *logg_rad(int i);                  /* 0 = den senaste; 0 om den inte 
 int logg_radio(const Logg *L);                /* hör raden till driftradion? */
 void logg_tom(void);
 extern long logg_nr;
+
+/* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning; kind = INC_* eller NOTIS_* */
+enum { NOTIS_DAG = 100, NOTIS_INFO };
+#define NOTIS_MAX 8
+typedef struct { long id; int kind; Text title, text; double t0; int floor, car; char stangd; } Notis;
+void notis(int kind, Text title, Text text, int floor, int car);
+const Notis *notis_rad(int i);                /* 0 = den senaste som inte är stängd; 0 om den inte finns */
+void notis_stang(long id);
+void notis_tom(void);
+/* dygnets händelser till sammanfattningen (dayEvent i state.js) */
+#define HANDELSE_MAX 40
+typedef struct { double h; int kind; Text title, text; } Handelse;
+void dag_handelse(int kind, Text title, Text text);
+const Handelse *handelse_rad(int i);          /* i tidsordning; 0 om den inte finns */
+void handelse_tom(void);
+/* en incident är över: informationsrutan och dygnets händelse (och folk pratar om den, incidentOver) */
+void incidentOverT(int type, Text title, Text text, int floor, int car);
+/* dagböckerna (pev i people.js): en gemensam ring, filtreras per person när den visas */
+#define DAGBOK_MAX 1600
+typedef struct { long pid; double h; Text text; } Dagbok;   /* (sparas kompakt; dagbok_rad packar upp en rad) */
+struct Person;
+void pev(struct Person *p, const char *mall, ...);
+const char *pnamn(struct Person *p);          /* namnet och id:t (pn i people.js) */
+const Dagbok *dagbok_rad(long pid, int i);    /* personens i:te senaste rad, eller 0 */
+void dagbok_tom(void);
 
 #endif

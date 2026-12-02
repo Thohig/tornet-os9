@@ -78,6 +78,7 @@ int startParty(void)
 		S.party.guests[S.party.nguests++] = p->id;
 		p->party = 1; p->partyBag = p->cargo; p->harPartyBag = 1; p->cargo.kind = LAST_BALLONGER; p->cargo.kg = 1; p->cargo.figur = 0;
 		setTripDefault(p, f, 0);
+		pev(p, "Bjuden p\214 firmafest hos {0}! Tar med ballonger", vaningsdata[f].namn);
 	}
 	/* tårtan kommer med bud genom entrén – den väger för mycket för en vanlig hiss */
 	x = -30 - s_rand(FE_, 0, 20);
@@ -86,6 +87,7 @@ int startParty(void)
 	folk_add(c);
 	setTrip(c, f, 0, 0);
 	S.party.cake = c->id;
+	logg(LOGG_ALERT, -1, -1, "Firmafest hos {0} p\214 {1}! {2} kollegor \212r p\214 v\212g dit med ballonger, och t\214rtan kommer med bud", vaningsdata[f].namn, vaning_et(f), taltext(ng));
 	incidentStarted();
 	return 1;
 }
@@ -95,6 +97,7 @@ int setPartyMode(int mode)
 	if (!S.party.finns) return 0;
 	if (S.party.mode == mode) return 1;
 	S.party.mode = mode;
+	logg(LOGG_ALERT, -1, -1, mode == PF_VARU ? "G\212sterna med ballonger tar varuhissen" : "G\212sterna med ballonger \214ker vilken hiss som helst");
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
@@ -117,10 +120,12 @@ int partyArrive(Person *p)
 	if (p->cake && S.party.finns && p->floor == S.party.f && p->cargo.kind)
 	{
 		p->cargo.kind = LAST_INGEN; p->cargo.kg = 0; S.party.caked = 1; p->timer = 2;
+		pev(p, "L\212mnar t\214rtan \320 grattis!");
+		logg(LOGG_ALERT, -1, p->id, "T\214rtan \212r framme hos {0}", vaningsdata[S.party.f].namn);
 		return 1;
 	}
-	if (p->party && S.party.finns && S.party.ph == PF_ON && p->floor == S.party.f) { p->timer = s_rand(FE_, 20, 40); return 1; }
-	if (balloons(p) && p->harPartyBag && p->floor == p->home) { p->cargo = p->partyBag; p->harPartyBag = 0; }
+	if (p->party && S.party.finns && S.party.ph == PF_ON && p->floor == S.party.f) { p->timer = s_rand(FE_, 20, 40); pev(p, "Minglar p\214 festen med en ballong i handen"); return 1; }
+	if (balloons(p) && p->harPartyBag && p->floor == p->home) { p->cargo = p->partyBag; p->harPartyBag = 0; pev(p, "Binder fast ballongen vid skrivbordet"); }
 	return 0;
 }
 
@@ -133,7 +138,9 @@ static void finish(void)
 		for (j = 0; j < S.npeople; j++) if (S.people[j]->id == S.party.guests[i]) { S.people[j]->party = 0; break; }
 	}
 	S.party.finns = 0;
-	incidentOver(INC_PARTY);
+	incidentOverT(INC_PARTY, Tx("Festen hos {0} \212r \232ver", vaningsdata[S.party.f].namn), Tx("{0} g\212ster kom med ballonger{1}. {2}", taltext(S.party.nguests),
+		S.party.caked ? " och t\214rtan kom fram" : "", S.party.mode == PF_VARU ? "Ballongerna \214kte varuhissen."
+		: T_in(Tx("Ballongerna fastnade i hissd\232rrarna {0} g\214nger{1}.", taltext(S.party.stuck), S.party.popped ? T_in(Tx(" och {0} sm\212llde", taltext(S.party.popped))) : ""))), S.party.f, -1);
 }
 
 void partyTick(double dt)
@@ -151,9 +158,11 @@ void partyTick(double dt)
 		if (!who) continue;
 		S.party.seen[k] = e->trips;
 		if (s_rng(FE_) >= STUCK_P) continue;
-		e->bounce = 0.6; S.stats.doorFights++;
+		e->bounce = 0.6; S.stats.doorFights++; S.party.stuck++;
 		if (s_rng(FE_) < POP_P)
 		{
+			S.party.popped++;
+			pev(who, "POFF! Ballongen sm\212llde i d\232rren");
 			if (who->harPartyBag) who->cargo = who->partyBag; else { who->cargo.kind = LAST_INGEN; who->cargo.kg = 0; }
 			who->harPartyBag = 0;
 		}
@@ -161,6 +170,7 @@ void partyTick(double dt)
 	if (S.party.ph == PF_ON && S.t >= S.party.endAt)
 	{
 		S.party.ph = PF_HOME; S.party.homeAt = S.t;
+		logg(LOGG_ALERT, -1, -1, "Festen hos {0} \212r slut \320 alla g\214r tillbaka med ballongerna", vaningsdata[S.party.f].namn);
 		for (i = 0; i < S.party.nguests; i++)
 		{
 			Person *p = personById(S.party.guests[i]);

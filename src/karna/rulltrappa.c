@@ -34,40 +34,53 @@ int startRulltrappa(void)
 	if (!rulltrappaPossible()) return 0;
 	S.rulltrappa.finns = 1; S.rulltrappa.t0 = S.t; S.rulltrappa.ph = RT_STOPP; S.rulltrappa.mode = RT_INGEN;
 	S.rulltrappa.fixT = 0; S.rulltrappa.fixLen = s_rand(RT_, 25, 45);
-	(void)s_pick(RT_, 5);   /* (orsaken: CAUSES) */
-	S.rulltrappa.walked = 0;
+	S.rulltrappa.cause = (int)s_pick(RT_, 5);   /* (orsaken: CAUSES) */
+	S.rulltrappa.walked = 0; S.rulltrappa.stumbled = 0; S.rulltrappa.peak = 0;
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
 		if (p->dead || !p->escalator || p->state != P_INSTAIRS) continue;
-		S.stats.stumbles++;
+		S.stats.stumbles++; S.rulltrappa.stumbled++;
 		if (p->mood < 1) p->mood = 1;
 		p->timer += 2; p->escT = (DEF(p->escT) && p->escT ? p->escT : 1.6) + 2;
+		pev(p, "Rulltrappan tv\212rstannar \320 snubblar till och f\214r g\214 resten");
 	}
 	S.rulltrappa.jan = callEsc()->id;
+	if (S.rulltrappa.stumbled) logg(LOGG_ALERT, -1, -1, "Rulltrappan tv\212rstannade \320 {0} snubblade till", taltext(S.rulltrappa.stumbled));
+	else logg(LOGG_ALERT, -1, -1, "Rulltrappan tv\212rstannade \320 n\232dstoppet har l\232st ut");
 	incidentStarted();
 	return 1;
 }
 int setRulltrappaMode(int mode)
 {
 	if (!S.rulltrappa.finns || S.rulltrappa.ph != RT_STOPP) return 0;
+	if (S.rulltrappa.mode == mode) return 1;
 	S.rulltrappa.mode = mode;
+	logg(LOGG_ALERT, -1, -1, mode == RT_CLOSE ? "Rulltrappan sp\212rras av \320 alla tar expressens nedre d\212ck fr\214n entr\216n" : "Folk f\214r g\214 i den stillast\214ende rulltrappan");
 	return 1;
 }
 void walkedEscalator(void) { if (S.rulltrappa.finns) S.rulltrappa.walked++; }
 
 static void restart(Person *jan)
 {
+	static const char *const CAUSES[5] = { "en paraplyspets som fastnat i kammen", "ett barn som tryckte p\214 den r\232da knappen", "en tappad mobil mellan stegen",
+		"ett skosn\232re som drogs in i kammen", "en resv\212ska som v\212lte l\212ngst upp" };
+	const char *c = CAUSES[S.rulltrappa.cause];
 	S.rulltrappa.ph = RT_KLAR;
 	dutyDone(jan);
+	pev(jan, "Hittade felet: {0} \320 rulltrappan rullar igen", c);
+	logg(LOGG_ALERT, -1, jan->id, "{0} hittade {1} \320 rulltrappan rullar igen", pnamn(jan), c);
 	S.rulltrappa.finns = 0;
-	incidentOver(INC_RULLTRAPPA);
+	incidentOverT(INC_RULLTRAPPA, Tx("Rulltrappan rullar igen"), Tx("Den stod still i {0} s. {1}", taltext(jsround(S.t - S.rulltrappa.t0)),
+		S.rulltrappa.mode == RT_CLOSE ? "Den var avsp\212rrad \320 alla tog expressens nedre d\212ck."
+		: T_in(Tx("{0} gick i den stillast\214ende rulltrappan, som mest {1} samtidigt.", taltext(S.rulltrappa.walked), taltext(S.rulltrappa.peak)))), V_LOBBY, -1);
 }
 
 void rulltrappaTick(double dt)
 {
 	Person *jan;
 	if (!S.rulltrappa.finns || S.rulltrappa.ph != RT_STOPP) return;
+	{ int n = onEscalator(0); if (n > S.rulltrappa.peak) S.rulltrappa.peak = n; }
 	jan = personById(S.rulltrappa.jan);
 	if (!jan || jan->dutyKind != DUTY_RULLTRAPPA) { jan = callEsc(); S.rulltrappa.jan = jan->id; }
 	if (onDuty(jan, DUTY_RULLTRAPPA) && (S.rulltrappa.fixT += dt) >= S.rulltrappa.fixLen) restart(jan);

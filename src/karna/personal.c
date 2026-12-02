@@ -118,6 +118,18 @@ static Person *freeJanitor(void)
 	return 0;
 }
 /* ge husets vaktmästare ett uppdrag (finns ingen ledig rings en jourvaktmästare in); x NaN = standardplatsen */
+/* uppdragets text (why i callJanitor) */
+static const char *dutyWhy(int kind, int f)
+{
+	switch (kind)
+	{
+	case DUTY_LEAK: return "Springer ner till pannrummet \320 st\212nger huvudkranen";
+	case DUTY_RULLTRAPPA: return "G\214r till rulltrappan \320 n\232dstoppet har l\232st ut";
+	case DUTY_DOG: return T_in(Tx("Hj\212lper till att f\214nga {0}", dogName()));
+	case DUTY_GONDOLA: return f == V_ROOF ? "Upp p\214 taket \320 vevar upp gondolen f\232r hand" : T_in(Tx("Till {0} \320 \232ppnar lastluckan \214t f\232nsterputsaren", vaning_et(f)));
+	}
+	return "";
+}
 Person *callJanitor(int kind, int f, double x, int desc)
 {
 	Person *p = freeJanitor();
@@ -125,8 +137,13 @@ Person *callJanitor(int kind, int f, double x, int desc)
 	{
 		p->dutyKind = kind; p->dutyF = f; p->dutyX = x; p->dutyDesc = desc;
 		if (p->state == P_OFFICE) p->timer = 0;
+		pev(p, "Uppdrag: {0}", dutyWhy(kind, f));
 	}
-	else p = spawnJour(kind, f, x, desc);
+	else
+	{
+		p = spawnJour(kind, f, x, desc);
+		logg(LOGG_ALERT, -1, p->id, "Ingen vaktm\212stare i huset \320 jourvaktm\212staren {0} rings in: {1}", pnamn(p), dutyWhy(kind, f));
+	}
 	return p;
 }
 /* flytta uppdraget (hunden springer vidare, gondolen) */
@@ -184,7 +201,7 @@ const Plats *crewSpot(Person *p, int f)
 /* ---------- besluten ---------- */
 static const char *gondolaOff(void)
 {
-	if (windAt() > 0.45 * 0.8) return "Blsigt Ð gondolen hissas upp, vntar i personalrummet";
+	if (windAt() > 0.45 * 0.8) return "Bl\214sigt \320 gondolen hissas upp, v\212ntar i personalrummet";
 	if (gondolaBusy()) return "Hissbalken har takskenan \320 v\212ntar i personalrummet";
 	return 0;
 }

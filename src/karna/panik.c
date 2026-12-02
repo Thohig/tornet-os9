@@ -45,6 +45,11 @@ int setPanicMode(int mode)
 {
 	if (!S.panic.finns || S.panic.ph != PN_ON) return 0;
 	S.panic.mode = mode;
+	{
+		Hiss *e = &S.elevators[S.panic.car];
+		if (mode == PN_TALK) logg(LOGG_ALERT, e->id, -1, "Driftcentralen pratar med dem i {0} i n\232dtelefonen", e->name);
+		else logg(LOGG_ALERT, e->id, -1, "Teknikern vevar ner {0} f\232r hand s\214 fort hen \212r framme", e->name);
+	}
 	return 1;
 }
 static const char *const SHOUTS[5] = { "Sl\212pp ut mig!", "Jag f\214r ingen luft!", "V\212ggarna kommer n\212rmare!", "Hall\214?! HALL\201!", "Varf\232r h\212nder inget?!" };
@@ -63,7 +68,17 @@ static Person *techOf(Hiss *e)
 	return 0;
 }
 
-static void finish(void) { S.panic.finns = 0; incidentOver(INC_PANIC); }
+static void finish(int ut)
+{
+	Hiss *e = &S.elevators[S.panic.car];
+	Person *who = personById(S.panic.who);
+	const char *sek = taltext(jsround(S.panic.onT)), *end;
+	S.panic.finns = 0;
+	end = ut ? T_in(Tx("{0} efter {1} s.", S.panic.mode == PN_CRANK ? "Teknikern vevade ner korgen och sl\212ppte ut dem" : "De kom ut", sek))
+		: T_in(Tx("Hissen lagades med dem i efter {0} s och stannade sedan p\214 {1} v\214ningar i on\232dan.", sek, taltext(S.panic.npressed)));
+	incidentOverT(INC_PANIC, Tx("Paniken i {0} \212r \232ver", e->name), Tx("{0} fick panik n\212r {1} tv\212rstannade med {2} i korgen. Larmet ringde {3} g\214nger. {4}",
+		who ? who->name : "N\214gon", e->name, taltext(S.panic.n), taltext(S.panic.alarms), end), -1, e->id);
+}
 
 static void begin(Hiss *e)
 {
@@ -77,6 +92,8 @@ static void begin(Hiss *e)
 	}
 	if (!who) { S.panic.finns = 0; return; }
 	S.panic.ph = PN_ON; S.panic.who = who->id; S.panic.n = e->npass; S.panic.nextAlarm = S.t + 1.5; S.panic.level = 0.55;
+	pev(who, "Cellskr\212ck! Trycker p\214 alla knappar och ringer larmet");
+	logg(LOGG_ALERT, e->id, who->id, "{0} f\214r panik i {1} mellan tv\214 v\214ningar \320 trycker p\214 alla knappar och ringer larmet!", pnamn(who), e->name);
 	speak(who, "Sl\212pp ut mig! SL\200PP UT MIG!"); who->sayUntil = S.t + 4;
 	incidentStarted();
 }
@@ -88,9 +105,10 @@ static void out(Hiss *e, Person *who)
 	{
 		for (i = 0; i < S.panic.npressed; i++) if ((e->stops >> S.panic.pressed[i]) & 1) carCallsAdd(e, S.panic.pressed[i]);
 		S.panic.ph = PN_RIDE;
+		if (S.panic.npressed) logg(LOGG_ALERT, e->id, who->id, "{0} g\214r igen \320 och stannar p\214 alla {1} v\214ningar som {2} tryckte p\214", e->name, taltext(S.panic.npressed), pnamn(who));
 		return;
 	}
-	finish();
+	finish(1);
 }
 
 void panicTick(double dt)
@@ -128,12 +146,13 @@ void panicTick(double dt)
 			}
 			if (nf) S.panic.pressed[S.panic.npressed++] = fr[s_pick(PN_, nf)];
 			shout(who, 5);
+			if (S.panic.alarms % 3 == 1) logg(LOGG_ALERT, e->id, who->id, "Larmet i {0} ringer igen ({1}:e g\214ngen) \320 {2} trycker p\214 alla knappar", e->name, taltext(S.panic.alarms), pnamn(who));
 		}
-		if (S.panic.mode == PN_TALK && S.panic.level <= 0.15 && S.panic.level + CALM * dt > 0.15) shout(who, 3);
+		if (S.panic.mode == PN_TALK && S.panic.level <= 0.15 && S.panic.level + CALM * dt > 0.15) { shout(who, 3); pev(who, "R\232sten i n\232dtelefonen hj\212lper \320 andas lugnt"); }
 		if (S.panic.mode == PN_CRANK) { Person *t = techOf(e); if (t) crankDown(t, 0); }
 		return;
 	}
-	if (e->mode != M_NORMAL || !who || who->car != e) finish();
+	if (e->mode != M_NORMAL || !who || who->car != e) finish(0);
 }
 void panicReset(void) { S.panic.finns = 0; }
 

@@ -40,6 +40,8 @@ static int elecFloor(void) { return BANK - 1 > V_LOBBY ? BANK - 1 : BANK + 1; }
 static int routeFloor(int r) { return r == R_VAN ? V_DOCK : r == R_HELI ? (V_ROOF >= 0 ? V_ROOF : V_TOP) : V_STATION; }
 
 static void sag(Person *p, const char *t) { if (p) speak(p, t); }
+static const char *const ROUTE_NAMN[3] = { "sk\214pbilen vid lastkajen", "en helikopter p\214 taket", "tunnelbanan" };
+static const char *utfall;   /* hur det slutade (caught/escaped), till sammanfattningen */
 int heistOn(void) { return S.heist.finns && S.heist.ph != KU_DONE; }
 int heistTied(void) { return S.heist.finns && S.heist.tied; }
 int heistVanAtDock(void) { return S.heist.finns && S.heist.van != KV_GONE; }
@@ -76,10 +78,11 @@ int heistPossible(void)
 int startHeist(int warned)
 {
 	if (!heistPossible()) return 0;
-	memset(&S.heist, 0, sizeof(S.heist));
+	memset(&S.heist, 0, sizeof(S.heist)); utfall = 0;
 	S.heist.finns = 1; S.heist.ph = KU_IN; S.heist.t0 = S.t; S.heist.van = KV_IN; S.heist.vanX = warned ? 70 : -260;
 	S.heist.hero = -1; S.heist.gold = GOLD; S.heist.route = -1; S.heist.fleeF = -1; S.heist.idFrom = S.nextId;
 	S.heist.plan = KP_GARAGE; S.heist.trainStop = 0;
+	logg(LOGG_ALERT, -1, -1, "En sk\214pbil fr\214n {0} backar in vid lastkajen \320 fem m\212n i overall kliver ur", "Fasad & F\232nster AB");
 	incidentStarted();
 	return 1;
 }
@@ -137,6 +140,7 @@ static void roundUp(void)
 		double t;
 		if (!eligible(p) || p->hostage) continue;
 		p->hostage = 1; S.heist.hostages++;
+		pev(p, "R\201N! R\214narna samlar alla i Sky Caf\216");
 		t = 0.3 + (p->id % 9) * 0.2;
 		if (p->state == P_OFFICE && t < p->timer) p->timer = t;
 	}
@@ -157,9 +161,10 @@ static void newcomers(void)
 	{
 		Person *p = S.people[i];
 		if (p->id < S.heist.idFrom || p->hostage || !eligible(p) || p->trips > 0) continue;
-		if (!S.heist.police) { p->hostage = 1; S.heist.hostages++; continue; }
+		if (!S.heist.police) { p->hostage = 1; S.heist.hostages++; pev(p, "R\201N! R\214narna samlar alla i Sky Caf\216"); continue; }
 		if (p->state != P_TOQUEUE && p->state != P_WAIT) continue;
 		setTrip(p, p->exitFloor, 0, 1);
+		pev(p, "Polisen har sp\212rrat av \320 kommer tillbaka en annan dag");
 	}
 }
 
@@ -209,7 +214,11 @@ static void heroTick(void)
 		heroGo(p, elecFloor());
 		if (there(p, elecFloor())) { S.heist.heroStep = 2; S.heist.heroT = S.t + HERO_WORK; sag(p, "Puh\311 h\212r \212r elcentralen. Vilken s\212kring \212r borren?"); }
 	}
-	else if (S.heist.heroStep == 2 && S.t >= S.heist.heroT) { S.heist.drillOff = S.t + DRILL_PAUSE; S.heist.heroStep = 3; sag(p, "S\212kring 5B \320 borta! Nu f\214r de v\212nta."); }
+	else if (S.heist.heroStep == 2 && S.t >= S.heist.heroT)
+	{
+		S.heist.drillOff = S.t + DRILL_PAUSE; S.heist.heroStep = 3; sag(p, "S\212kring 5B \320 borta! Nu f\214r de v\212nta.");
+		logg(LOGG_ALERT, -1, p->id, "{0} sl\214r av str\232mmen till borren i elcentralen p\214 {1} \320 borren tystnar", pnamn(p), vaning_et(elecFloor()));
+	}
 	else if (S.heist.heroStep == 3)
 	{
 		int top = V_ROOF >= 0 ? V_ROOF : V_TOP;
@@ -221,6 +230,7 @@ static void heroTick(void)
 		S.heist.heroStep = 5; S.heist.signal = 1;
 		if (S.heist.police) S.heist.stormAt = S.t + 15 > S.heist.stormAt - SIGNAL_S ? S.t + 15 : S.heist.stormAt - SIGNAL_S;
 		sag(p, "De blinkar tillbaka! De har sett oss!");
+		logg(LOGG_ALERT, -1, p->id, "{0} signalerar med ficklampan fr\214n taket \320 insatsstyrkan vet var g\212nget \212r", pnamn(p));
 	}
 }
 
@@ -233,8 +243,15 @@ static void hold(void)
 	h = pickHero();
 	if (h) h->hero = 1;
 	roundUp();
+	logg(LOGG_ALERT, -1, -1, "R\201N! G\212nget har tagit driftcentralen \320 hissarna \212r kapade, alla samlas i Sky Caf\216");
+	notis(INC_HEIST, Tx("R\214n i Tornet"), Tx("Ett g\212ng fr\214n {0} har tagit driftcentralen och kapat hissarna. Alla som jobbar och \212r p\214 bes\232k samlas som gisslan i Sky Caf\216; de boende l\214ser in sig. Tv\214 av dem borrar i valvet p\214 {1}:an.",
+		"Fasad & F\232nster AB", vaning_et(BANK)), BANK, -1);
 	sag(robber(J_LEDARE), "Ingen r\232r sig \320 och ingen r\232r hissarna!");
-	if (h) { S.heist.hero = h->id; S.heist.heroStep = 1; sag(h, "Vad var det d\212r? \311 R\214nare?! Inte i mitt hus."); }
+	if (h)
+	{
+		S.heist.hero = h->id; S.heist.heroStep = 1; sag(h, "Vad var det d\212r? \311 R\214nare?! Inte i mitt hus.");
+		logg(LOGG_ALERT, -1, h->id, "{0} blev \232ver \320 r\214narna missade hen", pnamn(h));
+	}
 }
 static int blocked(int r)
 {
@@ -244,7 +261,7 @@ static int blocked(int r)
 	return 1;
 }
 static void end(void);
-static void caught(void)
+static void caught(const char *how)
 {
 	Person *g[16];
 	int n, i;
@@ -253,6 +270,7 @@ static void caught(void)
 	n = gangList(g);
 	for (i = 0; i < n; i++) { g[i]->caught = 1; g[i]->exitFloor = V_LOBBY; g[i]->cargo.kind = LAST_INGEN; g[i]->cargo.kg = 0; }
 	S.heist.gold = GOLD;
+	utfall = T_in(Tx("{0} Alla fem \212r gripna.", how));
 	end();
 }
 static void flee(void)
@@ -261,11 +279,12 @@ static void flee(void)
 	Person *g[16];
 	S.heist.ph = KU_FLEE; S.heist.fleeT = S.t;
 	for (r = 0; r < 3; r++) if (!blocked(r) && routeFloor(r) >= 0) open[no++] = r;
-	if (!no) { caught(); return; }
+	if (!no) { caught("Valvet var \232ppet, men alla v\212gar ut var sp\212rrade \320 g\212nget gav upp."); return; }
 	S.heist.route = no == 1 ? open[0] : open[s_pick(KU_, no)];
 	S.heist.fleeF = routeFloor(S.heist.route);
 	S.heist.gold = 0;
 	sag(robber(J_LEDARE), "Valvet \212r \232ppet! Ta guldet \320 vi drar!");
+	logg(LOGG_ALERT, -1, -1, "Valvet \212r \232ppet! G\212nget tar {0} guldtackor och flyr mot {1} ({2})", taltext(GOLD), ROUTE_NAMN[S.heist.route], vaning_et(S.heist.fleeF));
 	n = gangList(g);
 	for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR) { g[i]->cargo.kind = LAST_VERKTYGSLADA; g[i]->cargo.kg = 14; }
 }
@@ -273,8 +292,14 @@ static void escaped(void)
 {
 	Person *g[16];
 	int n = gangList(g), i;
-	for (i = 0; i < n; i++) { releaseSpot(g[i]); g[i]->dead = 1; }
+	for (i = 0; i < n; i++)
+	{
+		releaseSpot(g[i]);
+		pev(g[i], "{0} \320 borta med guldet", S.heist.route == R_VAN ? "Hoppar in i sk\214pbilen" : S.heist.route == R_HELI ? "Kl\212ttrar in i helikoptern" : "Kliver p\214 tunnelbanan");
+		g[i]->dead = 1;
+	}
 	if (S.heist.route == R_VAN) S.heist.van = KV_OUT;
+	utfall = T_in(Tx("G\212nget kom undan med {0} och {1} guldtackor.", ROUTE_NAMN[S.heist.route], taltext(GOLD)));
 	end();
 }
 static void end(void)
@@ -298,7 +323,9 @@ static void end(void)
 			robberNext(g[i], &r);
 			if (r.ok) setTrip(g[i], r.f, 0, r.leaving);
 		}
-	incidentOver(INC_HEIST);
+	logg(LOGG_ALERT, -1, -1, S.heist.caught ? "Kuppen \212r \232ver \320 g\212nget \212r gripet" : "Kuppen \212r \232ver \320 g\212nget kom undan");
+	incidentOverT(INC_HEIST, Tx(S.heist.caught ? "Kuppen p\214 5:an \320 gripna" : "Kuppen p\214 5:an \320 borta"),
+		Tx("{0} Guldtackor kvar i valvet: {1} av {2}. {3} var gisslan i Sky Caf\216.{4}", utfall ? utfall : "", taltext(S.heist.gold), taltext(GOLD), taltext(S.heist.hostages), ""), BANK, -1);
 }
 
 static const char *const HOST[5] = { "Tror du de hinner till lunch?", "Kanelbullarna tar slut snart", "Det h\212r ska jag ber\212tta f\232r barnbarnen", "Han d\212r borta ser nerv\232s ut", "Undrar om banken \212r f\232rs\212krad" };
@@ -361,6 +388,8 @@ void heistTick(double dt)
 	if (!S.heist.police && S.t - S.heist.holdT >= POLICE_S)
 	{
 		S.heist.police = 1; S.heist.policeAt = S.t; S.heist.stormAt = S.t + STORM_S - (S.heist.signal ? SIGNAL_S : 0);
+		logg(LOGG_ALERT, -1, -1, "Polisen \212r p\214 plats \320 gatan sp\212rras av");
+		notis(NOTIS_INFO, Tx("Polisen \212r h\212r"), Tx("Polisen har sp\212rrat av gatan. Insatsledaren best\212mmer: klippa str\232mmen eller v\212nta, och var insatsstyrkan ska g\214 in."), V_LOBBY, -1);
 	}
 	S.heist.talkT -= dt;
 	if (S.heist.talkT <= 0) { S.heist.talkT = 14; talk(); }
@@ -373,16 +402,22 @@ void heistTick(double dt)
 		else if (drillers && S.t >= S.heist.drillOff) { double d = S.heist.drill + dt * drillers / 2.0 / DRILL_S; S.heist.drill = d < 1 ? d : 1; }
 		if (S.heist.drill >= 1) { flee(); return; }
 	}
-	if (S.heist.police && S.t >= S.heist.stormAt) { caught(); return; }
-	if (S.t - S.heist.t0 > HEIST_MAX) { caught(); return; }
+	if (S.heist.police && S.t >= S.heist.stormAt)
+	{
+		const char *via = S.heist.plan == KP_GARAGE ? "garaget" : "taket";
+		caught(S.heist.ph == KU_HOLD ? T_in(Tx("Insatsstyrkan gick in via {0} och tog g\212nget innan valvet var \232ppet.", via))
+			: T_in(Tx("Insatsstyrkan gick in via {0} och tog g\212nget p\214 v\212g ut.", via)));
+		return;
+	}
+	if (S.t - S.heist.t0 > HEIST_MAX) { caught("G\212nget gav upp efter f\232rhandlingar med polisen."); return; }
 	if (S.heist.ph == KU_FLEE)
 	{
 		int all = 1;
-		if (blocked(S.heist.route)) { caught(); return; }
+		if (blocked(S.heist.route)) { caught(T_in(Tx("Polisen v\212ntade vid {0}.", ROUTE_NAMN[S.heist.route]))); return; }
 		n = gangList(g);
 		for (i = 0; i < n; i++) if (!there(g[i], S.heist.fleeF)) all = 0;
 		if (n && all) { escaped(); return; }
-		if (S.t - S.heist.fleeT > FLEE_MAX) caught();
+		if (S.t - S.heist.fleeT > FLEE_MAX) caught("G\212nget hann aldrig ut \320 polisen tog dem i trapphuset.");
 	}
 }
 void heistReset(void) { S.heist.finns = 0; }
@@ -393,7 +428,7 @@ int heistChoice(int vad)
 	if (!S.heist.finns || S.heist.ph == KU_DONE || S.heist.ph == KU_IN) return 0;
 	switch (vad)
 	{
-	case KH_CUT: if (!S.outage.finns) startOutage(); return 1;   /* (klipps strömmen släpper valvets magnetlås) */
+	case KH_CUT: if (!S.outage.finns) startOutage(); logg(LOGG_ALERT, -1, -1, "Str\232mmen till Tornet klipps \320 valvets magnetl\214s sl\212pper!"); return 1;   /* (klipps strömmen släpper valvets magnetlås) */
 	case KH_WAIT: return 1;
 	case KH_GARAGE: S.heist.plan = KP_GARAGE; return 1;
 	case KH_TAK: S.heist.plan = KP_TAK; return 1;

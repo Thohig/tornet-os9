@@ -443,6 +443,7 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_VISA_HISS) { manuellt(); folj_hiss = k->arg; }
 	else if (k->handling == PK_VISA_VANING) { manuellt(); folj_vaning = k->arg; }
 	else if (k->handling == PK_REGI) byt_regi();
+	else if (k->handling == PK_NOTIS) notis_stang(k->arg);
 	panel_t = 0;
 }
 static void panel_nu(void)

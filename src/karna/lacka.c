@@ -3,6 +3,7 @@
  * förbi, tills vaktmästaren har stängt huvudkranen i pannrummet på P1. Driftchefen väljer om hissarna i de blöta
  * schakten står still (stop: e.wetLock) eller kör vidare (run: de kan kortslutas). Folk halkar på blöta golv.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "karna.h"
@@ -81,6 +82,12 @@ int startLeak(void)
 	S.leak.finns = 1; S.leak.t0 = S.t; S.leak.src = ok[s_pick(LK_, no)]; S.leak.wet[0] = S.leak.src; S.leak.nwet = 1;
 	S.leak.nextAt = S.t + SPREAD_S; S.leak.mode = LK_INGEN; S.leak.ph = LK_LEAK; S.leak.jan = -1;
 	S.leak.jan = callLeak()->id;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->floor == S.leak.src && p->state == P_OFFICE && !p->role) pev(p, "Ett r\232r har spruckit \320 det forsar ur taket!");
+	}
+	logg(LOGG_ALERT, -1, -1, "Ett vattenr\232r har spruckit p\214 {0}{1} \320 vattnet rinner ned\214t", vaning_et(S.leak.src), "");
 	incidentStarted();
 	noteCars();
 	return 1;
@@ -91,6 +98,7 @@ int setLeakMode(int mode)
 	if (S.leak.mode == mode) return 1;
 	S.leak.mode = mode;
 	lockCars();
+	logg(LOGG_ALERT, -1, -1, mode == LK_STOP ? "Hissarna i de bl\232ta schakten tas ur drift tills kranen \212r st\212ngd" : "Hissarna i de bl\232ta schakten k\232r vidare");
 	return 1;
 }
 
@@ -98,15 +106,30 @@ static void shutValve(Person *jan)
 {
 	int i;
 	S.leak.shut = 1; S.leak.shutAt = S.t;
+	strncpy(S.leak.who, jan->name, sizeof(S.leak.who) - 1);
+	pev(jan, "Huvudkranen \212r st\212ngd \320 nu slutar det rinna");
+	logg(LOGG_ALERT, -1, jan->id, "{0} har st\212ngt huvudkranen i pannrummet \320 vattnet slutar rinna ({1} {2} bl\232ta)", pnamn(jan), taltext(S.leak.nwet), S.leak.nwet == 1 ? "v\214ning" : "v\214ningar");
 	dutyDone(jan);
 	lockCars();
 	for (i = 0; i < S.leak.ncars; i++) if (!shorted(S.leak.cars[i])) orderService(&S.elevators[S.leak.cars[i]]);
 }
 static void finish(void)
 {
+	const char *how;
+	char namn[64];
+	int i, k = 0;
 	S.leak.ph = LK_DONE;
 	lockCars();
-	incidentOver(INC_LEAK);
+	namn[0] = 0;
+	for (i = 0; i < S.leak.nshorts; i++) k += snprintf(namn + k, sizeof(namn) - k > 0 ? sizeof(namn) - k : 0, "%s%s", i ? " och " : "", S.elevators[S.leak.shorts[i]].name);
+	how = S.leak.mode == LK_STOP ? "Hissarna i de bl\232ta schakten stod still tills kranen var st\212ngd."
+		: S.leak.nshorts ? T_in(Tx("Hissarna k\232rde vidare \320 {0} kortsl\232ts.", namn)) : "Hissarna k\232rde vidare utan att n\214got kortsl\232ts.";
+	logg(LOGG_ALERT, -1, -1, "Vattenl\212ckan \212r \214tg\212rdad \320 golven har torkat");
+	incidentOverT(INC_LEAK, Tx("Vattenl\212ckan \212r \214tg\212rdad"), Tx("{0}{1}{2}",
+		T_in(Tx("R\232ret sprack p\214 {0}{1}. Vattnet hann till {2} {3} innan {4} st\212ngde huvudkranen efter {5} s. {6}", vaning_et(S.leak.src), "", taltext(S.leak.nwet),
+			S.leak.nwet == 1 ? "v\214ning" : "v\214ningar", S.leak.who[0] ? S.leak.who : "vaktm\212staren", taltext(jsround(S.leak.shutAt - S.leak.t0)), how)),
+		S.leak.slips ? T_in(Tx(" {0} halkade p\214 de bl\232ta golven.", taltext(S.leak.slips))) : "",
+		S.leak.ncars ? " Teknikern g\214r igenom de bl\232ta schakten." : ""), S.leak.src, -1);
 	S.leak.finns = 0;
 }
 
@@ -118,7 +141,7 @@ void leakTick(double dt)
 	{
 		int low = S.leak.wet[0];
 		for (i = 1; i < S.leak.nwet; i++) if (S.leak.wet[i] < low) low = S.leak.wet[i];
-		if (low > 0) { S.leak.wet[S.leak.nwet++] = low - 1; noteCars(); }
+		if (low > 0) { S.leak.wet[S.leak.nwet++] = low - 1; logg(LOGG_ALERT, -1, -1, "Vattnet har n\214tt {0}", vaning_et(low - 1)); noteCars(); }
 		S.leak.nextAt = S.t + SPREAD_S;
 	}
 	lockCars();
@@ -140,14 +163,19 @@ void leakTick(double dt)
 			Hiss *e = &S.elevators[k];
 			int n = wetIn(e);
 			if (e->mode != M_NORMAL || e->state != H_MOVING || shorted(e->id) || !n) continue;
-			if (s_rng(LK_) < SHORT_K * dt * n) { S.leak.shorts[S.leak.nshorts++] = e->id; triggerFault(e); }
+			if (s_rng(LK_) < SHORT_K * dt * n)
+			{
+				S.leak.shorts[S.leak.nshorts++] = e->id;
+				logg(LOGG_ALERT, e->id, -1, "Vattnet n\214r styrningen i {0} \320 kortslutning!", e->name);
+				triggerFault(e);
+			}
 		}
 	/* folk som går över de blöta golven halkar ibland */
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
 		if (p->dead || p->dog || !wetHas(p->floor) || (p->state != P_TOQUEUE && p->state != P_EXITING) || S.leak.shut) continue;
-		if (s_rng(LK_) < SLIP_K * dt) { S.stats.stumbles++; if (p->mood < 1) p->mood = 1; }
+		if (s_rng(LK_) < SLIP_K * dt) { S.leak.slips++; S.stats.stumbles++; if (p->mood < 1) p->mood = 1; pev(p, "Halkar p\214 det bl\232ta golvet \320 OJ!"); }
 	}
 }
 void leakReset(void) { int k; S.leak.finns = 0; for (k = 0; k < HISSAR; k++) S.elevators[k].wetLock = 0; }

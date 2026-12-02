@@ -232,6 +232,29 @@ static double exitPassenger(Hiss *e, Person *p, int f)
 	return ride;
 }
 
+/* lastens namn i texterna (cargo.name) */
+static const char *lastNamn(Person *p)
+{
+	switch (p->cargo.kind)
+	{
+	case LAST_PORTFOLJ: return "portf\232lj";
+	case LAST_RYGGSACK: return "ryggs\212ck";
+	case LAST_RESVASKA: return "resv\212ska";
+	case LAST_STADVAGN: return "st\212dvagn";
+	case LAST_VERKTYGSLADA: case LAST_SERVICEVASKA: return "verktygsl\214da";
+	case LAST_PIZZA: return "pizza";
+	case LAST_BALLONGER: return "ballonger";
+	case LAST_TARTA: return "t\214rta";
+	case LAST_MOBEL: return p->cargo.figur;
+	case LAST_FILTAR: return "filtar";
+	case LAST_PAKET: return "paket";
+	case LAST_VASKA: return "v\212ska";
+	case LAST_BAR: case LAST_BARP: return "b\214r";
+	}
+	return 0;
+}
+static const char *pil(int d) { return d > 0 ? "upp\214t" : d < 0 ? "ned\214t" : ""; }
+
 static void unload(Hiss *e, int f)
 {
 	Person *ut[64];
@@ -249,6 +272,7 @@ static void unload(Hiss *e, int f)
 		p->trips++; p->offCar = e->id; p->offAt = p->floor;
 		S.stats.rideSum += ride; S.stats.rideN++; S.stats.served++;
 		if (e->deck2 && p->deck == 1) { S.stats.upperDeck++; p->fromUpper = 1; }
+		pev(p, "Kliver av hiss {0} p\214 {1}{2} \341 \214kte {3}s", e->name, vaning_et(p->floor), e->deck2 ? (p->deck ? " (\232vre d\212cket)" : " (nedre d\212cket)") : "", taltext(jsround(ride)));
 		maybeStumble(e, p);
 		if (p->viaStairs) { p->viaStairs = 0; toStairs(p, 0); continue; }
 		arriveOnFloor(p);
@@ -307,9 +331,18 @@ static void load(Hiss *e, int f)
 			int mine = sweep && !keyed(p) ? legsCoverPublic(e, p->floor, p->dest) && allowedDest(e, p) && elevatorAllows(e->def, p)
 				: p->assigned == e->id;
 			if (mine && sweep && dogBlocks(p)) continue;
-			if (!mine) continue;
+			if (!mine)
+			{
+				if (sweep && !keyed(p)) continue;
+				if (p->assigned != SAKNAS && p->seenBy[e->id] != e->trips + 1) { p->seenBy[e->id] = e->trips + 1; pev(p, "Hiss {0} \232ppnar \320 men jag ska ta {1}", e->name, S.elevators[p->assigned].name); }
+				continue;
+			}
 		}
-		if (e->dir != 0 && p->dir != e->dir) continue;
+		if (e->dir != 0 && p->dir != e->dir)
+		{
+			if (p->seenBy[e->id] != e->trips + 1) { p->seenBy[e->id] = e->trips + 1; pev(p, "Min hiss {0} \232ppnade men ska {1} f\232rst \320 v\212ntar kvar", e->name, pil(e->dir)); }
+			continue;
+		}
 		if (p->kickedE == e->id && p->kickedTrip == e->trips) continue;
 		if (p->crowdSkipE == e->id && p->crowdSkipTrip == e->trips) continue;
 		n = (double)(e->npass + e->reserved) * K_CAP / e->cap;
@@ -317,6 +350,7 @@ static void load(Hiss *e, int f)
 		if (!keyed(p) && !onCall(p) && n >= room && S.t - p->waitStart < 20 && !slotsFull(e))
 		{
 			p->crowdSkipE = e->id; p->crowdSkipTrip = e->trips; S.stats.crowdSkips++; e->skipTrip = e->trips;
+			pev(p, "Hiss {0} ser tr\214ng ut ({1} personer) \320 v\212ntar hellre p\214 n\212sta", e->name, taltext(e->npass + e->reserved));
 			p->assigned = SAKNAS; p->avoid = e->id; rebuildPicks();
 			continue;
 		}
@@ -331,6 +365,7 @@ static void load(Hiss *e, int f)
 		etaOutcome(p);
 		if (p->mood >= 2) S.stats.angry++;
 		p->rideStart = S.t;
+		pev(p, "Kliver p\214 hiss {0} efter {1}s v\212ntan", e->name, taltext(jsround(w)));
 	}
 	if (boarded) rebuildPicks();
 }
@@ -438,6 +473,12 @@ void kickOff(Hiss *e, Person *p)
 	p->state = P_TOQUEUE; p->tx = queueSpot(p->floor); p->face = -1;
 	e->overloadFlash = 2;
 	if (e->dwellNeed - 1 < e->dwell) e->dwell = e->dwellNeed - 1;
+	{
+		const char *kg = taltext(jsround(loadKg(e) + personKg(p))), *ln = p->cargo.kind ? lastNamn(p) : 0;
+		const char *what = ln ? T_in(Tx(" (med {0})", ln)) : "";
+		pev(p, "PIIIP! Hiss {0} \212r \232verlastad ({1}/{2} kg) \320 jag f\214r kliva av{3} och v\212nta p\214 n\212sta", e->name, kg, taltext(jsround(e->ratedKg)), what);
+		logg(LOGG_ALERT, e->id, p->id, "{0} \232verlastad {1}/{2} kg \320 {3}{4} kliver av", e->name, kg, taltext(jsround(e->ratedKg)), pnamn(p), what);
+	}
 	rebuildPicks();
 }
 
@@ -528,6 +569,7 @@ static void recallStep(Hiss *e, double dt)
 			e->doorPhase = D_OPEN;
 			if (e->npass) exitAll(e, e->home);
 			setMode(e, M_LOCKED); e->rs = RS_INGEN;
+			logg(LOGG_ALERT, e->id, -1, "{0} st\214r avst\212ngd i {1} med \232ppna d\232rrar", e->name, vaning_et(e->home));
 		}
 	}
 }
@@ -546,10 +588,12 @@ static void rescueStep(Hiss *e, double dt)
 		e->door = e->door + dt / K_DOOR_T < 1 ? e->door + dt / K_DOOR_T : 1;
 		if (e->door >= 1)
 		{
+			int n = e->npass;
 			e->doorPhase = D_OPEN;
 			exitAll(e, e->floor);
 			setMode(e, M_DEAD); e->rs = RS_INGEN;
 			if (S.outage.finns) S.outage.busy = SAKNAS;
+			logg(LOGG_ALERT, e->id, -1, "{0} n\232ds\212nkt till {1} \320 {2} personer ute", e->name, vaning_et(e->floor), taltext(n));
 		}
 	}
 }

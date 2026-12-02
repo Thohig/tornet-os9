@@ -46,7 +46,7 @@ static void arrive(double h)
 	S.stats.trains++;
 	since = harTrainLast ? S.t - trainLast : headway(h);
 	trainLast = S.t; harTrainLast = 1; trainNext = S.t + headway(h);
-	if (S.fire.finns) { T.n = 0; return; }   /* brandlarm: ingen kliver av */
+	if (S.fire.finns) { T.n = 0; logg(LOGG_ALERT, -1, -1, "T\214get stannar men ingen kliver av \320 brandlarm i huset"); return; }   /* brandlarm: ingen kliver av */
 	emp = arrivalRate(h) * TRAIN_SHARE * since * s_rand(TA_, 0.7, 1.3);
 	vis = h >= 9 && h < 19 ? (int)s_randi(TA_, 0, 3) : h >= 19 && h < 23 ? (int)s_randi(TA_, 0, 1) : 0;
 	T.emp = (int)jsround(emp); T.n = T.emp + vis;
@@ -124,6 +124,8 @@ int delayTrainPublic(void)
 	if (V_STATION < 0 || !trainsRunning(hour()) || trainDone || (T.finns && T.state != TR_OUT)) return 0;
 	d = s_rand(TA_, 30, 45);
 	trainNext = (trainNext > S.t ? trainNext : S.t) + d;
+	notis(NOTIS_INFO, Tx("T\214gst\232rning"), Tx("Signalfel i tunneln: n\212sta t\214g \212r {0} s f\232rsenat. Folk samlas p\214 stationerna l\212ngs linjen \320 n\212r t\214get v\212l kommer kliver dubbelt s\214 m\214nga av p\214 perrongen.", taltext(jsround(d))), V_STATION, -1);
+	logg(LOGG_ALERT, -1, -1, "T\214gst\232rning: signalfel i tunneln \320 n\212sta t\214g \212r f\232rsenat");
 	return 1;
 }
 /* Rusning (dispatch.js): står ett tåg inne eller är det strax här? */
@@ -194,13 +196,16 @@ int startTunnel(void)
 	if (!tunnelPossible()) return 0;
 	memset(&S.tunnel, 0, sizeof(S.tunnel));
 	S.tunnel.finns = 1; S.tunnel.t0 = S.t; S.tunnel.ph = TU_STUCK; S.tunnel.mode = TU_INGEN; S.tunnel.until = S.t + s_rand(TU_, 110, 170);
+	logg(LOGG_ALERT, -1, -1, "Signalfel! T\214get har stannat i tunneln f\232re {0} \320 ingen vet hur l\212nge", vaning_et(V_STATION));
 	incidentStarted();
 	return 1;
 }
 int setTunnelMode(int mode)
 {
 	if (!S.tunnel.finns || S.tunnel.ph != TU_STUCK) return 0;
+	if (S.tunnel.mode == mode) return 1;
 	S.tunnel.mode = mode;
+	logg(LOGG_ALERT, -1, -1, mode == TU_BUS ? "Ers\212ttningsbussar p\214 gatan \320 alla som ska med t\214get g\214r upp genom huset till entr\216n" : "Vi v\212ntar p\214 t\214get \320 folk st\214r kvar p\214 perrongen");
 	return 1;
 }
 static double *giveOf(long id)
@@ -220,21 +225,30 @@ void tunnelTick(double dt)
 	if (S.tunnel.ph == TU_STUCK)
 	{
 		n = onPlatform(plat);
+		if (n > S.tunnel.peak) S.tunnel.peak = n;
 		if (S.tunnel.mode == TU_BUS)
 		{
-			for (i = 0; i < n; i++) toStreet(plat[i]);
-			for (i = 0; i < S.npeople; i++) if (toTrainP(S.people[i])) toStreet(S.people[i]);
+			for (i = 0; i < n; i++) { toStreet(plat[i]); S.tunnel.bussed++; }
+			for (i = 0; i < S.npeople; i++) if (toTrainP(S.people[i])) { toStreet(S.people[i]); S.tunnel.bussed++; }
 		}
 		else
 			for (i = 0; i < n; i++)
 			{
 				double *at = giveOf(plat[i]->id);
-				if (at && S.t >= *at) toStreet(plat[i]);
+				if (at && S.t >= *at) { toStreet(plat[i]); S.tunnel.gaveUp++; }
 			}
-		if (S.t >= S.tunnel.until) { S.tunnel.ph = TU_COMING; trainNext = S.t; }
+		if (S.t >= S.tunnel.until) { S.tunnel.ph = TU_COMING; trainNext = S.t; logg(LOGG_ALERT, -1, -1, "Signalfelet \212r \214tg\212rdat \320 t\214get rullar in mot perrongen"); }
 		return;
 	}
-	if ((T.finns && T.state == TR_STOP) || !trainsRunning(hour()) || trainDone) { S.tunnel.finns = 0; incidentOver(INC_TUNNEL); }
+	if ((T.finns && T.state == TR_STOP) || !trainsRunning(hour()) || trainDone)
+	{
+		int n = T.finns && T.state == TR_STOP ? T.n : 0;
+		S.tunnel.finns = 0;
+		incidentOverT(INC_TUNNEL, Tx("T\214get har kommit fram"), Tx("T\214get stod i tunneln i {0} s. Som mest v\212ntade {1} p\214 perrongen. {2} {3} klev av n\212r det v\212l kom.",
+			taltext(jsround(S.t - S.tunnel.t0)), taltext(S.tunnel.peak),
+			S.tunnel.mode == TU_BUS ? T_in(Tx("Ers\212ttningsbussarna tog {0} upp genom huset.", taltext(S.tunnel.bussed)))
+			: S.tunnel.gaveUp ? T_in(Tx("{0} tr\232ttnade p\214 perrongen och gick upp till gatan.", taltext(S.tunnel.gaveUp))) : "Alla v\212ntade p\214 perrongen.", taltext(n)), V_STATION, -1);
+	}
 }
 void tunnelReset(void) { S.tunnel.finns = 0; }
 

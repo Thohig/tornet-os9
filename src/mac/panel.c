@@ -226,6 +226,18 @@ static void foljer(const PanelLage *L)
 		if (p->title) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->title), 0x404040);
 		if (p->why) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->why), 0x000000);
 		else if (p->task) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(p->task), 0x000000);
+		/* dagboken (pev): de senaste raderna */
+		{
+			int i;
+			for (i = 0; i < 6 && y < ph - 60; i++)
+			{
+				const Dagbok *d = dagbok_rad(L->person, i);
+				char rad[600];
+				if (!d) break;
+				snprintf(rad, sizeof(rad), "%s %s", klocka(d->h), T_str(&d->text));
+				stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x2a3f7a);
+			}
+		}
 		block_slut(y0);
 	}
 	(void)s;
@@ -289,6 +301,31 @@ static void installningar(void)
 	block_slut(y0);
 }
 
+/* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning – stängs med knappen */
+#define NOTIS_VISAS 240.0
+static void notiserna(void)
+{
+	int i;
+	for (i = 0; i < 2 && y < ph - 80; i++)
+	{
+		const Notis *n = notis_rad(i);
+		short y0 = y;
+		const char *s;
+		short w;
+		Knapp *k;
+		if (!n || S.t - n->t0 > NOTIS_VISAS) break;
+		titel(T_str(&n->title), 0x008080);
+		ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&n->text), 0x000000);
+		s = oversatt("St\212ng");
+		w = bredd(s, (int)strlen(s)) + 10;
+		k = knapp(KANT + 4, w, s, PK_NOTIS, (int)n->id, 0);
+		(void)k;
+		y += 17;
+		block_slut(y0);
+	}
+}
+
 static void radion(void)
 {
 	short y0 = y;
@@ -345,6 +382,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	n = kort_bygg(kort, KORT_MAX);
 	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
 	foljer(L);
+	notiserna();
 	if (!n) { framkalla(); installningar(); }
 	if (y < ph - 30) radion();
 	SetGWorld(gammal, gd);

@@ -197,11 +197,45 @@ static int chooseIncident(int night, int *floor, int *car)
 /* förvarningens längd (s) per incidenttyp (warnS i systems.js) */
 static const double WARN_S[INC_ANTAL] = { 10, 6, 8, 14, 10, 40, 10, 18, 8, 6, 10, 8, 8, 6, 8, 8 };
 
+/* förvarningens rad i loggen (warn i systems.js) */
+static void warnLog(int type, int floor, int car)
+{
+	Hiss *e = car != SAKNAS ? &S.elevators[car] : 0;
+	int k = e ? e->id : -1, i;
+	switch (type)
+	{
+	case INC_FIRE:
+		logg(LOGG_ALERT, -1, -1, "Det luktar br\212nt p\214 v\214ning {0}\311", vaning_et(floor));
+		for (i = 0; i < S.npeople; i++) if (S.people[i]->floor == floor && S.people[i]->state == P_OFFICE) pev(S.people[i], "K\212nner ni lukten? Det luktar br\212nt\311");
+		break;
+	case INC_POWER: logg(LOGG_ALERT, -1, -1, "Lamporna i huset flimrar\311"); break;
+	case INC_FAULT: if (e) logg(LOGG_ALERT, k, -1, "{0} l\214ter konstigt \320 det gnisslar i korgen\311", e->name); break;
+	case INC_STORM: logg(LOGG_ALERT, -1, -1, "Det m\232rknar \232ver staden och vinden friskar i\311"); break;
+	case INC_HEAT: if (e) logg(LOGG_ALERT, k, -1, "Motorn i {0}s maskinrum brummar anstr\212ngt\311", e->name); break;
+	case INC_CABLE:
+		if (!e) break;
+		logg(LOGG_ALERT, k, -1, "Det knarrar i b\212rlinorna p\214 {0} \320 de \212r slitna ({1} %)\311", e->name, taltext(jsround(e->wear * 100)));
+		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Det knarrar i linorna ovanf\232r korgen\311");
+		break;
+	case INC_PANO: if (e) logg(LOGG_ALERT, k, -1, "{0} hackar p\214 fasaden \320 det luktar hydraulolja\311", e->name); break;
+	case INC_HEIST: logg(LOGG_ALERT, -1, -1, "En sk\214pbil fr\214n {0} st\214r vid lastkajen med motorn ig\214ng\311", "Fasad & F\232nster AB"); break;
+	case INC_GONDOLA: logg(LOGG_ALERT, -1, -1, "Det gnisslar i gondolens vinsch uppe p\214 taket\311"); break;
+	case INC_DOG: logg(LOGG_ALERT, -1, -1, "Det sk\212ller ilsket uppe p\214 Vovve Spa\311"); break;
+	case INC_LEAK: logg(LOGG_ALERT, -1, -1, "Det droppar fr\214n taket n\214gonstans\311 och det knackar i r\232ren"); break;
+	case INC_CRASH: logg(LOGG_ALERT, -1, -1, "Sk\212rmarna i driftcentralen fryser till en sekund\311 och en till"); break;
+	case INC_TUNNEL: logg(LOGG_ALERT, -1, -1, "Det skrapar och gnisslar l\214ngt inne i tunneln\311"); break;
+	case INC_PANIC: logg(LOGG_ALERT, -1, -1, "Det \212r tr\214ngt och varmt i hissarna i dag\311"); break;
+	case INC_PARTY: logg(LOGG_ALERT, -1, -1, "N\214gon bl\214ser upp ballonger p\214 ett av kontoren\311"); break;
+	case INC_RULLTRAPPA: logg(LOGG_ALERT, -1, -1, "Det gnisslar och skrapar i rulltrappan i entr\216n\311"); break;
+	}
+}
+
 static void startWarn(int type, int floor, int car)
 {
 	S.warn.finns = 1; S.warn.type = type; S.warn.floor = floor; S.warn.car = car;
 	S.warn.t0 = S.t; S.warn.until = S.t + WARN_S[type];
 	if (type == INC_CABLE && car != SAKNAS) S.elevators[car].creak = 1;
+	warnLog(type, floor, car);
 }
 
 /* förvarningen är slut: incidenten bryter ut (om den fortfarande kan) – hit i registret */
@@ -269,6 +303,7 @@ void startFire(int f)
 	memset(&S.fire, 0, sizeof(S.fire));
 	S.fire.finns = 1; S.fire.floor = f; S.fire.t0 = S.t; S.fire.mode = FM_NONE; S.fire.brigadeAt = S.t + s_rand(IN_, 22, 30);
 	S.fire.outAt = UNDEF; S.fire.stairs0 = S.stats.stairs;
+	logg(LOGG_ALERT, -1, -1, "BRAND p\214 v\214ning {0}! Larmet g\214r \320 v\214ning {1} och upp\214t utryms", vaning_et(f), vaning_et(f - 1));
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
@@ -283,12 +318,14 @@ void startFire(int f)
 		else if (queued && !(p->goal == out && p->leaving))
 		{
 			double x = p->x;
-			p->evac = 1; p->evacFrom = p->goal; setTrip(p, out, 0, 1); p->x = x;
+			p->evac = 1; p->evacFrom = p->goal; setTrip(p, out, "BRANDLARM \320 utrymning!", 1); p->x = x;
+			pev(p, "Brandlarmet g\214r! \200ndrar m\214l till {0}", vaning_et(out));
 			if (p->floor == out) arriveOnFloor(p);
 		}
 		else if ((p->state == P_WAIT || p->state == P_TOQUEUE || p->state == P_STAIRS || p->state == P_INSTAIRS) && p->goal == out && p->leaving) p->evac = 1;
 	}
 	rebuildPicks();
+	logg(LOGG_ALERT, -1, -1, "Brandlarmet \214terkallar alla hissar automatiskt");
 	setFireMode(FM_RECALL);
 	incidentStarted();
 }
@@ -313,6 +350,7 @@ void setFireMode(int m)
 	{
 		for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_NORMAL && !S.elevators[k].ffCar) recallCar(&S.elevators[k]);
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) S.people[i]->assigned = SAKNAS;
+		logg(LOGG_ALERT, -1, -1, "BRAND\201TERKALLNING: alla hissar k\232r direkt till sin hemv\214ning (oftast E) och st\212ngs av");
 	}
 	else if (m == FM_ZONE)
 	{
@@ -334,7 +372,9 @@ void setFireMode(int m)
 				if (allowedDest(e, p)) continue;
 				if (!canBrakeToPublic(e, drop)) continue;
 				p->viaStairs = 1; p->dest = deckFloorPublic(e, p, drop); carCallsAdd(e, drop);
+				pev(p, "Brandzonen sp\212rrad \320 hiss {0} sl\212pper av mig p\214 {1}, sen trappan", e->name, vaning_et(drop));
 			}
+			if (e->zoneLock) logg(LOGG_ALERT, e->id, -1, "{0} n\214r ingen v\214ning utanf\232r brandzonen \320 k\232r till {1} och st\212ngs av", e->name, vaning_et(drop));
 			if (e->parkTarget != SAKNAS && !allowedPos(e, e->parkTarget)) e->parkTarget = drop;
 		}
 		for (i = 0; i < S.npeople; i++)
@@ -343,7 +383,9 @@ void setFireMode(int m)
 			Hiss *e = p->state == P_WAIT && p->assigned != SAKNAS ? &S.elevators[p->assigned] : 0;
 			if (e && (!allowedPos(e, posOf(e, p->floor)) || !allowedDest(e, p))) p->assigned = SAKNAS;
 		}
+		logg(LOGG_ALERT, -1, -1, "BRANDZON SP\200RRAD: hissarna k\232r bara upp till {0}", vaning_et(S.fire.floor - 2));
 	}
+	else logg(LOGG_ALERT, -1, -1, "Brandl\212ge: normal drift \320 hissarna k\232r som vanligt (genom r\232ken!)");
 	rebuildPicks();
 }
 
@@ -360,6 +402,7 @@ static void brigadeArrives(void)
 		V->indep = 1; V->zoneLock = 0; V->parkTarget = SAKNAS; V->sleep = 0;
 		releaseCalls(V);
 		car = V;
+		logg(LOGG_ALERT, V->id, -1, "{0} blir brandhiss \320 brandm\212nnen \214ker upp till {1}", V->name, vaning_et(tf));
 	}
 	S.brigade.finns = 1; S.brigade.t0 = S.t; S.brigade.car = car ? car->id : SAKNAS; S.brigade.floor = S.fire.floor;
 	for (i = 0; i < 3; i++) spawnFirefighter(tf, i, !car);
@@ -385,7 +428,9 @@ void ffNext(Person *p, Nasta *n)
 
 static void endFire(void)
 {
-	int k, i;
+	int k, i, back = 0;
+	long stairs = S.stats.stairs - S.fire.stairs0;
+	logg(LOGG_ALERT, -1, -1, "Branden p\214 {0} \212r sl\212ckt \341 {1} utrymda \341 {2} r\232kexponerade", vaning_et(S.fire.floor), taltext(S.fire.evac), taltext(S.fire.smoked));
 	S.fire.finns = 0;
 	for (k = 0; k < HISSAR; k++)
 	{
@@ -411,7 +456,12 @@ static void endFire(void)
 		if (p->ff && p->state == P_OFFICE) { double r = s_rand(IN_, 1, 3); if (r < p->timer) p->timer = r; }
 		if (p->state == P_ASSEMBLY) p->backAt = S.t + s_rand(IN_, 2, 14);
 	}
-	incidentOver(INC_FIRE);
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_ASSEMBLY) back++;
+	incidentOverT(INC_FIRE, Tx("Branden \212r sl\212ckt"), Tx("{0}{1}. {2}",
+		T_in(Tx("Branden p\214 v\214ning {0} varade {1} s. {2} utrymdes{3}", vaning_et(S.fire.floor), taltext(jsround(S.t - S.fire.t0)), taltext(S.fire.evac),
+			back ? T_in(Tx(" \320 {0} v\212ntade p\214 \214tersamlingsplatsen och g\214r in igen", taltext(back))) : "")),
+		stairs ? T_in(Tx(", {0} tog trapporna", taltext(stairs))) : "",
+		S.fire.smoked ? T_in(Tx("{0} fick r\232k i sig.", taltext(S.fire.smoked))) : "Ingen fick r\232k i sig."), S.fire.floor, -1);
 }
 
 void fireTick(void)
@@ -420,6 +470,7 @@ void fireTick(void)
 	if (!S.fire.brigade && S.t >= S.fire.brigadeAt)
 	{
 		S.fire.brigade = 1; S.fire.attackBy = S.t + FF_ATTACK_S;
+		logg(LOGG_ALERT, -1, -1, "Brandk\214ren \212r p\214 plats \320 brandm\212nnen g\214r in");
 		brigadeArrives();
 	}
 	if (S.fire.brigade && !DEF(S.fire.outAt))
@@ -430,7 +481,12 @@ void fireTick(void)
 			Person *p = S.people[i];
 			if (p->ff && !p->dead && p->state == P_OFFICE && p->floor == S.fire.floor) { at = 1; break; }
 		}
-		if (at || S.t >= S.fire.attackBy) S.fire.outAt = S.t + 16;
+		if (at || S.t >= S.fire.attackBy)
+		{
+			S.fire.outAt = S.t + 16;
+			if (at) logg(LOGG_ALERT, -1, -1, "Brandm\212nnen \212r framme p\214 {0} och sl\212cker", vaning_et(S.fire.floor));
+			else logg(LOGG_ALERT, -1, -1, "Brandk\214ren sl\212cker utifr\214n med stegbilen");
+		}
 	}
 	if (DEF(S.fire.outAt) && S.t >= S.fire.outAt) { endFire(); return; }
 	/* rök: hissar i eller ovanför brandzonen, och folk som väntar på brandvåningen */
@@ -443,12 +499,19 @@ void fireTick(void)
 			Person *p = e->passengers[i];
 			if (p->smoked) continue;
 			p->smoked = 1; S.fire.smoked++; S.stats.smoked++; p->mood = 2;
+			pev(p, "R\232k i hisschaktet! *host host* (hiss {0} vid v\214ning {1})", e->name, vaning_et(jsround(e->pos)));
+			logg(LOGG_ALERT, e->id, p->id, "{0} fick r\232k i sig i hiss {1}", pnamn(p), e->name);
 		}
 	}
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
-		if (p->state == P_WAIT && p->floor == S.fire.floor && S.t - p->waitStart > 4 && !p->smoked) { p->smoked = 1; S.fire.smoked++; S.stats.smoked++; }
+		if (p->state == P_WAIT && p->floor == S.fire.floor && S.t - p->waitStart > 4 && !p->smoked)
+		{
+			p->smoked = 1; S.fire.smoked++; S.stats.smoked++;
+			pev(p, "St\214r och v\212ntar p\214 hissen mitt i r\232ken! *host*");
+			logg(LOGG_ALERT, -1, p->id, "{0} st\214r i r\232ken p\214 {1} och v\212ntar p\214 hiss", pnamn(p), vaning_et(S.fire.floor));
+		}
 	}
 }
 
@@ -459,6 +522,7 @@ void brigadeTick(void)
 	if (!S.brigade.finns || S.fire.finns) return;
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->ff && !S.people[i]->dead) return;
 	S.brigade.finns = 0;
+	logg(LOGG_ALERT, -1, -1, "Brandbilen \214ker iv\212g");
 }
 
 /* ---------- strömavbrott ---------- */
@@ -471,9 +535,11 @@ void startOutage(void)
 	S.outage.finns = 1; S.outage.t0 = S.t; S.outage.backAt = S.t + s_rand(IN_, 40, 55); S.outage.genAt = UNDEF;
 	S.outage.busy = SAKNAS;
 	S.outage.nextTalk = S.t + s_rand(IN_, 3, 6);
+	S.outage.stairs0 = S.stats.stairs;
 	for (k = 0; k < HISSAR; k++) { Hiss *e = &S.elevators[k]; e->v = 0; if (e->state == H_MOVING) e->stuck = 1; }
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) S.people[i]->assigned = SAKNAS;
 	rebuildPicks();
+	logg(LOGG_ALERT, -1, -1, "STR\205MAVBROTT! Alla hissar stannar d\212r de \212r");
 	incidentStarted();
 }
 
@@ -486,22 +552,38 @@ static int canRescue(Hiss *e)
 }
 void incStartRescue(Hiss *e);
 int incCanRescue(Hiss *e);
-static void startRescue(Hiss *e)
+static void startRescue(Hiss *e, int du)
 {
-	int f, below = e->minF;
+	int f, below = e->minF, i, med = 0;
 	if (!canRescue(e)) return;
 	for (f = 0; f < V_FLOORS; f++) if (((e->stops >> f) & 1) && f <= e->pos + 1e-6 && f > below) below = f;
 	setMode(e, M_RESCUE); e->rs = RS_MOVE; e->rescueTarget = below; e->v = 0;
 	S.outage.busy = e->id; S.outage.rescued++;
+	for (i = 0; i < e->npass; i++) if (e->passengers[i]->medic) med = 1;
+	logg(LOGG_ALERT, e->id, -1, "{0} n\232ds\212nker hiss {1} till {2} ({3} inst\212ngda{4})", du ? "Du" : "Auto-r\212ddning", e->name, vaning_et(e->rescueTarget),
+		taltext(e->npass), med ? ", ambulanspersonalen f\232rst" : "");
+	for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Hiss {0} n\232ds\212nks p\214 reservkraft \320 snart ute!", e->name);
 }
-void incStartRescue(Hiss *e) { startRescue(e); }
+void incStartRescue(Hiss *e) { startRescue(e, 1); }
 int incCanRescue(Hiss *e) { return canRescue(e); }
-void startGenerator(void) { if (S.outage.finns && !DEF(S.outage.genAt)) S.outage.genAt = S.t + 5; }
-void toggleAutoRescue(int on) { if (S.outage.finns) S.outage.autoR = (char)on; }
+void startGenerator(void)
+{
+	if (!S.outage.finns || DEF(S.outage.genAt)) return;
+	S.outage.genAt = S.t + 5;
+	logg(LOGG_ALERT, -1, -1, "Reservkraften startar\311 (5s)");
+}
+void toggleAutoRescue(int on)
+{
+	if (!S.outage.finns) return;
+	S.outage.autoR = (char)on;
+	logg(LOGG_ALERT, -1, -1, "Auto-r\212ddning {0}", on ? "P\201 \320 ambulansen f\232rst, sedan fullaste hissen" : "AV");
+}
 
 static void endOutage(void)
 {
 	int k, i;
+	long trapped = jsround(S.stats.trappedSec), st = S.stats.stairs - S.outage.stairs0;
+	int n = S.outage.ntrap, r = S.outage.rescued;
 	S.power = 1; S.powerBack = S.t;
 	S.outage.finns = 0;
 	for (k = 0; k < HISSAR; k++)
@@ -514,9 +596,14 @@ static void endOutage(void)
 	{
 		Hiss *e = &S.elevators[k];
 		if (e->mode == M_SNAPPED) continue;
-		for (i = 0; i < e->npass; i++) { e->passengers[i]->trapT = 0; e->passengers[i]->trapNoted = 0; }
+		for (i = 0; i < e->npass; i++)
+		{
+			if (e->passengers[i]->trapNoted) pev(e->passengers[i], "Str\232mmen \212r tillbaka \320 hissen rullar igen!");
+			e->passengers[i]->trapT = 0; e->passengers[i]->trapNoted = 0;
+		}
 	}
 	for (k = 0; k < HISSAR; k++) S.elevators[k].restartAt = S.t + 0.8 + k * 0.7;
+	logg(LOGG_ALERT, -1, -1, "Str\232mmen \212r tillbaka! (totalt {0} inst\212ngd-sekunder idag) \320 hissarna startar om en i taget", taltext(trapped));
 	/* startströmmen: ibland blir en motor het när allt går igång samtidigt */
 	if (s_rng(IN_) < 0.4)
 	{
@@ -527,15 +614,23 @@ static void endOutage(void)
 			if (e->mode != M_NORMAL || e->hot || e->hold) continue;
 			if (!c || e->npass > c->npass || (e->npass == c->npass && e->heat > c->heat)) c = e;
 		}
-		if (c && c->heat < 1.02) c->heat = 1.02;
+		if (c)
+		{
+			if (c->heat < 1.02) c->heat = 1.02;
+			logg(LOGG_ALERT, c->id, -1, "Startstr\232mmen v\212rmer motorn i {0} \320 \232verhettningsskyddet l\232ser ut", c->name);
+		}
 	}
-	incidentOver(INC_POWER);
+	incidentOverT(INC_POWER, Tx("Str\232mmen \212r tillbaka"), Tx("{0}{1}", T_in(Tx("{0}{1}{2}{3}",
+		T_in(Tx("Avbrottet{0} varade {1} s.", S.outage.blixt ? " (blixtnedslaget)" : "", taltext(jsround(S.t - S.outage.t0)))),
+		n ? T_in(Tx(" {0} satt fast i hissarna, l\212ngst {1} s.", taltext(n), taltext(jsround(S.outage.maxTrap)))) : " Ingen satt fast i hissarna.",
+		r > 1 ? T_in(Tx(" Reservkraften n\232ds\212nkte {0} hissar.", taltext(r))) : r ? " Reservkraften n\232ds\212nkte en hiss." : "",
+		st ? T_in(Tx(" {0} tog trapporna.", taltext(st))) : "")), " Hissarna startar om en i taget."), -1, -1);
 }
 
 void outageTick(double dt)
 {
 	int k, i;
-	if (DEF(S.outage.genAt) && !S.outage.gen && S.t >= S.outage.genAt) S.outage.gen = 1;
+	if (DEF(S.outage.genAt) && !S.outage.gen && S.t >= S.outage.genAt) { S.outage.gen = 1; logg(LOGG_ALERT, -1, -1, "Reservkraften \212r ig\214ng \320 r\212cker till EN hiss i taget"); }
 	for (k = 0; k < HISSAR; k++)
 	{
 		Hiss *e = &S.elevators[k];
@@ -545,7 +640,12 @@ void outageTick(double dt)
 		{
 			Person *p = e->passengers[i];
 			p->trapT = (DEF(p->trapT) && p->trapT ? p->trapT : 0) + dt; S.stats.trappedSec += dt;
-			if (!p->trapNoted) p->trapNoted = 1;
+			if (p->trapT > S.outage.maxTrap) S.outage.maxTrap = p->trapT;
+			if (!p->trapNoted)
+			{
+				p->trapNoted = 1; S.outage.ntrap++;
+				pev(p, "Hiss {0} tv\212rstannade \320 vi sitter fast{1}!", e->name, fabs(e->pos - jsround(e->pos)) > 0.05 ? " mellan v\214ningarna" : "");
+			}
 			p->mood = p->trapT > 25 ? 2 : p->trapT > 8 ? 1 : 0;
 		}
 	}
@@ -570,7 +670,7 @@ void outageTick(double dt)
 			for (i = 0; i < e->npass; i++) if (e->passengers[i]->medic) m = 1;
 			if (!c || m > cm || (m == cm && e->npass > c->npass)) { c = e; cm = m; }
 		}
-		if (c) startRescue(c);
+		if (c) startRescue(c, 0);
 	}
 	if (S.t >= S.outage.backAt) endOutage();
 }

@@ -4,6 +4,7 @@
  */
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
@@ -13,9 +14,9 @@
 
 int sprak_en;
 
-static char buf[8][512];
+static char buf[32][512];   /* (roterande: T_in i T_in i samma anrop tar flera) */
 static int nb;
-static char *nasta(void) { nb = (nb + 1) & 7; return buf[nb]; }
+static char *nasta(void) { nb = (nb + 1) & 31; return buf[nb]; }
 
 static int jamfor(const char *a, const char *b) { return strcmp(a, b); }
 
@@ -97,6 +98,125 @@ const Logg *logg_rad(int i) { return i < nlogg ? &loggen[(logg_forsta + i) % LOG
 int logg_radio(const Logg *L) { return L->sort == LOGG_CHIEF || (L->sort == LOGG_ALERT && L->pid < 0); }
 void logg_tom(void) { nlogg = 0; }
 
+void incidentOver(int type);
+/* ---------- informationsrutorna och dygnets händelser ---------- */
+static Notis notiser[NOTIS_MAX];
+static int nnotis;
+static long notis_id;
+void notis(int kind, Text title, Text text, int floor, int car)
+{
+	Notis *n;
+	if (nnotis == NOTIS_MAX) { memmove(notiser, notiser + 1, (NOTIS_MAX - 1) * sizeof(Notis)); nnotis--; }
+	n = &notiser[nnotis++];
+	n->id = ++notis_id; n->kind = kind; n->title = title; n->text = text; n->t0 = S.t; n->floor = floor; n->car = car; n->stangd = 0;
+}
+const Notis *notis_rad(int i)
+{
+	int k;
+	for (k = nnotis - 1; k >= 0; k--) if (!notiser[k].stangd && i-- == 0) return &notiser[k];
+	return 0;
+}
+void notis_stang(long id) { int k; for (k = 0; k < nnotis; k++) if (notiser[k].id == id) notiser[k].stangd = 1; }
+void notis_tom(void) { nnotis = 0; }
+
+static Handelse handelser[HANDELSE_MAX];
+static int nhandelse;
+void dag_handelse(int kind, Text title, Text text)
+{
+	Handelse *h;
+	if (nhandelse == HANDELSE_MAX) return;
+	h = &handelser[nhandelse++];
+	h->h = hour(); h->kind = kind; h->title = title; h->text = text;
+}
+const Handelse *handelse_rad(int i) { return i >= 0 && i < nhandelse ? &handelser[i] : 0; }
+void handelse_tom(void) { nhandelse = 0; }
+
+void incidentOverT(int type, Text title, Text text, int floor, int car)
+{
+	notis(type, title, text, floor, car);
+	dag_handelse(type, title, text);
+	incidentOver(type);
+}
+
+/* ---------- dagböckerna ---------- */
+/* kompakt: värdena efter varandra, åtskilda av \037 (en Text är nästan 400 byte, de flesta rader har ett värde) */
+#define DAGBOK_V 104
+static struct { long pid; float h; const char *mall; char v[DAGBOK_V]; } dagbok[DAGBOK_MAX];
+static int ndagbok, dagbok_forsta;
+void pev(Person *p, const char *mall, ...)
+{
+	va_list ap;
+	Text t;
+	int i, k = 0, n;
+	dagbok_forsta = (dagbok_forsta + DAGBOK_MAX - 1) % DAGBOK_MAX;
+	if (ndagbok < DAGBOK_MAX) ndagbok++;
+	va_start(ap, mall);
+	T_vsatt(&t, mall, ap);
+	va_end(ap);
+	dagbok[dagbok_forsta].pid = p->id; dagbok[dagbok_forsta].h = (float)hour(); dagbok[dagbok_forsta].mall = mall;
+	n = antal(mall);
+	for (i = 0; i < n && i < TEXT_VARDEN; i++)
+	{
+		const char *v = t.v[i];
+		if (i && k < DAGBOK_V - 1) dagbok[dagbok_forsta].v[k++] = '\037';
+		while (*v && k < DAGBOK_V - 1) dagbok[dagbok_forsta].v[k++] = *v++;
+	}
+	dagbok[dagbok_forsta].v[k] = 0;
+}
+const Dagbok *dagbok_rad(long pid, int i)
+{
+	static Dagbok ut;
+	int k;
+	for (k = 0; k < ndagbok; k++)
+	{
+		int j = (dagbok_forsta + k) % DAGBOK_MAX, n = 0, m = 0;
+		const char *v;
+		if (dagbok[j].pid != pid || i-- != 0) continue;
+		ut.pid = pid; ut.h = dagbok[j].h; ut.text.mall = dagbok[j].mall;
+		memset(ut.text.v, 0, sizeof(ut.text.v));
+		for (v = dagbok[j].v; *v; v++)
+		{
+			if (*v == '\037') { n++; m = 0; if (n >= TEXT_VARDEN) break; continue; }
+			if (m < TEXT_VARDE - 1) ut.text.v[n][m++] = *v;
+		}
+		return &ut;
+	}
+	return 0;
+}
+void dagbok_tom(void) { ndagbok = 0; }
+const char *pnamn(Person *p) { char *ut = nasta(); snprintf(ut, 512, "%s (%ld)", p->name, p->id); return ut; }
+
+/* ---------- inbäddade texter: en mall som värde i en annan (sv`… ${sv`…`}` i JS) ----------
+ * Värdet blir "\001nr\002svensk text": nr pekar in i en ring av texter, och den svenska texten (kortad) står
+ * kvar om ringen hunnit runt. */
+#define INRE_MAX 256
+static Text inre[INRE_MAX];
+static long inre_nr[INRE_MAX], inre_n;
+const char *T_in(Text t)
+{
+	char *ut = nasta();
+	int i = (int)(inre_n % INRE_MAX);
+	inre[i] = t; inre_nr[i] = ++inre_n;
+	sprintf(ut, "\001%ld\002", inre_n);
+	{
+		int k = (int)strlen(ut), was = sprak_en;
+		sprak_en = 0;
+		strncpy(ut + k, T_str(&t), TEXT_VARDE - 1 - k); ut[TEXT_VARDE - 1] = 0;
+		sprak_en = was;
+	}
+	return ut;
+}
+static const char *varde(const char *v)
+{
+	long nr;
+	const char *s;
+	if (v[0] != '\001') return oversatt(v);
+	nr = atol(v + 1);
+	s = strchr(v, '\002');
+	if (nr > 0 && inre_nr[(nr - 1) % INRE_MAX] == nr) return T_str(&inre[(nr - 1) % INRE_MAX]);
+	return s ? s + 1 : "";
+}
+
 const char *T_str(const Text *t)
 {
 	char *ut = nasta();
@@ -107,7 +227,7 @@ const char *T_str(const Text *t)
 	{
 		if (m[0] == '{' && m[1] >= '0' && m[1] <= '9' && m[2] == '}' && m[1] - '0' < TEXT_VARDEN)
 		{
-			const char *v = oversatt(t->v[m[1] - '0']);
+			const char *v = varde(t->v[m[1] - '0']);
 			while (*v && k < 511) ut[k++] = *v++;
 			m += 2;
 			continue;
@@ -119,6 +239,13 @@ const char *T_str(const Text *t)
 }
 
 const char *taltext(long n) { char *ut = nasta(); sprintf(ut, "%ld", n); return ut; }
+const char *taltext1(double x)
+{
+	char *ut = nasta();
+	long t = jsround(x * 10);
+	if (t % 10 == 0) sprintf(ut, "%ld", t / 10); else sprintf(ut, "%s%ld.%ld", t < 0 ? "-" : "", labs(t) / 10, labs(t) % 10);
+	return ut;
+}
 const char *vaning_et(int f) { return f >= 0 && f < V_FLOORS ? vaningsdata[f].etikett : "?"; }
 const char *klocka(double h)
 {

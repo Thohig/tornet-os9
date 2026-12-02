@@ -24,7 +24,7 @@ function avkoda(s) {
 const tabell = new Set();
 for (const m of readFileSync(new URL('sprak_en.h', src), 'latin1').matchAll(/^\t\{ "((?:[^"\\]|\\.)*)", /gm)) tabell.add(avkoda(m[1]));
 
-const KALLA = /\b(Tx|T_satt|logg|etikett|oversatt|sTop|sMid|panel_text|knapp)\s*\(/g;
+const KALLA = /\b(Tx|T_satt|logg|etikett|oversatt|sTop|sMid|panel_text|knapp|pev|T_in)\s*\(/g;
 let saknas = 0, sedda = 0;
 for (const fil of filer) {
   const kod = readFileSync(fil, 'latin1');

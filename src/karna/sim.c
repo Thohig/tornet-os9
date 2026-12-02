@@ -188,7 +188,16 @@ static void vipLockTick(void)
 		lock = holders > 0 || e->medicHold;
 		if (lock && !e->vipLock)
 		{
+			int rescue = 0;
 			medic = e->medicHold || medic;
+			for (i = 0; i < nv && !medic; i++)
+			{
+				Person *p = vips[i];
+				if (p->rescue && ((p->state == P_WAIT && p->assigned == e->id) || ((p->state == P_BOARDING || p->state == P_RIDE) && p->car == e))) rescue = 1;
+			}
+			if (medic) logg(LOGG_ALERT, e->id, -1, "F\232rtur: {0} reserveras f\232r ambulansen", e->name);
+			else if (rescue) logg(LOGG_ALERT, e->id, -1, "F\232rtur: {0} reserveras f\232r r\212ddningstj\212nsten", e->name);
+			else logg(LOGG_ALERT, e->id, -1, "VIP-l\212ge: {0} reserveras f\232r VIP-gruppen", e->name);
 			e->vipLock = 1;
 			releaseCallsKeepPublic(e, keepPrio);
 			if (medic) medicClear(e);
@@ -274,7 +283,7 @@ static void resetDay(void)
 	slump_seed(daySeed());
 	learnBlend(); emptyLearn();
 	S.t = 0; S.clock = 0; makeSchedule(); S.summaryShown = 0; S.nextId = 1; S.reoptT = 0;
-	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats)); logg_tom();
+	S.npeople = 0; folk_tom(); memset(&S.stats, 0, sizeof(S.stats)); logg_tom(); notis_tom(); handelse_tom(); dagbok_tom();
 	S.fire.finns = 0; S.power = 1; S.outage.finns = 0; S.foreman.finns = 0; S.pano.finns = 0; S.brigade.finns = 0; S.powerBack = UNDEF;
 	S.peakMode = RUSH_INGEN; S.wakeAt = 0; S.techCallAt = UNDEF; S.extraAt = UNDEF; S.techCall.finns = 0;
 	memset(S.occ, 0, sizeof(S.occ));

@@ -55,6 +55,11 @@ int triggerGondola(void)
 	S.gondola.finns = 1; S.gondola.t0 = S.t; S.gondola.ph = GO_STUCK; S.gondola.how = GO_INGEN; S.gondola.y0 = y;
 	S.gondola.f = floorAt(y); S.gondola.hatchF = hatchNear(y); S.gondola.jan = -1; S.gondola.ropeY = UNDEF;
 	cleanerNoScrub();
+	{
+		Person *h = cleanerPerson();
+		if (h) pev(h, "Vinschen k\212rvar \320 gondolen sitter fast mitt p\214 fasaden!");
+		logg(LOGG_ALERT, -1, -1, "Gondolens vinsch k\212rvar \320 {0} sitter fast utanf\232r v\214ning {1}", h ? h->name : "f\232nsterputsaren", vaning_et(S.gondola.f));
+	}
 	incidentStarted();
 	return 1;
 }
@@ -70,7 +75,7 @@ int setGondolaHow(int how)
 	if (how == GO_HATCH && S.gondola.hatchF < 0) return 0;
 	if (S.gondola.how == how) return 1;
 	was = S.gondola.how;
-	S.gondola.how = how; S.gondola.t = 0;
+	S.gondola.how = how; S.gondola.t = 0; S.gondola.noted = 0;
 	jan = personById(S.gondola.jan);
 	if (how == GO_ROPE)
 	{
@@ -110,11 +115,19 @@ static void finish(Person *h, int how)
 	jan = personById(S.gondola.jan);
 	dutyDone(jan);
 	for (i = 0; i < S.npeople; i++) { Person *p = S.people[i]; if (p->gondola && p->state == P_OFFICE && p->timer > 1) p->timer = 1; }
-	if (!h) return;
+	if (!h) { logg(LOGG_ALERT, -1, -1, "Gondolen vevas upp tom"); return; }
 	releaseSpot(h);
 	h->floor = to; h->offDuty = 1; h->state = P_OFFICE; h->x = K_INNER_X1 - 30; h->timer = 1;
 	folk_egen(h, K_INNER_X1 - 30, PLATS_STAND, -1, SYNS_HALL);
-	incidentOver(INC_GONDOLA);
+	{
+		const char *sec = taltext(jsround(S.gondola.t1 - S.gondola.t0)), *who = jan ? jan->name : "vaktm\212staren";
+		const char *line = how == GO_CRANK ? T_in(Tx("{0} vevade upp gondolen till taket f\232r hand", who))
+			: how == GO_HATCH ? T_in(Tx("{0} \232ppnade lastluckan p\214 {1} och Hasse klev in", who, vaning_et(to))) : "r\212ddningstj\212nsten firade ner honom med rep till takterrassen";
+		pev(h, "Nere efter {0} s \320 jag tar inte gondolen mer i dag", sec);
+		logg(LOGG_ALERT, -1, h->id, "F\232nsterputsaren \212r nere \320 {0}", line);
+		incidentOverT(INC_GONDOLA, Tx("F\232nsterputsaren \212r nere"), Tx("{0} h\212ngde fast utanf\232r v\214ning {1} i {2} s \320 {3}. Han putsar inget mer i dag, och gondolen vevas upp tom.",
+			h->name, vaning_et(S.gondola.f), sec, line), to, -1);
+	}
 }
 
 static int anyCrew(void)
@@ -130,6 +143,7 @@ static void ropeTick(Person *h, double dt)
 	double y;
 	if (!anyCrew() && S.t >= S.gondola.crewAt && !S.fire.finns)
 	{
+		logg(LOGG_ALERT, -1, -1, S.gondola.crew ? "R\212ddningstj\212nsten \212r tillbaka f\232r f\232nsterputsaren" : "R\212ddningstj\212nsten \212r p\214 plats \320 de ska fira ner f\232nsterputsaren fr\214n taket");
 		S.gondola.crew = 1;
 		for (i = 0; i < 2; i++) spawnRescuer(i);
 	}
@@ -144,8 +158,15 @@ static void ropeTick(Person *h, double dt)
 		S.gondola.t += dt;
 		if (S.gondola.t < RIG_T) return;
 		S.gondola.rigged = 1;
+		logg(LOGG_ALERT, -1, -1, "Repet \212r riggat p\214 taket \320 Hasse f\214r selen p\214 sig");
+		pev(h, "Selen p\214 \320 nu firas jag ner till takterrassen");
 	}
-	if (gondolaWindy()) return;
+	if (gondolaWindy())
+	{
+		if (!S.gondola.noted) { S.gondola.noted = 1; logg(LOGG_ALERT, -1, -1, "F\232r bl\214sigt f\232r repet \320 r\212ddarna v\212ntar ut vinden p\214 taket"); }
+		return;
+	}
+	S.gondola.noted = 0;
 	y = (DEF(S.gondola.ropeY) ? S.gondola.ropeY : *cleanerYp()) + ROPE_V * dt;
 	S.gondola.ropeY = y < TERRACE_Y ? y : TERRACE_Y;
 	if (S.gondola.ropeY >= TERRACE_Y) finish(h, GO_ROPE);
@@ -158,7 +179,12 @@ void gondolaTick(double dt)
 	if (S.gondola.ph == GO_DONE) { if (!anyCrew()) S.gondola.finns = 0; return; }
 	h = cleanerPerson();
 	if (!h) { finish(0, GO_INGEN); return; }
-	if (!S.gondola.how && S.t - S.gondola.t0 >= GONDOLA_DEFAULT_S) setGondolaHow(S.gondola.hatchF >= 0 && !gondolaWindy() ? GO_HATCH : GO_CRANK);
+	if (!S.gondola.how && S.t - S.gondola.t0 >= GONDOLA_DEFAULT_S)
+	{
+		int how = S.gondola.hatchF >= 0 && !gondolaWindy() ? GO_HATCH : GO_CRANK;
+		setGondolaHow(how);
+		logg(LOGG_ALERT, -1, -1, "Ingen s\212ger n\214got \320 Hasse ringer sj\212lv vaktm\212staren: {0}", how == GO_HATCH ? "in genom lastluckan" : "vaktm\212staren vevar upp gondolen");
+	}
 	if (!S.gondola.how) return;
 	if (S.gondola.how == GO_ROPE) { ropeTick(h, dt); return; }
 	jan = personById(S.gondola.jan);
@@ -171,7 +197,12 @@ void gondolaTick(double dt)
 		if (*y <= PARK_Y + 1e-6) { *y = PARK_Y; finish(h, GO_CRANK); }
 		return;
 	}
-	if (gondolaWindy()) return;
+	if (gondolaWindy())
+	{
+		if (!S.gondola.noted) { S.gondola.noted = 1; logg(LOGG_ALERT, -1, -1, "F\232r bl\214sigt f\232r att \232ppna lastluckan \320 vaktm\212staren v\212ntar"); }
+		return;
+	}
+	S.gondola.noted = 0;
 	S.gondola.t += dt;
 	if (S.gondola.t >= HATCH_T) finish(h, GO_HATCH);
 }

@@ -5,6 +5,8 @@
  */
 #include <string.h>
 
+#include <ctype.h>
+
 #include "karna.h"
 
 static Strom *HU_;                        /* stream('hunden') */
@@ -101,6 +103,13 @@ int startDog(void)
 		owner->cargo.kind = LAST_INGEN; owner->cargo.kg = 0;
 		owner->chase = 1;
 		setTrip(owner, owner->floor, 0, 0); owner->x = x;
+		{
+			char stor[24];
+			int k;
+			for (k = 0; DOG_NAMES[namn][k] && k < 23; k++) stor[k] = (char)toupper((unsigned char)DOG_NAMES[namn][k]);
+			stor[k] = 0;
+			pev(owner, "{0} slet sig ur kopplet! {1}! KOM HIT!", DOG_NAMES[namn], stor);
+		}
 	}
 	else
 	{
@@ -109,13 +118,16 @@ int startDog(void)
 		chaser->state = P_OFFICE; chaser->timer = 0.5;
 		folk_egen(chaser, 420, PLATS_STAND, -1, SYNS_HALL);
 		folk_add(chaser);
+		pev(chaser, "{0} smet ut ur kenneln! Efter henne!", DOG_NAMES[namn]);
 	}
 	folk_add(dog);
 	memset(&S.dog, 0, sizeof(S.dog));
 	S.dog.finns = 1; S.dog.t0 = S.t; S.dog.ph = DG_LOOSE; S.dog.dog = dog->id; S.dog.owner = chaser ? chaser->id : -1; S.dog.jan = -1;
-	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1; S.dog.namn = namn;
+	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1; S.dog.namn = namn; S.dog.floors = 1UL << f;
 	dogNext(dog, &first);
 	setTrip(dog, first.ok ? first.f : V_LOBBY, 0, 0);
+	if (owner) logg(LOGG_ALERT, -1, dog->id, "{0} sliter sig ur kopplet hos {1} p\214 {2} \320 hunden \212r l\232s i huset!", dog->name, pnamn(owner), vaning_et(f));
+	else logg(LOGG_ALERT, -1, dog->id, "Pudeln {0} smiter ut ur kenneln p\214 Vovve Spa ({1}) \320 hunden \212r l\232s i huset!", dog->name, vaning_et(f));
 	incidentStarted();
 	return 1;
 }
@@ -125,6 +137,8 @@ int setDogLock(int lock)
 	Person *dog;
 	if (!S.dog.finns || S.dog.ph != DG_LOOSE || S.dog.lock == !!lock) return 0;
 	S.dog.lock = (char)!!lock;
+	if (lock) logg(LOGG_ALERT, -1, -1, "Hissarna p\214 {0} tar inga nya \320 {1} ska inte komma d\212rifr\214n", vaning_et(S.dog.f), dogName());
+	else logg(LOGG_ALERT, -1, -1, "Hissarna p\214 {0} g\214r som vanligt igen", vaning_et(S.dog.f));
 	dog = personById(S.dog.dog);
 	if (lock && dog && dog->state == P_WAIT) setTrip(dog, dog->floor, 0, 0);
 	rebuildPicks();
@@ -135,7 +149,6 @@ static void finish(Person *by, int caught)
 {
 	Person *dog = personById(S.dog.dog), *owner = personById(S.dog.owner), *jan = personById(S.dog.jan);
 	int i;
-	(void)by; (void)caught;
 	S.dog.ph = DG_DONE;
 	dutyDone(jan);
 	if (dog) { int queued = dog->state == P_WAIT; releaseSpot(dog); dog->dead = 1; dog->state = P_AWAY; if (queued) rebuildPicks(); }
@@ -144,9 +157,21 @@ static void finish(Person *by, int caught)
 		owner->cargo.kind = LAST_PUDEL; owner->cargo.kg = 8;
 		owner->chase = 0;
 		if (owner->state == P_OFFICE) owner->timer = 0;
+		if (caught) pev(owner, "\200ntligen! {0} \212r f\214ngad \320 hem nu, och kopplet sitter KVAR", dogName());
+		else pev(owner, "{0} sprang ut p\214 gatan \320 d\212r \212r hon!", dogName());
 	}
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->chase && S.people[i] != owner) S.people[i]->chase = 0;
-	incidentOver(INC_DOG);
+	{
+		int n = 0, f;
+		const char *sec = taltext(jsround(S.t - S.dog.t0)), *line, *vem;
+		for (f = 0; f < V_FLOORS; f++) if ((S.dog.floors >> f) & 1) n++;
+		vem = by && by->id == S.dog.owner ? (S.dog.kennel ? "hundfris\232ren" : "\212garen") : by ? by->name : "n\214gon";
+		line = caught ? T_in(Tx("{0} f\214ngade {1} p\214 {2}", vem, dogName(), vaning_et(S.dog.f))) : T_in(Tx("{0} sprang ut genom entr\216n och hittades p\214 gatan", dogName()));
+		logg(LOGG_ALERT, -1, -1, "{0} efter {1} s", line, sec);
+		incidentOverT(INC_DOG, Tx("{0} \212r f\214ngad", dogName()), Tx("{0}{1}", T_in(Tx("{0} var l\232s i {1} s, hann till {2} {3} och \214kte hiss {4} {5} \320 {6}.", dogName(), sec, taltext(n),
+			n == 1 ? "v\214ning" : "v\214ningar", taltext(S.dog.rides), S.dog.rides == 1 ? "g\214ng" : "g\214nger", line)),
+			S.dog.lock ? " Hissarna p\214 hundens v\214ning var sp\212rrade en stund." : ""), S.dog.f, -1);
+	}
 }
 
 static Person *callDog(void) { return callJanitor(DUTY_DOG, S.dog.f, UNDEF, 0); }
@@ -167,6 +192,7 @@ void dogTick(double dt)
 	was = S.dog.f;
 	if (dog->state != P_RIDE && dog->state != P_BOARDING) S.dog.f = dog->floor;
 	if (dog->state == P_RIDE && dog->car && S.dog.outTrip != dog->trips) { S.dog.outTrip = dog->trips; S.dog.rides++; }
+	if (S.dog.f != was) S.dog.floors |= 1UL << S.dog.f;
 	if (S.dog.f != was)
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->chase && S.people[i]->state == P_OFFICE) S.people[i]->timer = 0;
 	jan = personById(S.dog.jan);
@@ -175,6 +201,7 @@ void dogTick(double dt)
 	if (!S.dog.tired && S.t - S.dog.t0 > DOG_TIRED_S && dog->state != P_RIDE && dog->state != P_BOARDING)
 	{
 		S.dog.tired = 1;
+		logg(LOGG_ALERT, -1, dog->id, "{0} \212r tr\232tt och l\212gger sig p\214 {1}", dogName(), vaning_et(dog->floor));
 		if (dog->state == P_WAIT) { setTrip(dog, dog->floor, 0, 0); rebuildPicks(); }
 	}
 	if (dogStill(dog))
@@ -196,6 +223,7 @@ void groomerNext(Person *p, Nasta *n)
 	{
 		if (p->floor != SPA) { n->ok = 1; n->f = SPA; n->why = 0; n->leaving = 0; return; }
 		p->cargo.kind = LAST_INGEN; p->cargo.kg = 0;
+		pev(p, "Pudeln \212r tillbaka i kenneln \320 och d\232rren \212r L\201ST");
 		releaseSpot(p); p->dead = 1;
 		return;
 	}

@@ -158,28 +158,30 @@ typedef struct {
 	struct { char finns; int floor; double t0; int mode; double brigadeAt; char brigade; double outAt, attackBy;
 		int smoked, evac, assembled; long stairs0; } fire;                         /* outAt NaN = null */
 	struct { char finns; double t0; int car, floor; } brigade;                      /* car SAKNAS = ingen brandhiss */
-	struct { char finns; double t0, backAt, genAt; char gen, autoR; int busy, rescued; double nextTalk; } outage;   /* genAt NaN, busy SAKNAS */
+	struct { char finns; double t0, backAt, genAt; char gen, autoR; int busy, rescued; double nextTalk;
+		int ntrap; double maxTrap; long stairs0; char blixt; } outage;   /* genAt NaN, busy SAKNAS; ntrap … blixt: bara för texterna */
 	double powerBack;                                                               /* NaN = null */
 	struct { char finns; double t0, len, peak; int mode, faults; double strikeAt, struck; } storm;   /* NaN = null */
 	struct { char finns; long id; int type; double t; } lastInc;
 	long incId; int heistDay, partyDay;
 	/* rulltrappan som stannat (S.rulltrappa): ph stopp → klar; mode: RT_WALK eller RT_CLOSE */
-	struct { char finns; int ph, mode, walked; long jan; double t0, fixT, fixLen; } rulltrappa;
+	struct { char finns; int ph, mode, walked; long jan; double t0, fixT, fixLen; int cause, stumbled, peak; } rulltrappa;   /* cause … peak: bara texterna */
 	/* vattenläckan (S.leak): de blöta våningarna, hissarna i blöta schakt, de som kortslöts */
 	struct { char finns, shut; int ph, mode, src, wet[V_FLOORS], nwet, shorts[HISSAR], nshorts, cars[HISSAR], ncars; long jan;
-		double t0, nextAt, shutAt, valveT; } leak;
+		double t0, nextAt, shutAt, valveT; int slips; char who[24]; } leak;   /* slips, who: bara texterna */
 	/* Hiss-O-Matic har kraschat (S.crash) */
 	struct { char finns; int ph, mode, boots, failed, line, stops; double t0, until, bootEnd, nextLine; } crash;
 	/* panik i hissen (S.panic): wait → on → ride; pressed = våningarna som trycktes */
 	struct { char finns; int car, ph, mode, alarms, n, pressed[V_FLOORS], npressed; long who; double t0, level, nextAlarm, onT; } panic;
 	/* firmafesten (S.party): gästerna, budet med tårtan, stoppen där ballongerna redan fastnat (seen[hiss] = e.trips) */
-	struct { char finns, caked; int f, ph, mode, nguests; long guests[16], cake, seen[HISSAR]; double t0, endAt, homeAt; } party;
+	struct { char finns, caked; int f, ph, mode, nguests; long guests[16], cake, seen[HISSAR]; double t0, endAt, homeAt; int stuck, popped; } party;
 	/* tåget står i tunneln (S.tunnel); give = när var och en på perrongen tröttnar */
-	struct { char finns; int ph, mode, ngive; double t0, until; struct { long id; double at; } give[128]; } tunnel;
+	struct { char finns; int ph, mode, ngive; double t0, until; struct { long id; double at; } give[128]; int peak, gaveUp, bussed; } tunnel;
 	/* hunden som är lös (S.dog): f = våningen den är på; outTrip = hissresan som räknats */
-	struct { char finns, lock, kennel, tired; int ph, f, stops, rides, namn; long dog, owner, jan, outTrip; double t0, catchT; } dog;
+	struct { char finns, lock, kennel, tired; int ph, f, stops, rides, namn; long dog, owner, jan, outTrip; double t0, catchT;
+		unsigned long floors; } dog;   /* floors: våningarna den varit på (bara texten) */
 	/* fönsterputsaren som sitter fast i gondolen (S.gondola); ropeY NaN = inte i repet */
-	struct { char finns, crew, rigged; int ph, how, f, hatchF; long jan; double t0, t1, y0, crewAt, t, ropeY; } gondola;
+	struct { char finns, crew, rigged, noted; int ph, how, f, hatchF; long jan; double t0, t1, y0, crewAt, t, ropeY; } gondola;   /* noted: bara texten */
 	/* kuppen på 5:an (S.heist): in → hold → flee → done; gänget, hjälten, borren, polisen och flyktvägen */
 	struct { char finns, police, signal, caught, tied, trainStop; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
 		long gang[8], hero, idFrom; double t0, vanX, heroT, holdT, policeAt, drill, drillOff, fleeT, stormAt, talkT; } heist;

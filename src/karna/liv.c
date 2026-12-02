@@ -3,6 +3,7 @@
  * och VIP-besöken med helikopter. Allt här händer även en lugn dag.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "karna.h"
@@ -383,6 +384,7 @@ static int nvip;
 static struct { int finns, state; double y; int besok; } heli;
 enum { HELI_LAND, HELI_PARKED, HELI_LEAVE };
 
+static const char *const VIP_NAMES[5] = { "VD Gunilla", "Ministern", "Rockstj\212rnan Ziggy", "Arvtagaren", "Astronauten" };
 static void spawnVips(Vipbesok *v)
 {
 	int i;
@@ -390,12 +392,14 @@ static void spawnVips(Vipbesok *v)
 	{
 		Person *p = makePerson(SORT_VIS, V_ROOF, 470 - i * 26, 0);
 		p->vip = 1; p->exitFloor = V_ROOF;
-		if (i == 0) { (void)s_pick(LI_, 5); p->look.tie = 1; p->look.shirt = 0x1b1033; }   /* pick(VIP_NAMES) */
-		else { p->look.acc = 3; p->look.shirt = 0x2b2d6e; }
+		if (i == 0) { p->name = VIP_NAMES[s_pick(LI_, 5)]; p->look.tie = 1; p->look.shirt = 0x1b1033; }   /* pick(VIP_NAMES) */
+		else { sprintf(p->namn, "Livvakt %d", i); p->name = p->namn; p->look.acc = 3; p->look.shirt = 0x2b2d6e; }
 		setTripDefault(p, v->goal, 0);
 		S.people[S.npeople++] = p;
+		pev(p, "Kliver ur helikoptern p\214 taket \341 {0}", i == 0 ? T_in(Tx("VIP-bes\232k p\214 {0}", vaningsdata[v->goal].namn)) : "Eskorterar VIP:en");
 	}
 	S.stats.vips++;
+	logg(LOGG_ALERT, -1, -1, "VIP-gruppen kliver ur helikoptern och ska till {0}", vaning_et(v->goal));
 }
 
 static void heliTick(double dt)
@@ -405,7 +409,12 @@ static void heliTick(double dt)
 	if (!heli.finns)
 	{
 		for (i = 0; i < nvip && !S.fire.finns; i++)   /* (vid brandlarm väntar helikoptern) */
-			if (!vip[i].done && h >= vip[i].at) { vip[i].done = 1; heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = i; break; }
+			if (!vip[i].done && h >= vip[i].at)
+			{
+				vip[i].done = 1; heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = i;
+				logg(LOGG_ALERT, -1, -1, "En helikopter n\212rmar sig takterrassen \320 VIP-bes\232k till {0}!", vaningsdata[vip[i].goal].namn);
+				break;
+			}
 		return;
 	}
 	if (heli.state == HELI_LAND)

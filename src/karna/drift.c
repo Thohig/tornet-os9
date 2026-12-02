@@ -3,6 +3,7 @@
  * teknikerna och hissjouren, nattservice, linbrott, nedvevning vid brandlarm, dygnets temperatur och stormen.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "drift.h"
@@ -78,15 +79,24 @@ static void levelTick(Hiss *e)
 
 void maybeStumble(Hiss *e, Person *p)
 {
+	long cm;
 	if (fabs(e->level) < LEVEL_TOL * 0.45 || e->wear < 0.4 || s_rng(DR_) >= 0.06 * e->wear) return;
 	S.stats.stumbles++;
 	if (p->mood < 1) p->mood = 1;
-	if (!(S.t - (DEF(e->stumbleNoted) ? e->stumbleNoted : -99) < 40)) e->stumbleNoted = S.t;
+	cm = jsround(fabs(e->level) * 100);
+	pev(p, "Snubblar p\214 tr\232skeln \320 hiss {0} stod {1} cm {2}!", e->name, taltext(cm), e->level < 0 ? "f\232r l\214gt" : "f\232r h\232gt");
+	if (!(S.t - (DEF(e->stumbleNoted) ? e->stumbleNoted : -99) < 40))
+	{
+		e->stumbleNoted = S.t;
+		logg(LOGG_ALERT, e->id, p->id, "{0} snubblade p\214 tr\232skeln i {1} (niv\214fel {2} cm, slitage {3} %)", pnamn(p), e->name, taltext(cm), taltext(jsround(e->wear * 100)));
+	}
 }
 
 /* hissfelen: texterna i FAULTS och hur lång tid de tar att laga (FAULT_KIND) */
 enum { FEL_DORR, FEL_MOTOR, FEL_KORT, FEL_NIVA, FEL_BROMS, FEL_VAJER, FEL_VAJER_STORM, FEL_LINBROTT };
 static const double FEL_NEED[7][2] = { { 10, 16 }, { 18, 26 }, { 6, 10 }, { 12, 18 }, { 16, 24 }, { 14, 20 }, { 14, 20 } };
+const char *const FEL_TEXT[8] = { "d\232rrfel \320 d\232rrarna g\214r inte att st\212nga", "motorn \232verhettad", "styrkortet h\212nger sig",
+	"niv\214fel \320 korgen stannar oj\212mnt", "bromsen k\212rvar", "vajerlarm", "vajerlarm \320 linorna slog i schaktet i stormen", "linbrott" };
 #define FAULT_K 0.034
 #define TRAP_CHANCE 0.45
 
@@ -100,9 +110,13 @@ void breakDown(Hiss *e, int what)
 	e->fault.need = s_rand(DR_, FEL_NEED[what][0], FEL_NEED[what][1]);
 	e->state = H_DOORS; e->doorPhase = D_OPEN;
 	bounceBoarders(e);
-	if (e->npass) exitAll(e, e->floor);
-	e->ncarCalls = 0;
-	S.stats.faults++;
+	{
+		int n = e->npass;
+		if (n) exitAll(e, e->floor);
+		e->ncarCalls = 0;
+		S.stats.faults++;
+		logg(LOGG_ALERT, e->id, -1, "{0} gick s\232nder p\214 {1}: {2}{3}", e->name, vaning_et(e->floor), FEL_TEXT[what], n ? T_in(Tx(" \320 {0} passagerare kliver ut", taltext(n))) : "");
+	}
 	rerouteStranded();
 	rebuildPicks();
 }
@@ -136,9 +150,9 @@ int triggerFault(Hiss *target)
 	if (!n) return 0;
 	for (k = 0; k < n; k++) if (ok[k]->npass || ok[k]->ncarCalls) busy[nb++] = ok[k];
 	e = target && inOk ? target : nb ? busy[s_pick(DR_, nb)] : ok[s_pick(DR_, n)];
-	if (target && e->npass && s_rng(DR_) < TRAP_CHANCE) { e->trapNext = 1; return 1; }
+	if (target && e->npass && s_rng(DR_) < TRAP_CHANCE) { e->trapNext = 1; logg(LOGG_ALERT, e->id, -1, "{0} hackar och gnisslar\311", e->name); return 1; }
 	if (e->state == H_DOORS && e->door >= 1 && ((e->stops >> e->floor) & 1)) breakDown(e, (int)s_pick(DR_, 6));
-	else e->breakNext = 1;
+	else { e->breakNext = 1; logg(LOGG_ALERT, e->id, -1, "{0} l\214ter konstigt\311 den g\214r s\232nder vid n\212sta stopp", e->name); }
 	return 1;
 }
 
@@ -156,6 +170,7 @@ int triggerHeat(Hiss *target)
 	for (k = 0; k < n; k++) if (ok[k]->npass || ok[k]->ncarCalls) busy[nb++] = ok[k];
 	e = target && inOk ? target : nb ? busy[s_pick(DR_, nb)] : ok[s_pick(DR_, n)];
 	if (e->heat < 1.05) e->heat = 1.05;
+	logg(LOGG_ALERT, e->id, -1, "Kylningen i {0}s maskinrum hakar upp sig \320 motorn blir het", e->name);
 	return 1;
 }
 
@@ -182,6 +197,11 @@ void snapCable(Hiss *e)
 	memset(&e->snap, 0, sizeof(e->snap));
 	e->snap.finns = 1; e->snap.ph = SN_FALL; e->snap.t0 = S.t; e->snap.stopAt = stopAt; e->snap.n = e->npass;
 	S.stats.cables++;
+	{
+		int i;
+		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "PANG! N\214got small i taket p\214 hiss {0} \320 vi faller!", e->name);
+	}
+	logg(LOGG_ALERT, e->id, -1, "LINBROTT i {0}! B\212rlinorna gick av \320 korgen faller{1}", e->name, e->npass ? T_in(Tx(" med {0} ombord", taltext(e->npass))) : "");
 	rerouteStranded();
 	rebuildPicks();
 	incidentStarted();
@@ -193,12 +213,19 @@ int triggerCable(Hiss *target)
 {
 	Hiss *ok[HISSAR], *now[HISSAR], *busy[HISSAR], *e;
 	int n = 0, nn = 0, nb = 0, k;
-	if (target) { if (!cableCandidate(target)) return 0; target->snapNext = 1; return 1; }
+	if (target)
+	{
+		if (!cableCandidate(target)) return 0;
+		target->snapNext = 1;
+		logg(LOGG_ALERT, target->id, -1, "Linorna i {0} fransar sig \320 de g\214r av p\214 n\212sta \214ktur!", target->name);
+		return 1;
+	}
 	for (k = 0; k < HISSAR; k++) if (cableCandidate(&S.elevators[k])) ok[n++] = &S.elevators[k];
 	if (!n) return 0;
 	for (k = 0; k < n; k++) if (ok[k]->state == H_MOVING && midFloor(ok[k])) { now[nn++] = ok[k]; if (ok[k]->npass) busy[nb++] = ok[k]; }
 	if (nn) { snapCable(nb ? busy[s_pick(DR_, nb)] : now[s_pick(DR_, nn)]); return 1; }
 	e = ok[s_pick(DR_, n)]; e->snapNext = 1;
+	logg(LOGG_ALERT, e->id, -1, "Det knarrar orov\212ckande i b\212rlinorna p\214 {0}\311", e->name);
 	return 1;
 }
 
@@ -219,7 +246,17 @@ static void caught(Hiss *e)
 	}
 	e->snap.exitF = best != SAKNAS ? best : mx;
 	e->snap.climb = CLIMB_T + CLIMB_FLOOR * (e->snap.exitF - roof - 1 > 0 ? e->snap.exitF - roof - 1 : 0);
-	for (i = 0; i < e->npass; i++) { e->passengers[i]->mood = 2; e->passengers[i]->trapNoted = 1; }
+	{
+		int between = fabs(e->pos - jsround(e->pos)) > 0.05;
+		const char *var = between ? T_in(Tx("mellan {0} och {1}", vaning_et((int)floor(e->pos)), vaning_et((int)ceil(e->pos)))) : T_in(Tx("vid {0}", vaning_et(jsround(e->pos))));
+		for (i = 0; i < e->npass; i++)
+		{
+			e->passengers[i]->mood = 2; e->passengers[i]->trapNoted = 1;
+			pev(e->passengers[i], "F\214ngapparaten tog tag \320 hiss {0} h\212nger {1}. Vi trycker p\214 larmknappen!", e->name, var);
+		}
+		logg(LOGG_ALERT, e->id, -1, "F\214ngapparaten i {0} grep \320 korgen st\214r fast {1}{2}", e->name, between ? "mellan tv\214 v\214ningar" : T_in(Tx("vid {0}", vaning_et(jsround(e->pos)))),
+			e->npass ? T_in(Tx(", {0} inst\212ngda", taltext(e->npass))) : "");
+	}
 }
 
 /* fritt fall tills fångapparaten griper; sedan står korgen helt still tills linorna är bytta */
@@ -243,7 +280,8 @@ static void cableDown(Hiss *e, Person *t)
 	e->snap.finns = 0; e->state = H_IDLE; e->dir = 0; e->v = 0;
 	e->ncarCalls = 0; e->parkTarget = SAKNAS;
 	S.stats.faults++;
-	if (t) { t->workT = 0; t->task = "Byter brlinor"; }
+	if (e->snap.n) logg(LOGG_ALERT, e->id, -1, "Alla {0} ute ur {1} efter {2} s \320 hissen st\212ngs av medan linorna byts", taltext(e->snap.n), e->name, taltext(jsround(S.t - t0)));
+	if (t) { t->workT = 0; t->task = "Byter b\212rlinor"; pev(t, "Alla \212r ute \320 nu ska nya linor in i schaktet p\214 {0}", e->name); }
 	rebuildPicks();
 }
 
@@ -283,7 +321,15 @@ static void evacStep(Hiss *e, Person *t)
 {
 	Person *p;
 	if (e->snap.ph == SN_FALL) return;
-	if (e->snap.ph == SN_TRAPPED) { e->snap.ph = SN_EVAC; e->snap.nextOut = S.t + e->snap.climb; return; }
+	if (e->snap.ph == SN_TRAPPED)
+	{
+		int i;
+		e->snap.ph = SN_EVAC; e->snap.nextOut = S.t + e->snap.climb;
+		pev(t, "N\232d\232ppnar schaktd\232rren p\214 {0}, kl\212ttrar ner p\214 korgtaket och \232ppnar takluckan", vaning_et(e->snap.exitF));
+		logg(LOGG_ALERT, e->id, t->id, "{0} \232ppnar takluckan p\214 {1} \320 utrymningen b\232rjar", pnamn(t), e->name);
+		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Takluckan \232ppnas \320 hissteknikern \212r h\212r!");
+		return;
+	}
 	if (S.t < e->snap.nextOut) return;
 	p = nextOut(e);
 	if (p)
@@ -291,6 +337,7 @@ static void evacStep(Hiss *e, Person *t)
 		if (p->role == ROLL_HISSTEKNIKER) { p->offDuty = 1; p->job = SAKNAS; p->goal = p->exitFloor; p->leaving = 1; }
 		exitOne(e, p, e->snap.exitF);
 		e->snap.out++; e->snap.nextOut = S.t + e->snap.climb;
+		pev(p, "Kl\212ttrade ut genom takluckan och uppf\232r stegen till {0} \320 efter {1} s", vaning_et(e->snap.exitF), taltext(jsround(S.t - e->snap.t0)));
 	}
 	if (!e->npass) cableDown(e, t);
 }
@@ -310,6 +357,11 @@ void trapBreak(Hiss *e)
 	e->fault.need = s_rand(DR_, FEL_NEED[what][0], FEL_NEED[what][1]);
 	e->fault.trapped = 1; e->fault.n = e->npass; e->fault.nextTalk = S.t + s_rand(DR_, 2, 4);
 	S.stats.faults++;
+	{
+		int i;
+		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Hiss {0} tv\212rstannade mellan tv\214 v\214ningar \320 vi sitter fast! ({1})", e->name, FEL_TEXT[what]);
+	}
+	logg(LOGG_ALERT, e->id, -1, "{0} tv\212rstannade mellan tv\214 v\214ningar: {1} \320 {2} sitter fast", e->name, FEL_TEXT[what], taltext(e->npass));
 	rerouteStranded();
 	rebuildPicks();
 }
@@ -360,9 +412,19 @@ static void heatTick(Hiss *e, double dt)
 	double t = S.weatherTemp - 15;
 	e->heat += (e->kw > 0 ? e->kw : 0) * dt * 0.0004;
 	e->heat -= e->heat * dt / (e->fan ? FAN_TAU : HEAT_TAU * (1 + (t > 0 ? t : 0) * 0.03));
-	if (!e->hot && e->heat >= 1 && e->mode == M_NORMAL) { e->hot = 1; e->hotT0 = S.t; S.stats.heatStops++; }
-	else if (e->hot && e->heat < COOL_AT) { e->hot = 0; incidentOver(INC_HEAT); }
-	if (e->fan && !e->hot && e->heat < 0.25) e->fan = 0;
+	if (!e->hot && e->heat >= 1 && e->mode == M_NORMAL)
+	{
+		e->hot = 1; e->hotT0 = S.t; S.stats.heatStops++;
+		logg(LOGG_ALERT, e->id, -1, "{0}: motorn \212r \232verhettad \320 \232verhettningsskyddet l\232ser ut, hissen tar inga nya resen\212rer", e->name);
+	}
+	else if (e->hot && e->heat < COOL_AT)
+	{
+		e->hot = 0;
+		logg(LOGG_ALERT, e->id, -1, "{0}: motorn har svalnat \320 i trafik igen", e->name);
+		incidentOverT(INC_HEAT, Tx("{0} har svalnat", e->name), Tx("Motorn var \232verhettad i {0} s{1}. Hissen g\214r i trafik igen.", taltext(jsround(S.t - e->hotT0)),
+			e->fan ? " \320 extrafl\212kten kylde den fortare" : ""), -1, e->id);
+	}
+	if (e->fan && !e->hot && e->heat < 0.25) { e->fan = 0; logg(LOGG_ALERT, e->id, -1, "{0}: extrafl\212kten st\212ngs av", e->name); }
 }
 
 /* ---------- teknikern ---------- */
@@ -390,8 +452,18 @@ static int trapping(Hiss *e)
 		&& ((e->mode == M_SNAPPED && e->snap.ph != SN_FALL) || (e->mode == M_BROKEN && e->hasFault && e->fault.trapped));
 }
 
-void startFan(Hiss *e) { if (!e || e->fan) return; e->fan = 1; }
-void orderService(Hiss *e) { if (!e || e->serviceAsap || e->mode != M_NORMAL) return; e->serviceAsap = 1; }
+void startFan(Hiss *e)
+{
+	if (!e || e->fan) return;
+	e->fan = 1;
+	logg(LOGG_ALERT, e->id, -1, "Extrafl\212kten startas i {0}s maskinrum \320 motorn kyls snabbare (drar {1} kW)", e->name, taltext1(FAN_KW));
+}
+void orderService(Hiss *e)
+{
+	if (!e || e->serviceAsap || e->mode != M_NORMAL) return;
+	e->serviceAsap = 1;
+	logg(LOGG_ALERT, e->id, -1, "Service best\212lld f\232r {0} \320 hissteknikern larmas", e->name);
+}
 
 static int nightWindow(double h) { return h >= 21 && h < 27; }
 
@@ -441,7 +513,7 @@ static Hiss *chooseJob(Person *p)
 	return best;
 }
 
-static void callTech(void) { S.techCallAt = S.t + s_rand(DR_, 8, 15); }
+static void callTech(const char *why) { S.techCallAt = S.t + s_rand(DR_, 8, 15); logg(LOGG_ALERT, -1, -1, "{0} \320 hissteknikern \212r p\214 v\212g", why); }
 
 void techNextPublic(Person *p, Nasta *n)
 {
@@ -456,6 +528,7 @@ void techNextPublic(Person *p, Nasta *n)
 		{
 			if (e->hasFault) { e->fault.done = p->workT; e->fault.harDone = 1; }
 			e->techId = SAKNAS; p->job = SAKNAS; p->workT = 0;
+			pev(p, "Hiss {0} \212r i brandzonen \320 jobbet f\214r v\212nta tills det \212r sl\212ckt", e->name);
 		}
 		else if (e->mode == M_BROKEN || e->mode == M_SNAPPED || e->hold) { n->ok = 1; n->f = jobFloor(e); n->why = p->task; n->leaving = 0; return; }
 		p->job = SAKNAS;
@@ -463,17 +536,23 @@ void techNextPublic(Person *p, Nasta *n)
 	e = chooseJob(p);
 	if (!e) { n->ok = 1; n->f = p->exitFloor; n->why = 0; n->leaving = -1; return; }
 	p->job = e->id; e->techId = p->id; p->workT = e->hasFault && e->fault.harDone && e->fault.done ? e->fault.done : 0;
-	if (e->mode == M_SNAPPED) p->task = "Rddar instängda";
-	else if (e->mode == M_BROKEN) p->task = e->fault.cable ? "Byter brlinor" : "Lagar";
+	if (e->mode == M_SNAPPED) p->task = "R\212ddar inst\212ngda";
+	else if (e->mode == M_BROKEN) p->task = e->fault.cable ? "Byter b\212rlinor" : "Lagar";
 	else
 	{
 		e->hold = 1;
 		for (k = 0; k < HISSAR; k++)
 		{
 			Hiss *twin = &S.elevators[k];
-			if (twin != e && twin->group == e->group && twin->sleep) { twin->sleep = 0; twin->sleepT = 0; break; }
+			if (twin != e && twin->group == e->group && twin->sleep)
+			{
+				twin->sleep = 0; twin->sleepT = 0;
+				logg(LOGG_PARK, twin->id, -1, "{0} vaknar \320 {1} ska p\214 service", twin->name, e->name);
+				break;
+			}
 		}
 		p->task = "Service";
+		logg(LOGG_ALERT, e->id, -1, "{0} tas ur trafik f\232r {1} \320 k\232r hem till {2}", e->name, e->serviceAsap ? "best\212lld service" : "nattservice", vaning_et(e->home));
 		rerouteStranded();
 	}
 	n->ok = 1; n->f = jobFloor(e); n->why = p->task; n->leaving = 0;
@@ -501,7 +580,10 @@ static void foremanTick(void)
 	S.foreman.finns = 0;
 	e = &S.elevators[S.foreman.car];
 	if (e->mode != M_SNAPPED && e->mode != M_BROKEN) return;
-	spawnStaffOpt(ROLL_ARBETSLEDARE, 0, e->id, &STIG, "Stig");
+	{
+		Person *p = spawnStaffOpt(ROLL_ARBETSLEDARE, 0, e->id, &STIG, "Stig");
+		if (p) logg(LOGG_ALERT, e->id, p->id, "{0} fr\214n hissjouren kommer f\232r att titta p\214 {1}", pnamn(p), e->name);
+	}
 }
 
 static int queuedFaults(Hiss **ut)
@@ -521,6 +603,24 @@ static void callExtra(Person *t, Hiss **queued, int n)
 	S.extraAt = S.t + CALL_T + s_rand(DR_, 12, 20);
 	S.stats.extraTechs++;
 	if (S.stats.extraTechs == 2) foremanFor(queued[0], S.extraAt + 6);
+	{
+		Hiss *stuck = 0;
+		char names[96];
+		const char *what;
+		int i, k = 0;
+		names[0] = 0;
+		for (i = 0; i < n; i++)
+		{
+			if (!stuck && trapping(queued[i])) stuck = queued[i];
+			k += snprintf(names + k, sizeof(names) - k, "%s%s", i ? ", " : "", queued[i]->name);
+			if (k >= (int)sizeof(names)) k = sizeof(names) - 1;
+		}
+		what = stuck ? T_in(Tx("folk sitter fast i {0}", stuck->name)) : T_in(Tx("{0} trasiga hissar st\214r i k\232 ({1})", taltext(n), names));
+		pev(t, "Ringer hissjouren: {0} \320 ber om en extra tekniker", what);
+		logg(LOGG_ALERT, -1, t->id, "{0} ringer hissjouren \320 {1}, en extra tekniker skickas", pnamn(t), what);
+		notis(NOTIS_INFO, Tx("Teknikern ringer in en kollega"), Tx("{0} lagar {1}, men {2}. Hen ringer hissjouren, som skickar en extra tekniker. Kollegan tar de k\232ade hissarna och \214ker hem n\212r k\232n \212r tom.",
+			t->name, S.elevators[t->job].name, stuck ? T_in(Tx("folk sitter fast i {0} och kan inte v\212nta", stuck->name)) : T_in(Tx("{0} trasiga hissar till st\214r i k\232 ({1})", taltext(n), names))), -1, -1);
+	}
 }
 
 static void workTick(Person *t, double dt)
@@ -537,6 +637,8 @@ static void workTick(Person *t, double dt)
 		if (e->homeT < 0.5 || e->npass || e->reserved) return;
 		setMode(e, M_SERVICE); e->sleep = 0; e->floor = e->home; e->state = H_DOORS; e->doorPhase = D_OPEN; e->dir = 0;
 		e->serviceNeed = s_rand(DR_, 0.3, 0.5) * 3600 / time_scale(hour());
+		pev(t, "\205ppnar hiss {0} och b\232rjar serva", e->name);
+		logg(LOGG_ALERT, e->id, t->id, "{0} servar {1} p\214 {2}", pnamn(t), e->name, vaning_et(e->home));
 		return;
 	}
 	if (e->mode == M_SNAPPED) { evacStep(e, t); return; }
@@ -547,20 +649,36 @@ static void workTick(Person *t, double dt)
 	{
 		S.stats.repairs++; S.stats.downSec += S.t - e->fault.t0;
 		e->wear = 0.05;   /* nya linor och en genomgång av hela hissen */
-		incidentOver(INC_CABLE);
+		logg(LOGG_ALERT, e->id, -1, "{0} har nya b\212rlinor efter {1} timmars arbete i schaktet \320 provk\232r och g\214r i trafik igen", e->name, taltext1(e->fault.need));
+		pev(t, "Nya linor i hiss {0} \320 provk\232rt och klart", e->name);
+		incidentOverT(INC_CABLE, Tx("Nya b\212rlinor i {0}", e->name), Tx("Linbytet efter linbrottet tog {0} speltimmar. Hissen \212r genomg\214ngen fr\214n topp till botten och g\214r i trafik igen.", taltext1(e->fault.need)), -1, e->id);
 		e->hasFault = 0; e->dir = -1;   /* korgen står mellan två våningar: kör ner till närmaste stopp */
 	}
 	else if (e->mode == M_BROKEN)
 	{
 		int i;
-		if (e->fault.trapped) { for (i = 0; i < e->npass; i++) e->passengers[i]->trapT = 0; incidentOver(INC_FAULT); }
+		double down = S.t - e->fault.t0;
+		if (e->fault.trapped)
+		{
+			for (i = 0; i < e->npass; i++)
+			{
+				pev(e->passengers[i], "Hissen rullar igen \320 efter {0} s mellan tv\214 v\214ningar", taltext(jsround(DEF(e->passengers[i]->trapT) ? e->passengers[i]->trapT : 0)));
+				e->passengers[i]->trapT = 0;
+			}
+			incidentOverT(INC_FAULT, Tx("De inst\212ngda i {0} \212r fria", e->name), Tx("{0} satt fast mellan tv\214 v\214ningar i {1} s tills {2} fick ig\214ng hissen ({3}).",
+				taltext(e->fault.n), taltext(jsround(down)), t->name, FEL_TEXT[e->fault.what]), -1, e->id);
+		}
 		S.stats.repairs++; S.stats.downSec += S.t - e->fault.t0;
 		e->wear = e->wear * 0.8 > 0.1 ? e->wear * 0.8 : 0.1;
+		logg(LOGG_ALERT, e->id, -1, "{0} \212r lagad efter {1} s ({2})", e->name, taltext(jsround(down)), FEL_TEXT[e->fault.what]);
+		pev(t, "Hiss {0} \212r lagad", e->name);
 		e->hasFault = 0;
 	}
 	else
 	{
 		S.stats.serviced++; if (e->serviceAsap) S.stats.serviceOrdered++;
+		logg(LOGG_ALERT, e->id, -1, "Nattservice klar p\214 {0} \320 slitaget {1} % -> 5 %", e->name, taltext(jsround(e->wear * 100)));
+		pev(t, "Servicen p\214 hiss {0} \212r klar", e->name);
 		e->wear = 0.05; e->serviceAsap = 0;
 	}
 	e->hold = 0; e->techId = SAKNAS;
@@ -579,6 +697,7 @@ static void techTick(double dt)
 		Person *p = S.people[i];
 		if (p->role != ROLL_HISSTEKNIKER || !trappedIn(p) || p->offDuty) continue;
 		p->offDuty = 1;
+		pev(p, "Sitter sj\212lv fast i hiss {0} \320 ringer hissjouren efter en kollega", p->car->name);
 		if (!hasJob(p)) continue;
 		{
 			Hiss *cur = &S.elevators[p->job];
@@ -596,6 +715,7 @@ static void techTick(double dt)
 			Hiss *cur = &S.elevators[t->job];
 			if (trapping(cur)) continue;
 			if (cur->hasFault) { cur->fault.done = t->workT; cur->fault.harDone = 1; }
+			pev(t, "Larm: folk sitter fast i hiss {0} \320 l\212mnar {1} s\214 l\212nge", waiting->name, cur->name);
 			t->job = SAKNAS; t->workT = 0;
 			if (t->state == P_OFFICE && 0.5 < t->timer) t->timer = 0.5;
 			break;
@@ -610,12 +730,12 @@ static void techTick(double dt)
 		{
 			e->techId = SAKNAS;
 			if (e->hold && e->mode == M_NORMAL) e->hold = 0;
-			else if (e->mode == M_SERVICE) { e->hold = 0; restoreElevator(e); }
+			else if (e->mode == M_SERVICE) { e->hold = 0; restoreElevator(e); logg(LOGG_ALERT, e->id, -1, "{0}: nattservicen avbr\232ts \320 hissen g\214r i trafik igen", e->name); }
 		}
 	}
 	/* brand: hissjouren kommer bara för dem som sitter fast utanför brandzonen */
 	if (!nc && !DEF(S.techCallAt) && S.fire.finns)
-		for (k = 0; k < HISSAR; k++) if (trapping(&S.elevators[k]) && !inFireZone(jobFloor(&S.elevators[k]))) { callTech(); break; }
+		for (k = 0; k < HISSAR; k++) if (trapping(&S.elevators[k]) && !inFireZone(jobFloor(&S.elevators[k]))) { callTech("Folk sitter fast i en hiss trots brandlarmet \320 hissjouren larmas"); break; }
 	if (!nc && !DEF(S.techCallAt) && !S.fire.finns)
 	{
 		int broken = 0, asap = 0, snapped = 0;
@@ -626,10 +746,10 @@ static void techTick(double dt)
 			if (e->mode == M_BROKEN) broken = 1;
 			if (e->serviceAsap) asap = 1;
 		}
-		if (snapped) callTech();
-		else if (broken) callTech();
-		else if (asap && chooseJob(0)) callTech();
-		else if (chooseJob(0)) callTech();
+		if (snapped) callTech("Linbrott \320 hissjouren larmas");
+		else if (broken) callTech("Hissjouren larmas");
+		else if (asap && chooseJob(0)) callTech("Best\212lld service");
+		else if (chooseJob(0)) callTech("Nattservice av slitna hissar");
 	}
 	if (!nc && DEF(S.techCallAt) && S.t >= S.techCallAt) { S.techCallAt = UNDEF; if (chooseJob(0)) spawnStaff(ROLL_HISSTEKNIKER, 0); }
 	if (S.techCall.finns && S.t >= S.techCall.until) S.techCall.finns = 0;
@@ -642,7 +762,11 @@ static void techTick(double dt)
 	if (DEF(S.extraAt) && S.t >= S.extraAt)
 	{
 		S.extraAt = UNDEF;
-		if (!S.fire.finns && queuedFaults(queued)) spawnStaff(ROLL_HISSTEKNIKER, 1);
+		if (!S.fire.finns && queuedFaults(queued))
+		{
+			Person *x = spawnStaff(ROLL_HISSTEKNIKER, 1);
+			if (x) logg(LOGG_ALERT, -1, x->id, "Extra tekniker {0} \212r p\214 plats \320 tar {1}", pnamn(x), hasJob(x) ? S.elevators[x->job].name : "k\232n");
+		}
 	}
 	for (i = 0; i < S.npeople; i++) if (techOnDuty(S.people[i])) workTick(S.people[i], dt);
 }
@@ -687,6 +811,14 @@ int crankDown(Person *t, int fire)
 		}
 		e->fault.crank.finns = 1; e->fault.crank.to = below != SAKNAS ? below : near; e->fault.crank.by = t->id;
 		e->fault.crank.open = 0; e->fault.crank.fire = (char)fire;
+		{
+			int to = e->fault.crank.to, i;
+			if (fire) pev(t, "Brandlarm! Vevar ner hiss {0} f\232r hand till {1} och sl\212pper ut de inst\212ngda f\232rst", e->name, vaning_et(to));
+			else pev(t, "N\214gon har panik i hiss {0} \320 vevar ner den f\232r hand till {1} och sl\212pper ut dem f\232rst", e->name, vaning_et(to));
+			if (fire) logg(LOGG_ALERT, e->id, t->id, "Brandlarm: {0} vevar ner {1} f\232r hand till {2} \320 {3} inst\212ngda sl\212pps ut", pnamn(t), e->name, vaning_et(to), taltext(e->npass));
+			else logg(LOGG_ALERT, e->id, t->id, "{0} vevar ner {1} f\232r hand till {2} \320 {3} inst\212ngda sl\212pps ut", pnamn(t), e->name, vaning_et(to), taltext(e->npass));
+			for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Teknikern vevar ner hissen f\232r hand \320 vi ska ut!");
+		}
 	}
 	return 1;
 }
@@ -710,9 +842,17 @@ static void crankTick(Hiss *e, double dt)
 		Person *p = e->passengers[i];
 		if (inFireZone(e->floor) || inFireZone(p->goal)) { p->evac = 1; p->evacFrom = p->goal; p->goal = evacFloor(p); p->leaving = 1; }
 	}
-	exitAll(e, e->floor);
-	e->fault.trapped = 0;
-	if (e->fault.crank.fire) incidentOver(INC_FAULT);
+	{
+		int n = e->npass;
+		double down = S.t - e->fault.t0;
+		exitAll(e, e->floor);
+		e->fault.trapped = 0;
+		logg(LOGG_ALERT, e->id, -1, "{0} nedvevad till {1} \320 {2} ute", e->name, vaning_et(e->floor), taltext(n));
+		if (e->fault.crank.fire)
+			incidentOverT(INC_FAULT, Tx("De inst\212ngda i {0} \212r ute", e->name), Tx("{0} satt fast mellan tv\214 v\214ningar i {1} s. N\212r brandlarmet gick vevade {2} ner korgen f\232r hand till {3} och sl\212ppte ut dem. Hissen lagas n\212r branden \212r sl\212ckt.",
+				taltext(n), taltext(jsround(down)), t ? t->name : "teknikern", vaning_et(e->floor)), -1, e->id);
+		else logg(LOGG_ALERT, e->id, -1, "{0} ute ur {1} \320 {2} lagar hissen nu", taltext(n), e->name, t ? t->name : "teknikern");
+	}
 	e->fault.crank.finns = 0;
 	if (t && t->state == P_OFFICE && t->timer > 0.3) t->timer = 0.3;
 	rerouteStranded();
@@ -739,9 +879,15 @@ int startStorm(void)
 	if (s_rng(VA_) < 0.35) strikeAt = S.t + len * s_rand(VA_, 0.35, 0.6);
 	S.storm.finns = 1; S.storm.t0 = S.t; S.storm.len = len; S.storm.peak = peak; S.storm.mode = SM_NONE; S.storm.faults = 0;
 	S.storm.strikeAt = strikeAt; S.storm.struck = UNDEF;
+	logg(LOGG_ALERT, -1, -1, "STORM! Vinden tar i \320 de h\232ga schakten och panoramahissen b\232rjar svaja");
 	return 1;
 }
-void setStormMode(int m) { if (S.storm.finns && S.storm.mode != m) S.storm.mode = m; }
+void setStormMode(int m)
+{
+	if (!S.storm.finns || S.storm.mode == m) return;
+	S.storm.mode = m;
+	logg(LOGG_ALERT, -1, -1, m == SM_SWAY ? "Svajl\212ge: de h\232ga hissarna k\232r l\214ngsamt, panoramahissen parkerar i entr\216n" : "Stormen: hissarna k\232r som vanligt i full fart");
+}
 
 void stormTick(double dt)
 {
@@ -758,6 +904,8 @@ void stormTick(double dt)
 		{
 			e->windLock = (char)lock;
 			if (lock && !e->npass && !e->ncarCalls) e->parkTarget = e->home;
+			if (lock) logg(LOGG_ALERT, e->id, -1, "{0} st\212ngs f\232r vinden \320 parkerar p\214 {1}", e->name, vaning_et(e->home));
+			else logg(LOGG_ALERT, e->id, -1, "{0} \232ppnar igen \320 vinden har mojnat", e->name);
 		}
 		if (e->windLock && e->mode == M_NORMAL && e->state == H_IDLE && !e->npass && !e->ncarCalls && jsround(e->pos) != e->home) e->parkTarget = e->home;
 		x = exposure(e);
@@ -765,16 +913,21 @@ void stormTick(double dt)
 			if (s_rng(VA_) < STORM_FAULT_K * x * (w - 0.4) * dt)
 			{
 				e->breakNext = 1; e->stormFault = 1; S.storm.faults++; S.stats.stormFaults++;
+				logg(LOGG_ALERT, e->id, -1, "Linorna i {0}s schakt sl\214r i stormen \320 vajerlarm, hissen g\214r s\232nder vid n\212sta stopp", e->name);
 			}
 	}
 	if (DEF(S.storm.strikeAt) && !(DEF(S.storm.struck) && S.storm.struck) && S.t >= S.storm.strikeAt)
 	{
 		S.storm.struck = S.t;
-		if (S.power) startOutage();   /* (orsaken: blixten – bara för efterspelets text) */
+		logg(LOGG_ALERT, -1, -1, "Blixten sl\214r ner i st\212llverket \320 str\232mmen g\214r!");
+		if (S.power) { startOutage(); S.outage.blixt = 1; }   /* (orsaken: blixten – bara för efterspelets text) */
 	}
 	if (S.t - S.storm.t0 >= S.storm.len)
 	{
-		incidentOver(INC_STORM);
+		logg(LOGG_ALERT, -1, -1, "Stormen har bedarrat{0}", S.storm.faults ? T_in(Tx(" \341 {0} vajerlarm", taltext(S.storm.faults))) : "");
+		incidentOverT(INC_STORM, Tx("Stormen har bedarrat"), Tx("{0}{1}{2}",
+			T_in(Tx("Stormen varade {0} s. {1}", taltext(jsround(S.storm.len)), S.storm.faults ? T_in(Tx("Linorna slog i schaktet och gav {0} vajerlarm.", taltext(S.storm.faults))) : "Inga vajerlarm.")),
+			S.storm.mode == SM_SWAY ? " Svajl\212get h\232ll de h\232ga hissarna lugna." : "", DEF(S.storm.struck) ? " Blixten slog ut str\232mmen mitt i ov\212dret." : ""), -1, -1);
 		for (k = 0; k < HISSAR; k++) S.elevators[k].windLock = 0;
 		S.storm.finns = 0;
 	}
