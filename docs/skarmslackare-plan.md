@@ -135,6 +135,16 @@ då, och nästa start gick bra, så orsaken är okänd. Det behöver provas någ
 | 6. G4:an | ½ dag |
 | **Summa** | **3–3½ dagar** |
 
+## Städning efter steg 6
+
+Beslut 2026-12-02: skärmsläckaren ligger kvar i tornet-os9, och städningen görs i en omgång när steg 3–6 är klara:
+
+- `prov/skarmslackare/` (`provcdev`, `skarmprov`) tas bort. Resultaten står i `docs/egen-skarmslackare.md` och koden
+  finns kvar i historiken.
+- De tre dokumenten (`skarmslackare.md`, `egen-skarmslackare.md` och den här planen) slås ihop till ett: vad
+  skärmsläckaren är, hur den installeras och hur den är byggd, och ett kort avsnitt om vad som valdes bort och varför.
+- Filerna samlas eventuellt i `src/mac/skarmslackare/` (`vila`, `vakt`, `vaktpanel`, `vaktprefs`).
+
 ## Senare
 
 Om skärmsläckaren någon gång ska visa annat än Tornet kan vakten låta användaren välja programmet i panelen, eller
