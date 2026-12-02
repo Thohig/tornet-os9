@@ -11,6 +11,13 @@
 cmake_minimum_required(VERSION 3.10)
 # Versionen finns bara här: den hamnar i 'vers'-resursen och i filnamnen från tools/paketera.sh.
 project(Tornet VERSION 0.9 LANGUAGES C)
+# Utgåvorna mellan två versioner får en bokstav: 0.9a, 0.9b … (cmake .. -DTORNET_BOKSTAV=a). Release-flödet
+# (.github/workflows/release.yml) väljer nästa bokstav själv ur taggarna.
+set(TORNET_BOKSTAV "" CACHE STRING "bokstaven efter versionen, till exempel a i 0.9a")
+if(NOT TORNET_BOKSTAV MATCHES "^[a-z]?$")
+    message(FATAL_ERROR "TORNET_BOKSTAV ska vara en bokstav a–z eller tom, inte ${TORNET_BOKSTAV}")
+endif()
+set(TORNET_VERSION ${PROJECT_VERSION}${TORNET_BOKSTAV})
 
 include_directories(src)
 
@@ -23,6 +30,12 @@ set(VERS_MINOR ${PROJECT_VERSION_MINOR})
 set(VERS_PATCH 0)
 if(PROJECT_VERSION_PATCH)
     set(VERS_PATCH ${PROJECT_VERSION_PATCH})
+endif()
+# Bokstaven blir 'vers':s nonRelRev (a = 1, b = 2 …), så att Findern kan jämföra två utgåvor.
+set(VERS_BOKSTAV 0)
+if(TORNET_BOKSTAV)
+    string(FIND "abcdefghijklmnopqrstuvwxyz" ${TORNET_BOKSTAV} VERS_BOKSTAV)
+    math(EXPR VERS_BOKSTAV "${VERS_BOKSTAV} + 1")
 endif()
 configure_file(src/mac/version.r.in ${CMAKE_BINARY_DIR}/version.r @ONLY)
 

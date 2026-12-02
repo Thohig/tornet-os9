@@ -88,18 +88,19 @@ cmake --build .
 Programmet skriver sin logg till `Tornet log` i Preferences. Hur det provas under utvecklingen står i
 `docs/utveckla.md`.
 
-Paketet för en release (`.bin` och `.hqx` med versionen i namnet, i `dist/`) görs ur bygget.
-Versionen står bara i `project()` i `CMakeLists.txt` och hamnar både i filnamnen och i programmets
-`vers`-resurs (Visa info i Findern):
+En utgåva släpps med ett kommando, från `main` när allt är committat och pushat:
 
 ```bash
-cmake --build build && tools/paketera.sh
+tools/slapp.sh --prova     # bygg och paketera i dist/<version>/, utan tagg och release
+tools/slapp.sh             # dessutom tagg och release på GitHub, efter en fråga
 ```
 
-Skriptet kontrollerar att BinHex-filen innehåller samma program som `build/Tornet.bin`, med
-`hasBundle` satt så att ikonen syns. Är skärmsläckaren byggd (`TornetVakt`, `TornetVila`, `TornetVaktPanel`) gör
-det också dess diskett och BinHex-filer, med de svenska namnen. `docs/release-flode.yml` är ett förslag till GitHub Actions som gör
-samma sak när en tagg pushas.
+Versionen står bara i `project()` i `CMakeLists.txt`. Mellan två versioner får utgåvorna en bokstav, 0.9a, 0.9b och
+så vidare: skriptet tar nästa bokstav efter den högsta taggen, och när `project()` höjs till 1.0 blir nästa utgåva
+1.0. Versionen hamnar i filnamnen och i programmets `vers`-resurs (Visa info i Findern). Skriptet kontrollerar
+kärnans kontrollsummor, bygger i `build-release/` och skriver releasetexten med ändringarna sedan förra taggen
+(`dist/<version>/release.md`, som går att redigera före svaret). Paketeringen sköts av `tools/paketera.sh`, som också
+går att köra för sig efter `cmake --build build`.
 
 Ritkoden (`src/rita.c`, `src/rita_liv.c`) och kärnan (`src/karna`) är ren C utan Toolbox och går att prova på
 macOS. `tools/stillbild.c` skriver huset till en bild och `tools/ogonblick.c` ett ögonblick ur dygnet med korgar och

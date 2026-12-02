@@ -6,7 +6,7 @@
 #   dist/Tornet-<version>.bin   MacBinary, som bygget gör den (med hasBundle)
 #   dist/Tornet-<version>.hqx   BinHex 4.0, ren text som tål allt (tools/binhex.py)
 #
-# Utan argument tas versionen från project() i CMakeLists.txt, samma som i 'vers'-resursen.
+# Utan argument tas versionen från project() i CMakeLists.txt och bokstaven från bygget, samma som i 'vers'-resursen.
 # Spelet får ingen skivavbild: Disk Copy 4.2-formatet, det enda som Disk Copy 6.3 i Mac OS 9 monterar av det vi
 # kan göra här, rymmer högst 1440 kB, och Tornet är större. StuffIt Expander följer med Mac OS 9.2.
 # Skärmsläckaren (längst ned) får plats och får en skiva: den samlar fyra filer.
@@ -18,7 +18,9 @@ UT=${UT:-$ROT/dist}
 RETRO68=${RETRO68:-$HOME/git/Retro68-build/toolchain}
 PATH=$RETRO68/bin:$PATH
 
-VERSION=${1:-$(sed -n 's/^project(Tornet VERSION \([0-9.]*\).*/\1/p' "$ROT/CMakeLists.txt")}
+# Versionen: project() i CMakeLists.txt och bokstaven (TORNET_BOKSTAV) som bygget gjordes med, samma som i 'vers'.
+BOKSTAV=$(sed -n 's/^TORNET_BOKSTAV:STRING=//p' "$BYGGE/CMakeCache.txt" 2>/dev/null || true)
+VERSION=${1:-$(sed -n 's/^project(Tornet VERSION \([0-9.]*\).*/\1/p' "$ROT/CMakeLists.txt")$BOKSTAV}
 [ -n "$VERSION" ] || { echo "hittar ingen version i CMakeLists.txt" >&2; exit 1; }
 NAMN=Tornet-$VERSION
 BIN=$BYGGE/Tornet.bin
@@ -27,6 +29,8 @@ BIN=$BYGGE/Tornet.bin
 for v in hformat hcopy humount; do   # (skärmsläckarens skiva)
     command -v $v >/dev/null || { echo "saknar $v (hfsutils i Retro68, RETRO68=$RETRO68)" >&2; exit 1; }
 done
+
+command -v shasum >/dev/null && SHA256="shasum -a 256" || SHA256=sha256sum
 
 mkdir -p "$UT"
 rm -f "$UT/$NAMN.dsk"   # (från förr, då spelet fick plats på en skiva)
@@ -52,7 +56,7 @@ PY
 
 cd "$UT"
 ls -l "$NAMN.bin" "$NAMN.hqx"
-shasum -a 256 "$NAMN.bin" "$NAMN.hqx" > "$NAMN.sha256"
+$SHA256 "$NAMN.bin" "$NAMN.hqx" > "$NAMN.sha256"
 
 # ------------------------------------------------------------------
 # Skärmsläckaren (docs/skarmslackare.md): de tre programmen och en Läs mig på en egen diskett, och varje
@@ -104,4 +108,4 @@ python3 "$ROT/tools/diskcopy42.py" "$TMP2/ra.dsk" "$UT/$SNAMN.dsk" "Tornet skär
 
 cd "$UT"
 ls -l "$SNAMN.dsk" "Tornet-vakt-$VERSION.hqx" "Tornet-vila-$VERSION.hqx" "Tornet-skarmslackare-panel-$VERSION.hqx"
-shasum -a 256 "$SNAMN.dsk" "Tornet-vakt-$VERSION.hqx" "Tornet-vila-$VERSION.hqx" "Tornet-skarmslackare-panel-$VERSION.hqx" > "$SNAMN.sha256"
+$SHA256 "$SNAMN.dsk" "Tornet-vakt-$VERSION.hqx" "Tornet-vila-$VERSION.hqx" "Tornet-skarmslackare-panel-$VERSION.hqx" > "$SNAMN.sha256"
