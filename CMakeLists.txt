@@ -67,6 +67,7 @@ add_application(TornetVila
     src/rita_inc.c
     src/rita_text.c
     src/regi.c
+    src/beskriv.c
     ${KARNA}
     src/mac/skarmslackare/vila.r
     CREATOR "TrnV"
