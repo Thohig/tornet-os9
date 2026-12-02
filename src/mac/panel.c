@@ -1542,6 +1542,7 @@ static void foljPerson(const PanelLage *L, Person *p)
 			if (buttonsMode() && !p->vip)
 			{
 				if (p->fixAt) strcat(buf, oversatt(" \341 tryckte fel knapp"));
+				else if (p->bank != SAKNAS && p->bank && hallLit(p->bank, p->floor, p->dir)) { Text l = Tx(" \341 knappen {0} lyser", pilt(p->dir)); strcat(buf, T_str(&l)); }
 				logik = e ? Tx("Styrsystemet ser bara {0} p\214 {1} \320 inte vart hen ska.{2}", pilt(p->dir), vaning_et(p->floor), T_in(Tx(" {0} tar anropet (~{1}s)", e->name, taltext(jsround(eta(e, p->floor, p->dir))))))
 					: Tx("Styrsystemet ser bara {0} p\214 {1} \320 inte vart hen ska.{2}", pilt(p->dir), vaning_et(p->floor), "");
 			}

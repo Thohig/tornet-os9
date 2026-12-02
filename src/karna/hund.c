@@ -102,6 +102,11 @@ int startDog(void)
 	dog->kg = owner && owner->cargo.kind ? owner->cargo.kg : 8;
 	dog->fit = 0; dog->speedMul = 1.7; dog->depth = -1; dog->patience = 999; dog->space = 9; dog->polite = 0;
 	dog->role = ROLL_HUND; dog->dog = 1;
+	{
+		static char titel[TEXT_VARDE];   /* (en hund i taget) */
+		if (owner) { strncpy(titel, T_in(Tx("Pudel \320 {0}s", owner->name)), sizeof(titel) - 1); titel[sizeof(titel) - 1] = 0; }
+		dog->title = owner ? titel : "Pudel fr\214n kenneln p\214 Vovve Spa";
+	}
 	dog->task = SNIFF[0];
 	chaser = owner;
 	if (owner)
@@ -121,7 +126,7 @@ int startDog(void)
 	else
 	{
 		chaser = makePerson(SORT_STAFF, SPA, 420, 0);
-		chaser->role = ROLL_HUNDFRISOR; chaser->chase = 1; chaser->exitFloor = V_LOBBY;
+		chaser->role = ROLL_HUNDFRISOR; chaser->chase = 1; chaser->title = "Hundfris\232r p\214 Vovve Spa"; chaser->exitFloor = V_LOBBY;
 		chaser->state = P_OFFICE; chaser->timer = 0.5;
 		folk_egen(chaser, 420, PLATS_STAND, -1, SYNS_HALL);
 		folk_desc(chaser, T_in(Tx("Ropar p\214 {0}", DOG_NAMES[namn])));
