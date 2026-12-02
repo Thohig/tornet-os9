@@ -53,7 +53,7 @@ void logg_tom(void);
 extern long logg_nr;
 
 /* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning; kind = INC_* eller NOTIS_* */
-enum { NOTIS_DAG = 100, NOTIS_INFO };
+enum { NOTIS_DAG = 100, NOTIS_INFO, NOTIS_FLYTT, NOTIS_AMBULANS };   /* (de två sista: bara dygnets händelser) */
 #define NOTIS_MAX 8
 typedef struct { long id; int kind; Text title, text; double t0; int floor, car; char stangd; } Notis;
 void notis(int kind, Text title, Text text, int floor, int car);

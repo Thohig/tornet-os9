@@ -720,7 +720,7 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_LJUD) byt_ljud(!ljud_paslaget, musik_paslagen);
 	else if (k->handling == PK_MUSIK) byt_ljud(ljud_paslaget || !musik_paslagen, !musik_paslagen);
 	else if (k->handling == PK_NOTIS) { if (k->arg < 0) panel_notis_oppna(-(long)k->arg); else notis_stang(k->arg); }
-	else if (k->handling == PK_GARDAGEN) panel_stang_gardagen();
+	else if (k->handling == PK_GARDAGEN) panel_gardagen_knapp(k->arg);
 	else if (k->handling == PK_KORT_VIK) panel_kort_oppna(k->nyckel);
 	else if (k->handling == PK_VY) panel_vy(k->arg);
 	else if (k->handling == PK_FILTER) panel_filter(k->arg);

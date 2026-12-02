@@ -17,7 +17,7 @@ int panel_init(short hojd);
 void panel_rita(WindowPtr win, const PanelLage *L);
 const Knapp *panel_klick(Point p);    /* knappen under p, eller 0 */
 void panel_gardagen(void);            /* dygnet är slut: spara siffrorna och händelserna till sammanfattningen */
-void panel_stang_gardagen(void);
+void panel_gardagen_knapp(int arg);   /* 0 = stäng, 1 = besluten, 2 = alla siffror */
 void panel_visa_gardagen(void);
 void panel_vy(int v);                /* öppna eller stäng en vy (Register, Logg, Inställningar, Resultat) */
 void panel_filter(int f);

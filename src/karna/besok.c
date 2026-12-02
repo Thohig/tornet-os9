@@ -378,7 +378,7 @@ static void moveTick(double dt)
 		S.stats.moves++;
 		{
 			const char *sec = taltext(jsround(S.t - M.t0));
-			dag_handelse(NOTIS_INFO, Tx("Flytten fr\214n {0} \212r klar", vaning_et(M.floor)), Tx("{0} flyttade: {1} lass p\214 {2} s{3}{4}{5}.", moveWho(), taltext(M.loads), sec,
+			dag_handelse(NOTIS_FLYTT, Tx("Flytten fr\214n {0} \212r klar", vaning_et(M.floor)), Tx("{0} flyttade: {1} lass p\214 {2} s{3}{4}{5}.", moveWho(), taltext(M.loads), sec,
 				M.broken ? T_in(Tx(", {0} tappade", taltext(M.broken))) : "", !M.blankets && M.scratches ? T_in(Tx(", {0} repor utan filtar", taltext(M.scratches))) : "",
 				M.pivots ? T_in(Tx(", {0} {1} fick v\212ndas i d\232rren", taltext(M.pivots), M.pivots == 1 ? "m\232bel" : "m\232bler")) : ""));
 			logg(LOGG_ALERT, V ? V->id : -1, -1, "Flytten fr\214n {0} \212r klar \320 {1} lass p\214 {2} s{3} \341 {4} g\214r i vanlig trafik igen", vaning_et(M.floor), taltext(M.loads), sec,
@@ -646,7 +646,7 @@ static void medicTick(void)
 		S.stats.medicSec += S.t - A.t0;
 		{
 			const char *sec = taltext(jsround(S.t - A.t0));
-			dag_handelse(NOTIS_INFO, Tx("Ambulansen har k\232rt"), Tx("{0} \320 {1} s fr\214n larm till avf\212rd.", A.taken ? T_in(Tx("{0} f\232rdes till sjukhuset", A.pname)) : "Ambulansen \214kte tom", sec));
+			dag_handelse(NOTIS_AMBULANS, Tx("Ambulansen har k\232rt"), Tx("{0} \320 {1} s fr\214n larm till avf\212rd.", A.taken ? T_in(Tx("{0} f\232rdes till sjukhuset", A.pname)) : "Ambulansen \214kte tom", sec));
 			logg(LOGG_ALERT, -1, -1, "Ambulansen k\232r iv\212g{0} \320 {1} s fr\214n larm till avf\212rd", A.taken ? T_in(Tx(" med {0}", A.pname)) : "", sec);
 		}
 	}

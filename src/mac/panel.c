@@ -725,7 +725,15 @@ static void statrad(const char *namn, const char *v)
 }
 static const char *betyg(double avg, const char **msg);
 static const char *sakerhet(const Siffror *st);
-static struct { int finns, visas; long day; Siffror st; int nh; Handelse h[HANDELSE_MAX]; } gar;
+/* gårdagen (saveDay i summary.js): de två senaste dygnens ögonblicksbilder, för sammanfattningen och jämförelsen */
+typedef struct { double h; Text text, skal; char vem[16]; } GarBeslut;
+typedef struct
+{
+	long day; Siffror st; int nh; Handelse h[HANDELSE_MAX]; int strategy; long temp; const char *worst; long wpct;
+	int nb, mine; GarBeslut b[BESLUT_MAX];
+} Dygn;
+static struct { int finns, visas, beslut, alla; Dygn d[2]; } gar;   /* d[0] = gårdagen, d[1] = dagen innan */
+static const Dygn *gar_innan(void) { return gar.finns > 1 && gar.d[1].day == gar.d[0].day - 1 ? &gar.d[1] : 0; }
 static void resultatvyn(void)
 {
 	const Siffror *st = &S.stats;
@@ -797,7 +805,7 @@ static void resultatvyn(void)
 	}
 	if (gar.finns && y < ph - 20)
 	{
-		Text t = Tx("Dag {0} i sammanfattning", taltext(gar.day));
+		Text t = Tx("Dag {0} i sammanfattning", taltext(gar.d[0].day));
 		const char *s = T_str(&t);
 		knapp(KANT + 4, bredd(s, (int)strlen(s)) + 10, s, PK_GARDAGEN_VISA, 0, 0);
 		y += 17;
@@ -1505,15 +1513,40 @@ static void forvarning(void)
 	(void)y0;
 }
 
-/* ---------- gårdagen (summary.js): dygnets betyg, siffror och händelser ---------- */
+/* ---------- gårdagen (summary.js): betyget, dygnets händelser, nyckeltalen mot dagen innan och besluten ---------- */
+static double dagStart;   /* (S.t när dygnet började: besluten som togs efter det hör till dygnet) */
 void panel_gardagen(void)
 {
-	int i;
+	Dygn *d;
 	const Handelse *h;
-	gar.finns = 1; gar.visas = 1; gar.day = S.day; gar.st = S.stats; gar.nh = 0;
-	for (i = 0; (h = handelse_rad(i)) != 0 && gar.nh < HANDELSE_MAX; i++) gar.h[gar.nh++] = *h;
+	const Beslut *b;
+	int i, w = 0;
+	if (gar.finns) gar.d[1] = gar.d[0];
+	d = &gar.d[0];
+	gar.finns = gar.finns ? 2 : 1; gar.visas = 1; gar.beslut = 0; gar.alla = 0;
+	d->day = S.day; d->st = S.stats; d->nh = 0; d->strategy = S.strategy; d->temp = (long)jsround(S.weatherTemp);
+	for (i = 0; (h = handelse_rad(i)) != 0 && d->nh < HANDELSE_MAX; i++) d->h[d->nh++] = *h;
+	for (i = 1; i < HISSAR; i++) if (S.elevators[i].wear > S.elevators[w].wear) w = i;
+	d->worst = S.elevators[w].name; d->wpct = (long)jsround(S.elevators[w].wear * 100);
+	if (dagStart > S.t) dagStart = 0;
+	for (i = 0; beslut_rad(i) != 0; i++) ;
+	d->nb = 0; d->mine = 0;
+	for (i--; i >= 0; i--)
+	{
+		b = beslut_rad(i);
+		if (b->info || b->t < dagStart || d->nb == BESLUT_MAX) continue;
+		d->b[d->nb].h = b->h; d->b[d->nb].text = b->text; d->b[d->nb].skal = b->skal; strcpy(d->b[d->nb].vem, b->vem);
+		if (!strcmp(b->vem, "Du")) d->mine++;
+		d->nb++;
+	}
+	dagStart = S.t;
 }
-void panel_stang_gardagen(void) { gar.visas = 0; }
+void panel_gardagen_knapp(int arg)
+{
+	if (arg == 0) gar.visas = 0;
+	else if (arg == 1) { gar.beslut = !gar.beslut; gar.alla = 0; }
+	else { gar.alla = !gar.alla; gar.beslut = 0; }
+}
 void panel_visa_gardagen(void) { if (gar.finns) gar.visas = 1; }
 static const char *betyg(double avg, const char **msg)
 {
@@ -1528,38 +1561,173 @@ static const char *sakerhet(const Siffror *st)
 	double pen = st->smoked * 3 + st->trappedSec / 15;
 	return pen < 4 ? "A" : pen < 12 ? "B" : pen < 25 ? "C" : pen < 45 ? "D" : "F";
 }
+/* vilket håll som är bättre (better i STATS): 1 = mer, -1 = mindre, 0 = ingen bedömning */
+static const signed char BATTRE[NSTAT] = {
+	1, -1, -1, -1, -1, -1, 0, 0, -1, 0, 0, 0, 0, 0, -1, 0, -1, 0,
+	-1, 0, 1, -1, -1, -1, 0, 0, 0, -1, -1, 0, 0,
+	-1, -1, 0, -1, 0, 0, -1, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static void statvarde(int i, double x, int enhet, char *v, int n)
+{
+	if (STATS[i].fmt == 0 || (!enhet && STATS[i].fmt == 1)) snprintf(v, n, "%ld", (long)jsround(x));
+	else if (STATS[i].fmt == 1) snprintf(v, n, "%ld s", (long)jsround(x));
+	else if (STATS[i].fmt == 2) snprintf(v, n, enhet ? "%s s" : "%s", taltext1(x));
+	else snprintf(v, n, enhet ? "%s kWh" : "%s", taltext1(x));
+}
+/* en rad med siffran och pilen mot dagen innan (delta i summary.js; Mac Roman har inga pilar: + och –) */
+static void jamfor_rad(int i, const Siffror *st, const Siffror *pst)
+{
+	double a = statv(i, st);
+	char v[32], dl[32];
+	unsigned long dc = 0x606060;
+	statvarde(i, a, 1, v, sizeof(v));
+	dl[0] = 0;
+	if (pst)
+	{
+		double diff = a - statv(i, pst);
+		if (fabs(diff) < (STATS[i].fmt >= 2 ? 0.05 : 0.5)) strcpy(dl, "\2610");
+		else
+		{
+			char m[24];
+			statvarde(i, fabs(diff), 0, m, sizeof(m));
+			snprintf(dl, sizeof(dl), "%s%s", diff > 0 ? "+" : "\320", m);
+			if (BATTRE[i]) dc = (diff > 0 ? 1 : -1) == BATTRE[i] ? 0x1e7a2a : 0xc81e3a;
+		}
+	}
+	skriv(KANT + 8, y + RAD - 2, oversatt(STATS[i].namn), 0x000000);
+	TextFace(bold);
+	skriv(PANEL_B - KANT - 40 - bredd(v, (int)strlen(v)), y + RAD - 2, v, 0x000000);
+	TextFace(normal);
+	if (dl[0]) skriv(PANEL_B - KANT - 6 - bredd(dl, (int)strlen(dl)), y + RAD - 2, dl, dc);
+	y += RAD;
+}
+/* stamgästernas rad: de två mest anmärkningsvärda (funLine) */
+static void stamgastrad(const Siffror *st)
+{
+	int i, k, val[2] = { -1, -1 };
+	char rad[300];
+	for (k = 0; k < 2; k++)
+		for (i = 39; i <= 43; i++)
+			if (statv(i, st) > 0 && i != val[0] && (val[k] < 0 || statv(i, st) > statv(val[k], st))) val[k] = i;
+	if (val[0] < 0) return;
+	strcpy(rad, "* ");
+	for (k = 0; k < 2 && val[k] >= 0; k++)
+	{
+		long n = (long)jsround(statv(val[k], st));
+		const char *ggr = n == 1 ? "g\214ng" : "g\214nger";
+		Text t;
+		switch (val[k])
+		{
+		case 39: t = Tx("Gunnar gn\212llde {0} {1}", taltext(n), ggr); break;
+		case 40: t = Tx("Kurt drack {0} {1} kaffe", taltext(n), n == 1 ? "kopp" : "koppar"); break;
+		case 41: t = Tx("Majken pratade {0} {1} i hissen", taltext(n), ggr); break;
+		case 42: t = Tx("{0} h\232ll upp d\232rren \214t n\214gon", taltext(n)); break;
+		default: t = Tx("{0} tryckte ot\214ligt p\214 ST\200NG", taltext(n)); break;
+		}
+		if (k) strncat(rad, ", ", sizeof(rad) - strlen(rad) - 1);
+		strncat(rad, T_str(&t), sizeof(rad) - strlen(rad) - 1);
+	}
+	strncat(rad, ".", sizeof(rad) - strlen(rad) - 1);
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x6a4a00);
+}
+static void gruppnamn(const char *s)
+{
+	TextFace(italic); skriv(KANT + 4, y + RAD, s, 0x2a3f7a); TextFace(normal); y += RAD + 1;
+}
 static void gardagen(void)
 {
-	const Siffror *st = &gar.st;
+	static const char *const STRATNAMN[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
+	const Dygn *D = &gar.d[0], *P;
+	const Siffror *st = &D->st, *pst;
 	double avg = st->waitN ? st->waitSum / st->waitN : 0;
 	const char *msg, *b = betyg(avg, &msg), *s;
-	char rad[400];
-	short y0 = y, w;
-	int i;
+	char rad[600], snitt[16];
+	short y0 = y, w, kx0;
+	int i, busy = 0, g;
 	if (!gar.finns || !gar.visas) return;
+	P = gar_innan(); pst = P ? &P->st : 0;
 	{
-		Text t = Tx("Dag {0}", taltext(gar.day));
+		Text t = Tx("Dag {0}", taltext(D->day));
 		snprintf(rad, sizeof(rad), "%s \341 %s", oversatt("G\214rdagen"), T_str(&t));
 	}
 	titel(rad, 0x000080);
-	TextFace(bold);
-	snprintf(rad, sizeof(rad), "%s  %s", b, oversatt(msg));
-	TextFace(normal);
-	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
-	snprintf(rad, sizeof(rad), "%s %ld \341 %s %.1f s \341 %s %ld s", oversatt("Resor klara"), st->served, oversatt("Snittv\212ntan"), avg,
-		oversatt("L\212ngsta v\212ntan"), (long)jsround(st->waitMax));
-	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+	/* betyget och rubrikmeningen (headline) */
+	TextSize(18); TextFace(bold);
+	skriv(KANT + 6, y + 19, st->waitN ? b : "\320", 0x000080);
+	TextSize(9); TextFace(normal);
 	{
-		Text sak = Tx("\341 S\212kerhet: {0}", sakerhet(st));
-		snprintf(rad, sizeof(rad), "%s %.1f kWh \341 %s %ld \341 %s %ld %s", oversatt("Energi "), st->energy, oversatt("Hissfel "), st->faults,
-			oversatt("Incidenter"), st->incidents, T_str(&sak));
+		Text t = Tx("s\212kerhet {0}", sakerhet(st));
+		skriv(KANT + 24, y + 19, T_str(&t), 0x404040);
 	}
-	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x404040);
-	for (i = 0; i < gar.nh && y < ph - 60; i++)
+	y += 22;
+	for (i = 0; i < D->nh; i++) if (D->h[i].kind != NOTIS_FLYTT && D->h[i].kind != NOTIS_AMBULANS) busy++;
+	if (st->incidents > busy) busy = (int)st->incidents;
 	{
-		snprintf(rad, sizeof(rad), "%s %s", klocka(gar.h[i].h), T_str(&gar.h[i].title));
-		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x2a3f7a);
+		const char *kind = busy == 0 ? "Lugnt dygn" : busy <= 2 ? "H\212ndelserikt dygn" : "Kaosdygn";
+		Text t;
+		sprintf(snitt, "%.1f", avg);
+		if (!st->incidents) t = Tx("{0} \320 {1} resor med snittv\212ntan {2} s.", kind, taltext(st->served), snitt);
+		else if (st->incidents == 1) t = Tx("{0} \320 {1} resor med snittv\212ntan {2} s, 1 incident.", kind, taltext(st->served), snitt);
+		else t = Tx("{0} \320 {1} resor med snittv\212ntan {2} s, {3} incidenter.", kind, taltext(st->served), snitt, taltext(st->incidents));
+		TextFace(bold); stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t), 0x000000);
+		TextFace(italic); stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(msg), 0x404040); TextFace(normal);
 	}
+	/* dygnets händelser och hur de slutade (när besluten eller alla siffror är utfällda får de platsen i stället) */
+	if (!gar.beslut && !gar.alla)
+	{
+		gruppnamn(oversatt("Dagens h\212ndelser"));
+		if (!D->nh) stycke(KANT + 8, PANEL_B - 2 * KANT - 12, oversatt("Inga incidenter \320 huset sk\232tte sig sj\212lvt."), 0x1e7a2a);
+		for (i = 0; i < D->nh && y < ph - 60; i++)
+		{
+			snprintf(rad, sizeof(rad), "%s %s", klocka(D->h[i].h), T_str(&D->h[i].title));
+			TextFace(bold); stycke(KANT + 8, PANEL_B - 2 * KANT - 12, rad, 0x000000); TextFace(normal);
+			if (D->h[i].text.mall) stycke(KANT + 14, PANEL_B - 2 * KANT - 18, T_str(&D->h[i].text), 0x404040);
+		}
+		/* nyckeltalen med pilar mot dagen innan */
+		if (P) { Text t = Tx("mot dag {0}", taltext(P->day)); snprintf(rad, sizeof(rad), " %s", T_str(&t)); } else rad[0] = 0;
+		{ Text t = Tx("Nyckeltal{0}", rad); gruppnamn(T_str(&t)); }
+		for (i = 0; i < NSTAT && y < ph - 40; i++)
+			if (STATS[i].w >= 3 || (STATS[i].w == 2 && statv(i, st) > 0)) jamfor_rad(i, st, pst);
+		stamgastrad(st);
+		{
+			Text t = Tx("{0} \341 {1} \241C \341 mest sliten {2} {3} %", oversatt_bild(STRATNAMN[D->strategy >= 0 && D->strategy < 6 ? D->strategy : 0]),
+				taltext(D->temp), D->worst, taltext(D->wpct));
+			stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t), 0x606060);
+		}
+	}
+	/* besluten och alla siffror, infällda */
+	knapprad_borja(); kx0 = kx;
+	if (D->nb)
+	{
+		Text t = Tx("Beslut: {0} av driftchefen{1}", taltext(D->nb - D->mine), D->mine ? T_in(Tx(", {0} av dig", taltext(D->mine))) : "");
+		s = T_str(&t); w = bredd(s, (int)strlen(s)) + 10;
+		knapp(kx, w, s, PK_GARDAGEN, 1, gar.beslut); kx += w + 3;
+	}
+	s = oversatt("Alla siffror"); w = bredd(s, (int)strlen(s)) + 10;
+	if (kx + w > PANEL_B - KANT - 4) { y += 16; kx = kx0; }
+	knapp(kx, w, s, PK_GARDAGEN, 2, gar.alla); kx += w + 3;
+	knapprad_slut();
+	if (gar.beslut)
+		for (i = 0; i < D->nb && y < ph - 40; i++)
+		{
+			const char *why = D->b[i].skal.mall ? T_str(&D->b[i].skal) : "";
+			char tx[300];
+			strncpy(tx, T_str(&D->b[i].text), sizeof(tx) - 1); tx[sizeof(tx) - 1] = 0;
+			if (why[0]) snprintf(rad, sizeof(rad), "%s %s: %s \320 %s", klocka(D->b[i].h), D->b[i].vem, tx, why);
+			else snprintf(rad, sizeof(rad), "%s %s: %s", klocka(D->b[i].h), D->b[i].vem, tx);
+			stycke(KANT + 8, PANEL_B - 2 * KANT - 12, rad, 0x2a3f7a);
+		}
+	if (gar.alla)
+		for (g = 0; g < 5 && y < ph - 40; g++)
+		{
+			int forsta = 1;
+			for (i = 0; i < NSTAT && y < ph - 40; i++)
+			{
+				if (STATS[i].g != g || (STATS[i].w < 3 && statv(i, st) <= 0.04)) continue;
+				if (forsta) { gruppnamn(oversatt(GRUPPER[g])); forsta = 0; }
+				jamfor_rad(i, st, pst);
+			}
+		}
 	s = oversatt("St\212ng");
 	w = bredd(s, (int)strlen(s)) + 10;
 	knapp(KANT + 4, w, s, PK_GARDAGEN, 0, 0);
