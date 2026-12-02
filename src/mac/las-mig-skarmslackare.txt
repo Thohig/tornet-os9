@@ -1,0 +1,33 @@
+Tornet skärmsläckare
+
+Tornet visar skyskrapan på hela skärmen när datorn har stått orörd en stund. Regissören klipper mellan det som händer i huset. Flytta musen eller tryck på en tangent, så försvinner den.
+
+Kräver Mac OS 9.2.1 eller 9.2.2 på en PowerPC-Mac och 8 MB ledigt minne när skärmsläckaren är igång.
+
+
+Installera
+
+1. Kopiera de tre programmen till hårddisken.
+
+2. Dra "Tornet vakt" och "Tornet skärmsläckare" till Systemmappen (den stängda mappikonen). Mac OS frågar om de ska läggas där de hör hemma: svara OK. "Tornet vakt" ska hamna i Tillägg och "Tornet skärmsläckare" i Kontrollpaneler. Hamnar "Tornet skärmsläckare" någon annanstans, dra den till Kontrollpaneler.
+
+3. "Tornet vila" kan ligga var som helst på hårddisken, till exempel i Program.
+
+4. Starta om datorn. Eller öppna Kontrollpaneler > Tornet skärmsläckare och klicka på "Starta vakten".
+
+
+Inställningar
+
+Öppna Kontrollpaneler > Tornet skärmsläckare:
+
+- Starta Tornet efter: hur länge datorn ska stå orörd.
+- Heta hörn: lägg musen i ett hörn med "Starta nu" så startar Tornet genast. I ett hörn med "Aldrig" startar den inte.
+- Dimning: gör skärmen mörkare innan Tornet startar, eller i stället för Tornet. Dimningen fungerar inte i alla emulatorer.
+- Prova: startar Tornet direkt.
+
+Ändringar gäller direkt. Skärmsläckaren startar inte när ett spel eller en film visas i helskärm, eller när QuickTime Player är öppen.
+
+
+Ta bort
+
+Ta bort "Tornet vakt" ur Tillägg, "Tornet skärmsläckare" ur Kontrollpaneler, "Tornet vila" och "Tornet vakt prefs" ur Preferences. Starta om datorn.

@@ -60,6 +60,33 @@ Byt namn till `.dsk` innan den förs över, eller ta `.hqx` i stället.
 Ikonen syns inte? Findern bygger då om skrivbordsdatabasen om du håller ned Kommando och Alternativ
 när Macen startar.
 
+## Som skärmsläckare
+
+Tornet kan visa skyskrapan på hela skärmen när datorn har stått orörd en stund, med regissören som klipper mellan
+det som händer i huset. Flytta musen eller tryck på en tangent, så försvinner den. Mac OS 9 har ingen egen
+skärmsläckare, så den består av tre små program:
+
+| Program | Vad | Var det ska ligga |
+|---|---|---|
+| **Tornet vakt** | märker när datorn står orörd och startar Tornet vila (några hundra kB) | Systemmappen: Tillägg |
+| **Tornet skärmsläckare** | inställningarna: väntetid, heta hörn och dimning | Systemmappen: Kontrollpaneler |
+| **Tornet vila** | Tornet på hela skärmen, utan panel (8 MB när den visas) | var som helst |
+
+Under Releases finns de på en egen diskett, `Tornet-skarmslackare-<version>.dsk`, och som BinHex-filer
+(`Tornet-vakt-`, `Tornet-skarmslackare-panel-` och `Tornet-vila-<version>.hqx`). Disketten har en *Läs mig*.
+
+1. Dra **Tornet vakt** och **Tornet skärmsläckare** till Systemmappen (den stängda mappikonen) och svara OK när
+   Mac OS frågar om de ska läggas där de hör hemma. Hamnar *Tornet skärmsläckare* inte i Kontrollpaneler, dra
+   den dit.
+2. Lägg **Tornet vila** var som helst på hårddisken.
+3. Starta om. Eller öppna *Kontrollpaneler > Tornet skärmsläckare* och klicka på *Starta vakten*: vakten går
+   inte att starta med dubbelklick, eftersom den är ett tillägg.
+4. Ställ in tiden och hörnen i kontrollpanelen. Ändringar gäller direkt.
+
+Skärmsläckaren startar inte när ett spel eller en film visas i helskärm, eller när QuickTime Player är öppen.
+Dimningen fungerar inte i UTM. Ta bort den genom att ta bort de tre programmen och *Tornet vakt prefs* i
+Preferences, och starta om. Hur den är byggd står i `docs/skarmslackare-plan.md`.
+
 ## Bygga och prova
 
 Det behövs Retro68 för PPC i `~/git/Retro68-build` och testbänken i `~/code/system9ssh` (se dess README).
@@ -82,7 +109,8 @@ cmake --build build && tools/paketera.sh
 ```
 
 Skriptet kontrollerar att skivan och BinHex-filen innehåller samma program som `build/Tornet.bin`, med
-`hasBundle` satt så att ikonen syns. `docs/release-flode.yml` är ett förslag till GitHub Actions som gör
+`hasBundle` satt så att ikonen syns. Är skärmsläckaren byggd (`TornetVakt`, `TornetVila`, `TornetVaktPanel`) gör
+det också dess diskett och BinHex-filer, med de svenska namnen. `docs/release-flode.yml` är ett förslag till GitHub Actions som gör
 samma sak när en tagg pushas.
 
 Ritkoden (`src/rita.c`, `src/rita_liv.c`) och kärnan (`src/karna`) är ren C utan Toolbox och går att prova på

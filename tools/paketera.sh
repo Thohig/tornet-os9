@@ -71,3 +71,55 @@ EOF
 cd "$UT"
 ls -l "$NAMN.bin" "$NAMN.hqx" "$NAMN.dsk"
 shasum -a 256 "$NAMN.bin" "$NAMN.hqx" "$NAMN.dsk" > "$NAMN.sha256"
+
+# ------------------------------------------------------------------
+# Skärmsläckaren (docs/skarmslackare-plan.md): de tre programmen och en Läs mig på en egen diskett, och varje
+# program som BinHex. På Macen får de svenska namn: Tornet vakt (appe, till Tillägg), Tornet skärmsläckare
+# (APPC, till Kontrollpaneler) och Tornet vila. Hoppas över om skärmsläckaren inte är byggd.
+# ------------------------------------------------------------------
+[ -f "$BYGGE/TornetVakt.bin" ] && [ -f "$BYGGE/TornetVila.bin" ] && [ -f "$BYGGE/TornetVaktPanel.bin" ] || exit 0
+
+SNAMN=Tornet-skarmslackare-$VERSION
+TMP2=$(mktemp -d "${TMPDIR:-/tmp}/paketera.XXXXXX")
+trap 'rm -f "$TMP/.hcwd" "$TMP/koll.bin" "$TMP/ra.dsk"; rmdir "$TMP"; rm -rf "$TMP2"' EXIT
+# MacBinary med det svenska namnet (namnet i huvudet och CRC), och BinHex av dem
+python3 - "$BYGGE" "$TMP2" <<'PY'
+import sys, struct
+def crc16(d):
+    c = 0
+    for b in d:
+        c ^= b << 8
+        for _ in range(8):
+            c = ((c << 1) ^ 0x1021) & 0xFFFF if c & 0x8000 else (c << 1) & 0xFFFF
+    return c
+for kalla, namn, ut in (('TornetVakt', 'Tornet vakt', 'vakt'), ('TornetVila', 'Tornet vila', 'vila'),
+                        ('TornetVaktPanel', 'Tornet skärmsläckare', 'panel')):
+    b = bytearray(open('%s/%s.bin' % (sys.argv[1], kalla), 'rb').read())
+    nm = namn.encode('mac_roman')
+    b[1] = len(nm)
+    b[2:65] = nm + bytes(63 - len(nm))
+    b[124:126] = struct.pack('>H', crc16(bytes(b[:124])))
+    open('%s/%s.bin' % (sys.argv[2], ut), 'wb').write(bytes(b))
+PY
+python3 "$ROT/tools/binhex.py" "$TMP2/vakt.bin" "$UT/Tornet-vakt-$VERSION.hqx"
+python3 "$ROT/tools/binhex.py" "$TMP2/vila.bin" "$UT/Tornet-vila-$VERSION.hqx"
+python3 "$ROT/tools/binhex.py" "$TMP2/panel.bin" "$UT/Tornet-skarmslackare-panel-$VERSION.hqx"
+
+# disketten: namnen i Mac Roman (ä = 0x8A)
+SKIVA=$(printf 'Tornet sk\212rmsl\212ckare')
+LASMIG=$(printf 'L\212s mig')
+iconv -f UTF-8 -t MACROMAN "$ROT/src/mac/las-mig-skarmslackare.txt" | tr '\n' '\r' > "$TMP2/lasmig.txt"
+dd if=/dev/zero of="$TMP2/ra.dsk" bs=1024 count=1440 2>/dev/null
+HOME=$TMP2 hformat -l "$SKIVA" "$TMP2/ra.dsk" >/dev/null
+HOME=$TMP2 hcopy -m "$TMP2/vakt.bin" ":Tornet vakt" || { echo "skärmsläckaren får inte plats på en diskett" >&2; exit 1; }
+HOME=$TMP2 hcopy -m "$TMP2/panel.bin" ":$SKIVA"
+HOME=$TMP2 hcopy -m "$TMP2/vila.bin" ":Tornet vila"
+HOME=$TMP2 hcopy -r "$TMP2/lasmig.txt" ":$LASMIG"
+HOME=$TMP2 hattrib -t TEXT -c ttxt ":$LASMIG"
+HOME=$TMP2 hls -l
+HOME=$TMP2 humount >/dev/null
+python3 "$ROT/tools/diskcopy42.py" "$TMP2/ra.dsk" "$UT/$SNAMN.dsk" "Tornet skärmsläckare"
+
+cd "$UT"
+ls -l "$SNAMN.dsk" "Tornet-vakt-$VERSION.hqx" "Tornet-vila-$VERSION.hqx" "Tornet-skarmslackare-panel-$VERSION.hqx"
+shasum -a 256 "$SNAMN.dsk" "Tornet-vakt-$VERSION.hqx" "Tornet-vila-$VERSION.hqx" "Tornet-skarmslackare-panel-$VERSION.hqx" > "$SNAMN.sha256"

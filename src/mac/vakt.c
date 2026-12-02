@@ -7,7 +7,8 @@
  * "Tornet vakt prefs" (vaktprefs.c) och läses om när inställningspanelen skickar Apple-händelsen TrnW/prfs.
  * Panelens "Prova" skickar TrnW/prov, och då startar vakten Tornet vila genast.
  *
- * Tornet vila startas
+ * Tornet vila letas upp bredvid vakten och annars genom skrivbordsdatabasen (skaparen TrnV), så den kan ligga var
+ * som helst. Tornet vila startas
  *  - när ingen aktivitet har märkts på väntetiden,
  *  - genast när musen har legat en sekund i ett hörn som är satt till "starta nu" (efter att Tornet vila slutat måste
  *    musen först lämna hörnet),
@@ -128,7 +129,9 @@ static int hitta_vila(FSSpec *vila)
 	memset(&info, 0, sizeof(info));
 	info.processInfoLength = sizeof(info);
 	info.processAppSpec = &jag;
-	if (GetProcessInformation(&psn, &info) == noErr && FSMakeFSSpec(jag.vRefNum, jag.parID, "\pTornetVila", vila) == noErr)
+	if (GetProcessInformation(&psn, &info) == noErr &&
+	    (FSMakeFSSpec(jag.vRefNum, jag.parID, "\pTornet vila", vila) == noErr ||     /* (namnet i utgåvan) */
+	     FSMakeFSSpec(jag.vRefNum, jag.parID, "\pTornetVila", vila) == noErr))       /* (namnet från bygget) */
 		return 1;
 
 	if (FindFolder(kOnSystemDisk, kSystemFolderType, kDontCreateFolder, &vref, &dir) != noErr) return 0;
