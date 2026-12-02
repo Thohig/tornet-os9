@@ -118,7 +118,7 @@ int startTunnel(void);
 void tunnelTick(double dt);
 void tunnelReset(void);
 void tunnelChiefTick(int on);
-void toStreet(Person *p);
+void toStreet(Person *p, const char *why);
 
 /* hund.c (dog.js) */
 void hund_init(void);

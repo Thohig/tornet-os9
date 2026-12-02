@@ -3,6 +3,7 @@
  * runt i huset. Ägaren eller hundfrisören och vaktmästaren jagar den och fångar den när den står still. Driftchefen
  * kan spärra hissarna på våningen där hunden är.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include <ctype.h>
@@ -102,7 +103,7 @@ int startDog(void)
 		double x = owner->x;
 		owner->cargo.kind = LAST_INGEN; owner->cargo.kg = 0;
 		owner->chase = 1;
-		setTrip(owner, owner->floor, 0, 0); owner->x = x;
+		{ Text t = Tx("Ropar p\214 {0}", dogName()); setTrip(owner, owner->floor, T_str(&t), 0); } owner->x = x;
 		{
 			char stor[24];
 			int k;
@@ -141,7 +142,7 @@ int setDogLock(int lock)
 	if (lock) logg(LOGG_ALERT, -1, -1, "Hissarna p\214 {0} tar inga nya \320 {1} ska inte komma d\212rifr\214n", vaning_et(S.dog.f), dogName());
 	else logg(LOGG_ALERT, -1, -1, "Hissarna p\214 {0} g\214r som vanligt igen", vaning_et(S.dog.f));
 	dog = personById(S.dog.dog);
-	if (lock && dog && dog->state == P_WAIT) setTrip(dog, dog->floor, 0, 0);
+	if (lock && dog && dog->state == P_WAIT) setTrip(dog, dog->floor, "Hissen kommer inte \320 nosar runt i hallen", 0);
 	rebuildPicks();
 	return 1;
 }
@@ -156,6 +157,7 @@ static void finish(Person *by, int caught)
 	if (owner)
 	{
 		owner->cargo.kind = LAST_PUDEL; owner->cargo.kg = 8;
+		if (S.dog.kennel) { char rn[40]; snprintf(rn, sizeof(rn), "%s (rymlingen)", dogName()); last_namn(owner, rn); } else last_namn(owner, "pudel i koppel");
 		owner->chase = 0;
 		if (owner->state == P_OFFICE) owner->timer = 0;
 		if (caught) pev(owner, "\200ntligen! {0} \212r f\214ngad \320 hem nu, och kopplet sitter KVAR", dogName());
@@ -203,7 +205,7 @@ void dogTick(double dt)
 	{
 		S.dog.tired = 1;
 		logg(LOGG_ALERT, -1, dog->id, "{0} \212r tr\232tt och l\212gger sig p\214 {1}", dogName(), vaning_et(dog->floor));
-		if (dog->state == P_WAIT) { setTrip(dog, dog->floor, 0, 0); rebuildPicks(); }
+		if (dog->state == P_WAIT) { setTrip(dog, dog->floor, "Tr\232tt \320 l\212gger sig i hallen", 0); rebuildPicks(); }
 	}
 	if (dogStill(dog))
 		for (i = 0; i < S.npeople; i++)

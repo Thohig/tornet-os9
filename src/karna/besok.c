@@ -4,6 +4,7 @@
  * vartannat dygn svimmar någon och ambulanspersonalen kommer med båren och får hissen med förtur.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "karna.h"
@@ -29,7 +30,21 @@ static struct {
 	int windChoice;   /* 0 = null, WIND_VARU, WIND_WAIT */
 	int planSedd;     /* driftchefen har berättat planen */
 	char who[24];     /* hushållet (bara texterna) */
+	char noteDock, noteVan, noteWind, noteVdown;   /* (M.notes: sägs en gång per flytt) */
 } M;
+/* lassets namn (it.name) och med stor bokstav (cap) */
+static const char *lassNamn(const Lass *it) { return bohag[it->key].namn; }
+static const char *Cap(const char *s)
+{
+	static char b[4][48];
+	static int k;
+	char *d = b[k = (k + 1) & 3];
+	strncpy(d, s, 47); d[47] = 0;
+	if (d[0] >= 'a' && d[0] <= 'z') d[0] = (char)(d[0] - 32);
+	else if ((unsigned char)d[0] == 0x8C) d[0] = (char)0x81; else if ((unsigned char)d[0] == 0x8A) d[0] = (char)0x80; else if ((unsigned char)d[0] == 0x9A) d[0] = (char)0x85;
+	return d;
+}
+/* lassets namn utan "(!)" (pianot): cap(it.name.replace('(!)', '').trim()) används bara i hissbalkens texter */
 static const char *moveWho(void)
 {
 	Person *p = 0;
@@ -176,7 +191,7 @@ static void planMove(int smart, double at)
 		for (i = 0; i < ns; i++) M.items[M.nitems++] = sm[i];
 		for (i = 0; i < nb; i++) M.items[M.nitems++] = st[idx[i]];
 	}
-	M.finns = 1; M.floor = homesF[h]; M.apt = homesA[h];
+	M.finns = 1; M.floor = homesF[h]; M.apt = homesA[h]; M.noteDock = M.noteVan = M.noteWind = M.noteVdown = 0;
 	M.nfamily = nm; for (i = 0; i < nm; i++) M.family[i] = mem[i]->id;
 	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0; M.windChoice = 0; M.planSedd = 0;
 	M.crew = M.nitems > 9 ? 3 : 2; M.hoist = hoistServes(M.floor);
@@ -196,6 +211,7 @@ int moveStTerrace(void) { return ST_TERRACE; }
 int moveStLift(void) { return ST_LIFT; }
 double moveItemKg(int i) { return M.finns ? M.items[i].kg : 0; }
 const char *moveItemNamn(int i) { return M.finns ? bohag[M.items[i].key].namn : 0; }
+int moveTruckLoads(int *loads) { *loads = M.loads; return M.truck; }
 const char *moveItemFigur(int i) { return M.finns ? bohag[M.items[i].key].sprite : 0; }
 
 static int freightQueue(void)
@@ -261,9 +277,17 @@ static void spawnMover(int i, int loader)
 	p->role = ROLL_FLYTTGUBBE; p->mover = 1; p->exitFloor = V_DOCK; p->loader = (char)loader; p->item = SAKNAS;
 	filtar(p);
 	p->look.shirt = 0xff8c42; p->look.tie = 0; p->look.acc = 0;
-	if (loader) { p->goal = V_DOCK; p->dest = V_DOCK; p->state = P_OFFICE; p->timer = 1e9; }
-	else setTripDefault(p, M.floor, 0);
+	if (loader) { p->task = "Lastar flyttbilen vid lastkajen"; p->goal = V_DOCK; p->dest = V_DOCK; p->state = P_OFFICE; p->timer = 1e9; strcpy(p->whyBuf, "Lastar flyttbilen"); p->why = p->whyBuf; }
+	else
+	{
+		Text t = Tx("Lyft & B\212r: flyttar ut fr\214n {0}", vaning_et(M.floor));
+		p->task = "B\212r ut bohaget";
+		setTripDefault(p, M.floor, T_str(&t));
+	}
 	S.people[S.npeople++] = p;
+	if (loader) pev(p, "\205ppnar flyttbilens bakd\232rrar vid lastkajen \320 tar emot det som b\212rs ner");
+	else pev(p, "Kliver ur flyttbilen vid lastkajen \341 {0}", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} (flyttgubbe) {1}", pnamn(p), loader ? "lastar flyttbilen vid lastkajen" : T_in(Tx("\214ker upp till {0}", vaning_et(M.floor))));
 }
 
 static int heavyOnWay(Hiss *V)
@@ -291,8 +315,18 @@ static void moveTick(double dt)
 	{
 		if (hour() < M.at || S.fire.finns) return;
 		if (!V || V->mode != M_NORMAL || V->hold) { M.at += 0.25; return; }
-		if (truckAtDock()) { M.dockWait += dt; return; }
-		if (heistVanAtDock()) { M.dockWait += dt; return; }   /* (kuppens skåpbil står vid kajen) */
+		if (truckAtDock())
+		{
+			M.dockWait += dt;
+			if (!M.noteDock) { M.noteDock = 1; logg(LOGG_ALERT, -1, -1, "Flyttbilen f\214r v\212nta p\214 gatan \320 leveransbilen st\214r vid lastkajen"); }
+			return;
+		}
+		if (heistVanAtDock())   /* (kuppens skåpbil står vid kajen) */
+		{
+			M.dockWait += dt;
+			if (!M.noteVan) { M.noteVan = 1; logg(LOGG_ALERT, -1, -1, "Flyttbilen f\214r v\212nta p\214 gatan \320 en sk\214pbil st\214r vid lastkajen"); }
+			return;
+		}
 		M.state = MV_ON; M.t0 = S.t;
 		M.crewAt = S.t + (M.blankets ? 10 : 0);
 		logg(LOGG_ALERT, V->id, -1, "{0}{1}", T_in(Tx("Flyttdag: {0} flyttar fr\214n {1} \320 Flyttfirman Lyft & B\212r kommer med {2} man f\232r {3} lass", moveWho(), vaning_et(M.floor),
@@ -309,7 +343,7 @@ static void moveTick(double dt)
 			p->moving = 1;
 			if (p->state == P_AWAY && hour() + 0.3 < p->returnAt) p->returnAt = hour() + 0.3;
 		}
-		if (!M.smart || M.blankets) { V->indep = 1; V->parkTarget = SAKNAS; V->sleep = 0; releaseCalls(V); }
+		if (!M.smart || M.blankets) { V->indep = 1; V->parkTarget = SAKNAS; V->sleep = 0; releaseCallsWhy(V, M.blankets ? "kl\212s med skyddsfiltar (flyttdag)" : "g\214r i oberoende drift (flyttdag)"); }
 		return;
 	}
 	if (M.state != MV_ON) return;
@@ -331,16 +365,37 @@ static void moveTick(double dt)
 		int carriers = 0, loaders = 0, need = leftInFlat(), kvar = 0;
 		for (k = 0; k < M.nitems; k++) { if (M.items[k].st == ST_CARRIED) need = 1; if (M.items[k].st != ST_TRUCK) kvar = 1; }
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->mover) { if (S.people[i]->loader) loaders++; else carriers++; }
-		if (need && !carriers) for (i = 0; i < M.crew; i++) spawnMover(i, 0);
+		if (need && !carriers)
+		{
+			for (i = 0; i < M.crew; i++) spawnMover(i, 0);
+			logg(LOGG_ALERT, V ? V->id : -1, -1, "Flyttgubbarna fr\214n Lyft & B\212r \212r tillbaka och forts\212tter flytten fr\214n {0}", vaning_et(M.floor));
+		}
 		if (!loaders && kvar) spawnMover(M.crew, 1);
 	}
 	/* blåsten stoppar hissbalken: det som står vid lastluckan väntar – eller bärs ner i varuhissen */
 	if (hoistHalt() == 3)
 	{
 		int atHatch = 0, choice = M.windChoice ? M.windChoice : M.smart ? WIND_VARU : WIND_WAIT;
-		for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) atHatch = 1;
+		char namn[120];
+		namn[0] = 0;
+		for (k = 0; k < M.nitems; k++)
+			if (M.items[k].st == ST_HATCH)
+			{
+				if (atHatch) strncat(namn, " och ", sizeof(namn) - strlen(namn) - 1);
+				strncat(namn, lassNamn(&M.items[k]), sizeof(namn) - strlen(namn) - 1);
+				atHatch = 1;
+			}
+		if (atHatch && !M.noteWind) { M.noteWind = 1; logg(LOGG_ALERT, -1, -1, "Bl\214sten stoppar hissbalken \320 {0} st\214r vid lastluckan", namn); }
 		if (atHatch && choice == WIND_VARU && !vDown(V))
+		{
 			for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) { M.items[k].st = ST_HOME; M.items[k].forceV = 1; }
+			logg(LOGG_MOVE, -1, -1, "Det som stod vid lastluckan b\212rs ner i varuhissen i st\212llet");
+		}
+	}
+	if (vDown(V) && M.hoist && !M.noteVdown && V && V->mode != M_NORMAL)
+	{
+		M.noteVdown = 1;
+		logg(LOGG_ALERT, V->id, -1, "{0} {1} \320 flyttgubbarna tar allt med hissbalken", V->name, outTextMode(V->mode) ? outTextMode(V->mode) : "g\214r inte");
 	}
 	if (V && !V->ffCar)
 	{
@@ -351,7 +406,7 @@ static void moveTick(double dt)
 		if (want != V->indep)
 		{
 			V->indep = (char)want;
-			if (want) { V->parkTarget = SAKNAS; V->sleep = 0; releaseCalls(V); }
+			if (want) { V->parkTarget = SAKNAS; V->sleep = 0; releaseCallsWhy(V, "g\214r i oberoende drift f\232r en stor m\232bel"); }
 		}
 	}
 	if (V && V->indep) M.indepSec += dt;
@@ -367,7 +422,11 @@ static void moveTick(double dt)
 		if (loader && loader->state == P_OFFICE && loader->floor == V_DOCK && pile >= 0)
 		{
 			M.loadT += dt;
-			if (M.loadT >= LOAD_T[M.items[pile].size]) { M.loadT = 0; M.items[pile].st = ST_TRUCK; M.truck++; }
+			if (M.loadT >= LOAD_T[M.items[pile].size])
+			{
+				M.loadT = 0; M.items[pile].st = ST_TRUCK; M.truck++;
+				pev(loader, "Lastar in {0} i flyttbilen ({1}/{2})", lassNamn(&M.items[pile]), taltext(M.truck), taltext(M.loads));
+			}
 		}
 	}
 	if (loader && M.truck >= M.loads && loader->state == P_OFFICE && loader->timer > 1) loader->timer = 0.2;
@@ -398,22 +457,27 @@ double moverTimer(Person *p)
 	for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HOME) { it = &M.items[k]; break; }
 	if (!it) return 0.5;
 	it->st = ST_PACKING; p->item = k;
+	if (big(it))
+	{
+		if (!strcmp(bohag[it->key].id, "piano")) pev(p, "Sp\212nner fast pianot p\214 k\212rran \320 f\232rsiktigt!");
+		else pev(p, "Skruvar is\212r {0}", lassNamn(it));
+	}
 	t = s_rand(HA_, PACK_T[it->size][0], PACK_T[it->size][1]);
-	if (M.smart && M.route == MR_AUTO && it->size == 0 && freightQueue() >= 2) t += 6;
+	if (M.smart && M.route == MR_AUTO && it->size == 0 && freightQueue() >= 2) { t += 6; pev(p, "Packar en kartong till \320 buden st\214r i k\232 vid varuhissen"); }
 	return t;
 }
 
-static void satt(Nasta *n, int f, int leaving) { n->ok = 1; n->f = f; n->why = 0; n->leaving = leaving; }
+static void sattW(Nasta *n, int f, const char *why, int leaving) { n->ok = 1; n->f = f; n->why = why; n->leaving = leaving; }
 
 static void moverNext(Person *p, Nasta *n)
 {
 	int i;
-	if (!M.finns || M.state != MV_ON) { satt(n, p->exitFloor, -1); return; }
+	if (!M.finns || M.state != MV_ON) { sattW(n, p->exitFloor, "Flytten \212r klar \320 \214ker hem", -1); return; }
 	if (p->loader)
 	{
 		int carriers = 0;
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->mover && !S.people[i]->loader) carriers = 1;
-		if (M.truck >= M.loads && !carriers) satt(n, p->exitFloor, -1); else satt(n, V_DOCK, 0);
+		if (M.truck >= M.loads && !carriers) sattW(n, p->exitFloor, "Flyttbilen \212r full \320 k\232r iv\212g", -1); else sattW(n, V_DOCK, "Lastar flyttbilen", 0);
 		return;
 	}
 	if (p->floor == V_DOCK)
@@ -422,23 +486,44 @@ static void moverNext(Person *p, Nasta *n)
 		{
 			Lass *it = &M.items[p->item];
 			it->st = ST_DOCK; M.done++; M.viaV++; S.stats.moveLoads++; p->item = SAKNAS;
+			pev(p, "St\212ller av {0} vid flyttbilen ({1}/{2})", lassNamn(it), taltext(M.done), taltext(M.loads));
 			filtar(p);
-			if (it->size <= 1 && s_rng(HA_) < 0.06) { M.broken++; fx(K_DOOR_X + 40, K_FLOOR_Y(V_DOCK) - 40, "KRASCH!", 0xff5d52, 1.6, 14); }
+			if (it->size <= 1 && s_rng(HA_) < 0.06)
+			{
+				M.broken++; fx(K_DOOR_X + 40, K_FLOOR_Y(V_DOCK) - 40, "KRASCH!", 0xff5d52, 1.6, 14);
+				logg(LOGG_ALERT, -1, p->id, "KRASCH! {0} tappas vid flyttbilen \320 det klirrar", it->size == 0 ? "En flyttkartong" : Cap(lassNamn(it)));
+				for (i = 0; i < S.npeople; i++)
+					if (familyHas(S.people[i]->id) && !S.people[i]->dead)
+					{
+						if (it->size == 0) pev(S.people[i], "H\232rde du? Det var nog porslinet \311");
+						else pev(S.people[i], "Nej! {0}!", Cap(lassNamn(it)));
+					}
+			}
 		}
-		if (!leftInFlat()) { satt(n, p->exitFloor, -1); return; }
-		satt(n, M.floor, -1);
+		if (!leftInFlat()) { sattW(n, p->exitFloor, "Allt \212r nerburet \320 \214ker hem", -1); return; }
+		p->task = "H\212mtar n\212sta lass";
+		sattW(n, M.floor, "H\212mtar n\212sta lass", -1);
 		return;
 	}
 	if (p->floor == M.floor && p->item != SAKNAS)
 	{
 		Lass *it = &M.items[p->item];
-		if (viaHoist(it)) { it->st = ST_HATCH; p->item = SAKNAS; satt(n, M.floor, 0); return; }
+		if (viaHoist(it))
+		{
+			Text t = Tx("St\212ller {0} vid lastluckan", lassNamn(it));
+			it->st = ST_HATCH; p->item = SAKNAS;
+			pev(p, "St\212ller {0} vid lastluckan \320 hissbalken tar den ner till terrassen", lassNamn(it));
+			sattW(n, M.floor, T_str(&t), 0);
+			return;
+		}
 		it->st = ST_CARRIED;
 		p->cargo.kind = LAST_MOBEL; p->cargo.kg = it->kg; p->cargo.figur = bohag[it->key].sprite;
-		satt(n, V_DOCK, 0);
+		last_namn(p, lassNamn(it));
+		p->task = "B\212r ett lass";
+		{ Text t = Tx("B\212r ner {0} till flyttbilen", lassNamn(it)); sattW(n, V_DOCK, T_str(&t), 0); }
 		return;
 	}
-	satt(n, V_DOCK, 0);
+	sattW(n, V_DOCK, leftInFlat() ? "Tillbaka till flyttbilen" : "Inget mer att b\212ra \320 tillbaka till flyttbilen", 0);
 }
 
 int moveBoard(Hiss *e, Person *p)
@@ -446,7 +531,11 @@ int moveBoard(Hiss *e, Person *p)
 	Lass *it;
 	if (!M.finns || !p->mover || p->item == SAKNAS || !e->freight) return 0;
 	it = &M.items[p->item];
-	if (big(it) && !M.blankets && s_rng(HA_) < 0.35) { M.scratches++; e->wear += 0.03; fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 10, "SKRRT!", 0xffd23f, 1.2, 0); }
+	if (big(it) && !M.blankets && s_rng(HA_) < 0.35)
+	{
+		M.scratches++; e->wear += 0.03; fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 10, "SKRRT!", 0xffd23f, 1.2, 0);
+		logg(LOGG_MOVE, e->id, p->id, "{0} skrapar i v\212ggen i {1} \320 inga skyddsfiltar", Cap(lassNamn(it)), e->name);
+	}
 	if (!it->lang || it->pivoted || s_rng(HA_) >= 0.45) return 0;
 	it->pivoted = 1; M.pivots++;
 	if (p->floor == M.floor && s_rng(HA_) < 0.3)
@@ -463,6 +552,8 @@ int moveBoard(Hiss *e, Person *p)
 			it->st = ST_HATCH;
 			p->timer = moverTimer(p);
 			fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "FAST!", 0xff5d52, 1.8, 14);
+			pev(p, "{0} g\214r inte in i hissen hur vi \212n vrider \320 vi b\212r den till lastluckan, hissbalken f\214r ta den", Cap(lassNamn(it)));
+			logg(LOGG_ALERT, e->id, p->id, "{0} fastnar helt i d\232rren till {1} \320 b\212rs tillbaka och tar hissbalken i st\212llet", Cap(lassNamn(it)), e->name);
 			return 1;
 		}
 		{
@@ -471,6 +562,7 @@ int moveBoard(Hiss *e, Person *p)
 		}
 		if (!M.blankets) { M.scratches++; e->wear += 0.04; }
 		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "TRYCK!", 0xff5d52, 2, 14);
+		logg(LOGG_ALERT, e->id, p->id, "{0} fastnar helt i d\232rren till {1} \320 flyttgubbarna trycker in den med v\214ld", Cap(lassNamn(it)), e->name);
 		return 0;
 	}
 	{
@@ -478,6 +570,8 @@ int moveBoard(Hiss *e, Person *p)
 		if (x > e->dwellNeed) e->dwellNeed = x;
 	}
 	fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "PIVOT!", 0xff8c42, 1.8, 14);
+	pev(p, "{0} fastnar i d\232rren \320 PIVOT! PIVOT! (v\212nder och vrider)", Cap(lassNamn(it)));
+	logg(LOGG_MOVE, e->id, p->id, "{0} fastnar i d\232rren till {1} \320 flyttgubbarna v\212nder och vrider", Cap(lassNamn(it)), e->name);
 	return 0;
 }
 
@@ -486,13 +580,17 @@ int movingResNext(Person *p, Nasta *n)
 	if (!M.finns || M.state == MV_PLANNED) return 0;
 	if (M.state == MV_ON && leftInFlat())
 	{
-		if (p->floor != p->home) { satt(n, p->home, -1); return 1; }
-		if (s_rng(HA_) < 0.3) (void)s_pick(HA_, 4);
+		if (p->floor != p->home) { sattW(n, p->home, "Hem och packa \320 det \212r flyttdag!", -1); return 1; }
+		if (s_rng(HA_) < 0.3)
+		{
+			static const char *const PACK[4] = { "Packar kartonger", "F\232rsiktigt med pianot!", "Var har vi lagt tejpen?", "Ser p\214 n\212r soffan b\212rs ut" };
+			pev(p, PACK[s_pick(HA_, 4)]);
+		}
 		n->ok = 0;
 		return 1;
 	}
 	p->movedOut = 1; p->sleeping = 0;
-	satt(n, p->exitFloor, -1);
+	sattW(n, p->exitFloor, "Flyttar! En sista blick p\214 den tomma l\212genheten \320 hejd\214 huset", -1);
 	return 1;
 }
 
@@ -514,8 +612,11 @@ static void spawnMedic(int i)
 	p->role = ROLL_AMBULANS; p->medic = 1; p->nearX = A.spotX + (i ? 22 : -22);
 	if (i) { p->cargo.kind = LAST_VASKA; p->cargo.kg = 10; } else { p->cargo.kind = LAST_BAR; p->cargo.kg = 30; }
 	p->look.shirt = 0x2ec4b6; p->look.pants = 0x2ec4b6; p->look.tie = 0; p->look.acc = 0;
-	setTripDefault(p, A.floor, 0);
+	p->task = "Tar hand om patienten";
+	{ Text t = Tx("Ambulans: akut till {0}", vaningsdata[A.floor].kort); setTripDefault(p, A.floor, T_str(&t)); }
 	S.people[S.npeople++] = p;
+	pev(p, "Springer in i entr\216n med {0} \341 {1}", i ? "akutv\212ska" : "b\214r", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} (ambulanssjukv\214rdare) p\214 v\212g till {1}", pnamn(p), vaning_et(A.floor));
 }
 
 static int startMedical(void);
@@ -573,9 +674,10 @@ static void holdClear(Hiss *e)
 		if (prio(p)) continue;
 		n++;
 		pf = deckFloorPublic(e, p, f);
-		if (p->dest != pf) p->dest = pf;
+		if (p->dest != pf) { pev(p, "Ambulansen beh\232ver hiss {0} \320 jag kliver av h\212r p\214 {1} och tar en annan hiss", e->name, vaning_et(pf)); p->dest = pf; }
 	}
 	if (!n) return;
+	logg(LOGG_ALERT, e->id, -1, "{0}: {1} passagerare kliver av p\214 {2} \320 hissen v\212ntar p\214 ambulansen", e->name, taltext(n), vaning_et(f));
 	e->ncarCalls = 0;
 	for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
 	if (e->state == H_DOORS && e->doorPhase == D_OPEN) unloadPublic(e, f);
@@ -658,7 +760,7 @@ static void medicTick(void)
 static void medicNext(Person *p, Nasta *n)
 {
 	int i;
-	if (!A.finns || p->floor != A.floor) { satt(n, p->exitFloor, -1); return; }
+	if (!A.finns || p->floor != A.floor) { sattW(n, p->exitFloor, A.finns && A.taken ? "Till ambulansen" : "Tillbaka till ambulansen", -1); return; }
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *pat = S.people[i];
@@ -671,12 +773,13 @@ static void medicNext(Person *p, Nasta *n)
 			releaseSpot(pat);
 			pat->dead = 1; pat->collapsed = 0;
 			p->cargo.kind = LAST_BARP; p->cargo.kg = 30 + pat->kg;
-			satt(n, p->exitFloor, -1);
+			{ char bn[40]; snprintf(bn, sizeof(bn), "b\214r med %s", pat->name); last_namn(p, bn); }
+			{ Text t = Tx("B\212r {0} till ambulansen", pat->name); sattW(n, p->exitFloor, T_str(&t), -1); }
 			return;
 		}
 		if (pat->id == A.pid) break;
 	}
-	satt(n, p->exitFloor, -1);
+	sattW(n, p->exitFloor, A.taken ? "F\232ljer med b\214ren till ambulansen" : "Patienten \212r inte h\212r \320 tillbaka till ambulansen", -1);
 }
 
 static int onTheWay(Hiss *e, int dest, int target)
@@ -713,8 +816,9 @@ void medicClear(Hiss *e)
 	for (i = 0; i < nout; i++)
 	{
 		int pf = deckFloorPublic(e, out[i], at);
-		if (out[i]->dest != pf) out[i]->dest = pf;
+		if (out[i]->dest != pf) { pev(out[i], "Ambulansen beh\232ver hiss {0} \320 jag f\214r kliva av p\214 {1} och ta en annan hiss", e->name, vaning_et(pf)); out[i]->dest = pf; }
 	}
+	logg(LOGG_ALERT, e->id, -1, "{0}: {1} passagerare kliver av p\214 {2} \320 ambulansen har f\232rtur", e->name, taltext(nout), vaning_et(at));
 	e->ncarCalls = 0;
 	for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
 	if (e->state == H_DOORS && e->doorPhase == D_OPEN) unloadPublic(e, at);

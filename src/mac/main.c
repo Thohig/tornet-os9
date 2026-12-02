@@ -928,7 +928,14 @@ static void tangent(EventRecord *ev)
 	case 'm': case 'M': if (ev->what == keyDown) byt_ljud(!ljud_paslaget, musik_paslagen); break;
 	case 'n': case 'N': if (ev->what == keyDown) byt_spola(); break;
 	case 'f': case 'F': if (ev->what == keyDown) byt_kamera(); break;
-	case 's': case 'S': if (ev->what == keyDown) act_styrlogik((S.strategy + 1) % 6); break;
+	case 's': case 'S':
+		if (ev->what == keyDown)
+		{
+			static const char *const STRAT[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
+			act_styrlogik((S.strategy + 1) % 6);
+			logg(LOGG_SYS, -1, -1, "Styrlogik: {0}", STRAT[S.strategy]);
+		}
+		break;
 	case 't': case 'T': if (ev->what == keyDown) rita_brickor = !rita_brickor; break;
 	case 'h': case 'H': if (ev->what == keyDown) byt_bio(!bio); break;
 	case '?': case '/': if (ev->what == keyDown) hjalpen(); break;

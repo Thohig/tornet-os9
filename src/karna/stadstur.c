@@ -151,6 +151,7 @@ static void gathered(Person **live, int n)
 			else speak_v(g, "\311och {0}! Kanelbullarna h\212r \212r k\212nda i hela stan.", b);
 		}
 	}
+	logg(LOGG_PERSON, -1, S.tour.guide, "{0}: alla {1} framme p\214 {2} ({3})", "Stadsturen", taltext(n), place(f), vaning_et(f));
 }
 static void tourMoveOn(Person **live, int n, int rush)
 {
@@ -196,6 +197,7 @@ static int leaveBehind(Person **live, int n)
 		if (left > 1) speak_v(g, "Vi kan inte v\212nta l\212ngre \320 {0} f\214r hitta bussen sj\212lva.", namn);
 		else speak_v(g, "Vi kan inte v\212nta l\212ngre \320 {0} f\214r hitta bussen sj\212lv.", first->name);
 	}
+	if (left) logg(LOGG_PERSON, -1, S.tour.guide, "{0} g\214r vidare utan {1} som inte kom fram till {2}", "Stadsturen", taltext(left), place(f));
 	return k;
 }
 static void honk(Person **live, int n)

@@ -357,7 +357,7 @@ void setFireMode(int m)
 		for (i = 0; i < S.npeople; i++)
 		{
 			Person *p = S.people[i];
-			if (p->state == P_WAIT && (!allowedFor(p, p->floor) || !allowedFor(p, p->dest))) toStairs(p, 0);
+			if (p->state == P_WAIT && (!allowedFor(p, p->floor) || !allowedFor(p, p->dest))) { Text t = Tx("Hissarna k\232r bara upp till {0} \320 tar trapporna", vaning_et(S.fire.floor - 2)); toStairs(p, T_str(&t)); }
 		}
 		for (k = 0; k < HISSAR; k++)
 		{
@@ -400,7 +400,7 @@ static void brigadeArrives(void)
 		V->ffCar = 1;
 		if (V->mode != M_NORMAL) restoreElevator(V);
 		V->indep = 1; V->zoneLock = 0; V->parkTarget = SAKNAS; V->sleep = 0;
-		releaseCalls(V);
+		releaseCallsWhy(V, "blir brandhiss \214t brandk\214ren");
 		car = V;
 		logg(LOGG_ALERT, V->id, -1, "{0} blir brandhiss \320 brandm\212nnen \214ker upp till {1}", V->name, vaning_et(tf));
 	}
@@ -413,9 +413,11 @@ static void spawnFirefighter(int tf, int i, int walk)
 	Person *p = makePerson(SORT_STAFF, V_LOBBY, -30 - i * 18, 0);
 	p->role = ROLL_BRANDMAN; p->ff = 1; p->fit = 1; p->task = "Sl\212cker branden";
 	p->look.shirt = 0x2b2f45; p->look.pants = 0x2b2f45; p->look.tie = 0; p->look.acc = 0; p->look.hair = 1; p->look.hairC = 0xffd23f;
-	setTripDefault(p, tf, 0);
+	{ Text t = walk ? Tx("Brandk\214ren: springer upp till {0}", vaning_et(tf)) : Tx("Brandk\214ren: upp till {0} med brandhissen", vaning_et(tf)); setTripDefault(p, tf, T_str(&t)); }
 	folk_add(p);
-	if (walk && p->state == P_TOQUEUE) toStairs(p, 0);
+	if (walk && p->state == P_TOQUEUE) toStairs(p, "Brandk\214ren: springer upp i trapphuset");
+	pev(p, "Springer in i entr\216n i r\232kdykarutrustning \341 {0}", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} (brandman) g\214r in", pnamn(p));
 }
 
 /* brandmannens nästa beslut (rollogiken) */
@@ -449,7 +451,7 @@ static void endFire(void)
 		}
 		if (p->evac && !p->role && p->state != P_ASSEMBLY && p->evacFrom != SAKNAS)
 		{
-			if (p->state == P_WAIT || p->state == P_TOQUEUE) { p->evac = 0; fireReturn(p); }
+			if (p->state == P_WAIT || p->state == P_TOQUEUE) { p->evac = 0; fireReturn(p, "Faran \232ver \320 tillbaka in"); }
 			else p->evacBack = 1;
 		}
 		p->evac = 0;
@@ -635,7 +637,7 @@ void outageTick(double dt)
 	{
 		Hiss *e = &S.elevators[k];
 		if (!stranded(e)) continue;
-		if (doorsOpen(e)) { if (e->npass) exitAll(e, e->floor); continue; }
+		if (doorsOpen(e)) { if (e->npass) exitAll(e, e->floor, "Str\232mavbrott \320 d\232rrarna st\214r \232ppna, g\214r ut"); continue; }
 		for (i = 0; i < e->npass; i++)
 		{
 			Person *p = e->passengers[i];

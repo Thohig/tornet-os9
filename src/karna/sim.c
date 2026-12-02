@@ -122,14 +122,14 @@ static void nightModeTick(double dt)
 	Person *waiting[MAXFOLK];
 	if (!night)
 	{
-		for (k = 0; k < HISSAR; k++) if (S.elevators[k].sleep) S.elevators[k].sleep = 0;
+		for (k = 0; k < HISSAR; k++) if (S.elevators[k].sleep) { S.elevators[k].sleep = 0; logg(LOGG_PARK, k, -1, "{0} vaknar ur nattl\212get", S.elevators[k].name); }
 		return;
 	}
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) waiting[nw++] = S.people[i];
 	for (k = 0; k < HISSAR; k++)
 	{
 		Hiss *e = &S.elevators[k];
-		if (keeper(e->group) == e && e->sleep) { e->sleep = 0; e->sleepT = 0; }
+		if (keeper(e->group) == e && e->sleep) { e->sleep = 0; e->sleepT = 0; logg(LOGG_PARK, e->id, -1, "{0} vaknar \320 den ska h\214lla vakt i gruppen", e->name); }
 	}
 	{
 		int lang = 0;
@@ -149,7 +149,7 @@ static void nightModeTick(double dt)
 				for (k = 0; k < HISSAR; k++)
 				{
 					Hiss *z = &S.elevators[k];
-					if (z->sleep && usable(z) && canTake(z, q[i])) { z->sleep = 0; z->sleepT = 0; S.wakeAt = S.t + 3; return; }
+					if (z->sleep && usable(z) && canTake(z, q[i])) { z->sleep = 0; z->sleepT = 0; S.wakeAt = S.t + 3; logg(LOGG_PARK, z->id, -1, "{0} v\212cks ur nattl\212get \320 det bildas k\232", z->name); return; }
 				}
 		}
 	}
@@ -161,13 +161,13 @@ static void nightModeTick(double dt)
 			&& !e->npass && !stopFloors(e, s);
 		e->sleepT = idle ? e->sleepT + dt : 0;
 		for (i = 0; i < nw; i++) if (canTake(e, waiting[i])) { kan = 1; break; }
-		if (e != keeper(e->group) && !e->sleep && e->sleepT > 8 && !kan) e->sleep = 1;
+		if (e != keeper(e->group) && !e->sleep && e->sleepT > 8 && !kan) { e->sleep = 1; logg(LOGG_PARK, e->id, -1, "{0} g\214r i vilol\212ge p\214 {1} \320 sparar energi", e->name, vaning_et((int)jsround(e->pos))); }
 	}
 }
 
 /* ---------- VIP-låset ---------- */
 static int keepPrio(Person *p) { return prio(p); }
-void releaseCallsKeepPublic(Hiss *e, int (*keep)(Person *));
+void releaseCallsKeepPublic(Hiss *e, const char *why, int (*keep)(Person *));
 void medicClear(Hiss *e);
 
 static void vipLockTick(void)
@@ -200,7 +200,7 @@ static void vipLockTick(void)
 			else if (rescue) logg(LOGG_ALERT, e->id, -1, "F\232rtur: {0} reserveras f\232r r\212ddningstj\212nsten", e->name);
 			else logg(LOGG_ALERT, e->id, -1, "VIP-l\212ge: {0} reserveras f\232r VIP-gruppen", e->name);
 			e->vipLock = 1;
-			releaseCallsKeepPublic(e, keepPrio);
+			releaseCallsKeepPublic(e, medic ? "reserveras f\232r ambulansen" : rescue ? "reserveras f\232r r\212ddningstj\212nsten" : "reserveras f\232r VIP-gruppen", keepPrio);
 			if (medic) medicClear(e);
 			rebuildPicks();
 			rerouteStranded();
@@ -406,6 +406,10 @@ void changeStrategy(int k)
 	for (i = 0; i < HISSAR; i++) { S.elevators[i].parkTarget = SAKNAS; S.elevators[i].sleep = 0; }
 	S.peakMode = RUSH_INGEN;
 	rebuildPicks();
+	{
+		static const char *const STRAT[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
+		logg(LOGG_SYS, -1, -1, "Styrlogik bytt till {0} \320 alla v\212ntande f\232rdelas om", STRAT[k >= 0 && k < 6 ? k : 0]);
+	}
 }
 void newSim(unsigned long seed) { newSimOpt(seed, 0, 0, 0, 0); }
 void newSimLage(unsigned long seed, int lage)

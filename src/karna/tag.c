@@ -54,6 +54,7 @@ static void arrive(double h)
 	if (T.n > max) T.n = max;
 	if (T.n < 0) T.n = 0;
 	if (T.emp > T.n) T.emp = T.n;
+	if (T.n > 0) logg(LOGG_SYS, -1, -1, "T\214get stannar p\214 {0} \320 {1} kliver av", vaning_et(V_STATION), taltext(T.n));
 }
 
 static void alight(void)
@@ -67,7 +68,12 @@ static void alight(void)
 		double h = hour();
 		int dest = h >= 11 && h < 13.5 && floorOpen(V_CAFE, h) && s_rng(TA_) < 0.4 ? V_CAFE : SAKNAS;
 		p = spawnVisitor(V_STATION, x, dest, 0);
-		if (p && p->goal != V_LOBBY) p->exitFloor = V_STATION;
+		if (p)
+		{
+			if (p->goal != V_LOBBY) p->exitFloor = V_STATION;
+			else { strcpy(p->whyBuf, "Genv\212g fr\214n tunnelbanan upp till gatan"); p->why = p->whyBuf; }
+			pev(p, "Kliver av t\214get \341 {0}", p->why ? p->why : "");
+		}
 	}
 	T.off++;
 	if (p) { p->fromTrain = 1; S.stats.trainIn++; }
@@ -84,6 +90,8 @@ static void board(void)
 		if (S.t < p->boardAt) continue;
 		p->dead = 1; p->state = P_GONE;
 		S.stats.trainOut++;
+		pev(p, "Kliver p\214 t\214get \320 hejd\214!");
+		logg(LOGG_PERSON, -1, p->id, "{0} tar t\214get hem", pnamn(p));
 	}
 }
 
@@ -96,23 +104,30 @@ static void depart(void)
 		Person *p = S.people[i];
 		if (p->dead) continue;
 		if (p->state == P_PLATFORM && DEF(p->boardAt)) { p->boardAt = UNDEF; continue; }
-		if (p->toTrain && p->state == P_EXITING && p->floor == V_STATION && fabs(p->tx - p->x) < 140 && p->mood < 1) p->mood = 1;
+		if (p->toTrain && p->state == P_EXITING && p->floor == V_STATION && fabs(p->tx - p->x) < 140)
+		{
+			if (p->mood < 1) p->mood = 1;
+			pev(p, "Missade t\214get med en h\214rsm\214n \320 v\212ntar p\214 n\212sta");
+		}
 	}
 }
 
-void toStreet(Person *p)
+void toStreet(Person *p, const char *why)
 {
 	p->exitFloor = V_LOBBY;
-	if (p->state == P_PLATFORM) { p->toTrain = 0; p->boardAt = UNDEF; setTrip(p, V_LOBBY, 0, 1); }
-	else if (p->leaving && p->goal == V_STATION && (p->state == P_WAIT || p->state == P_TOQUEUE)) setTrip(p, V_LOBBY, 0, 1);
-	else if (p->toTrain && p->state == P_EXITING) { p->toTrain = 0; setTrip(p, V_LOBBY, 0, 1); }
+	if (p->state == P_PLATFORM) { p->toTrain = 0; p->boardAt = UNDEF; setTrip(p, V_LOBBY, why, 1); }
+	else if (p->leaving && p->goal == V_STATION && (p->state == P_WAIT || p->state == P_TOQUEUE)) setTrip(p, V_LOBBY, why, 1);
+	else if (p->toTrain && p->state == P_EXITING) { p->toTrain = 0; setTrip(p, V_LOBBY, why, 1); }
+	pev(p, why);
 }
 
 static void lastTrainGone(void)
 {
-	int i;
+	int i, n = 0;
 	trainDone = 1;
-	for (i = 0; i < S.npeople; i++) if (!S.people[i]->dead && S.people[i]->exitFloor == V_STATION) toStreet(S.people[i]);
+	for (i = 0; i < S.npeople; i++) if (!S.people[i]->dead && S.people[i]->exitFloor == V_STATION) { toStreet(S.people[i], "Sista t\214get har g\214tt \320 tar sig ut genom entr\216n"); n++; }
+	if (n) logg(LOGG_SYS, -1, -1, "Sista t\214get har g\214tt{0}", T_in(Tx(" \320 {0} f\214r ta sig ut genom entr\216n", taltext(n))));
+	else logg(LOGG_SYS, -1, -1, "Sista t\214get har g\214tt{0}", "");
 }
 
 int trainIsDone(void) { return trainDone; }
@@ -228,14 +243,14 @@ void tunnelTick(double dt)
 		if (n > S.tunnel.peak) S.tunnel.peak = n;
 		if (S.tunnel.mode == TU_BUS)
 		{
-			for (i = 0; i < n; i++) { toStreet(plat[i]); S.tunnel.bussed++; }
-			for (i = 0; i < S.npeople; i++) if (toTrainP(S.people[i])) { toStreet(S.people[i]); S.tunnel.bussed++; }
+			for (i = 0; i < n; i++) { toStreet(plat[i], "Ers\212ttningsbuss fr\214n gatan \320 g\214r upp genom huset"); S.tunnel.bussed++; }
+			for (i = 0; i < S.npeople; i++) if (toTrainP(S.people[i])) { toStreet(S.people[i], "T\214get st\214r i tunneln \320 tar ers\212ttningsbussen fr\214n gatan"); S.tunnel.bussed++; }
 		}
 		else
 			for (i = 0; i < n; i++)
 			{
 				double *at = giveOf(plat[i]->id);
-				if (at && S.t >= *at) { toStreet(plat[i]); S.tunnel.gaveUp++; }
+				if (at && S.t >= *at) { toStreet(plat[i], "Tr\232ttnar p\214 att v\212nta \320 g\214r upp till gatan och tar bussen"); S.tunnel.gaveUp++; }
 			}
 		if (S.t >= S.tunnel.until) { S.tunnel.ph = TU_COMING; trainNext = S.t; logg(LOGG_ALERT, -1, -1, "Signalfelet \212r \214tg\212rdat \320 t\214get rullar in mot perrongen"); }
 		return;

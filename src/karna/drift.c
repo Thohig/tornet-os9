@@ -116,7 +116,7 @@ void breakDown(Hiss *e, int what)
 	bounceBoarders(e);
 	{
 		int n = e->npass;
-		if (n) exitAll(e, e->floor);
+		if (n) { Text t = Tx("Hiss {0} gick s\232nder ({1})", e->name, FEL_TEXT[what]); exitAll(e, e->floor, T_str(&t)); }
 		e->ncarCalls = 0;
 		S.stats.faults++;
 		logg(LOGG_ALERT, e->id, -1, "{0} gick s\232nder p\214 {1}: {2}{3}", e->name, vaning_et(e->floor), FEL_TEXT[what], n ? T_in(Tx(" \320 {0} passagerare kliver ut", taltext(n))) : "");
@@ -342,7 +342,7 @@ static void evacStep(Hiss *e, Person *t)
 	if (p)
 	{
 		if (p->role == ROLL_HISSTEKNIKER) { p->offDuty = 1; p->job = SAKNAS; p->goal = p->exitFloor; p->leaving = 1; }
-		exitOne(e, p, e->snap.exitF);
+		{ Text t = Tx("Ute ur hiss {0} genom takluckan", e->name); exitOne(e, p, e->snap.exitF, T_str(&t)); }
 		e->snap.out++; e->snap.nextOut = S.t + e->snap.climb;
 		pev(p, "Kl\212ttrade ut genom takluckan och uppf\232r stegen till {0} \320 efter {1} s", vaning_et(e->snap.exitF), taltext(jsround(S.t - e->snap.t0)));
 	}
@@ -855,7 +855,7 @@ static void crankTick(Hiss *e, double dt)
 	{
 		int n = e->npass;
 		double down = S.t - e->fault.t0;
-		exitAll(e, e->floor);
+		exitAll(e, e->floor, "Utsl\212ppt ur hissen f\232r hand");
 		e->fault.trapped = 0;
 		logg(LOGG_ALERT, e->id, -1, "{0} nedvevad till {1} \320 {2} ute", e->name, vaning_et(e->floor), taltext(n));
 		if (e->fault.crank.fire)

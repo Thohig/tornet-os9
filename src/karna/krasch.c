@@ -91,9 +91,9 @@ void crashTick(double dt)
 	if (!S.crash.finns) return;
 	if (S.crash.line < 4 && S.t >= S.crash.nextLine)
 	{
-		static const char *const SUPPORT[4] = { "Driftcentralen ringer Hiss-O-Matics support: \323Ni st\214r i k\232. Ni \212r nummer fjorton.\323",
-			"Supporten: \323Har ni testat att starta om?\323", "Supporten: \323Vi ser felet i loggen. Det \212r en minnesl\212cka i hallanropen.\323",
-			"Supporten: \323Vi skickar en r\212ttning p\214 diskett med bud.\323" };
+		static const char *const SUPPORT[4] = { "Driftcentralen ringer Hiss-O-Matics support: \042Ni st\214r i k\232. Ni \212r nummer fjorton.\042",
+			"Supporten: \042Har ni testat att starta om?\042", "Supporten: \042Vi ser felet i loggen. Det \212r en minnesl\212cka i hallanropen.\042",
+			"Supporten: \042Vi skickar en r\212ttning p\214 diskett med bud.\042" };
 		logg(LOGG_CHIEF, -1, -1, SUPPORT[S.crash.line]);
 		S.crash.line++;
 		if (S.crash.line < 4) S.crash.nextLine = S.t + SUPPORT_DT[S.crash.line];

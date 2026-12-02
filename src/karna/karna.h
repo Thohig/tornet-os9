@@ -44,7 +44,7 @@ extern const char *const h_lagen[3];
 enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, LAST_VERKTYGSLADA, LAST_PIZZA,
 	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET,
 	LAST_VASKA, LAST_BAR, LAST_BARP, LAST_GULD };
-typedef struct { int kind; double kg; const char *figur; } Last;   /* figur: flyttlassets figur (BOHAG.sprite) */
+typedef struct { int kind; double kg; const char *figur; int namnKind; char namn[32]; } Last;   /* figur: flyttlassets figur (BOHAG.sprite); namn: cargo.name när det inte är sortens vanliga (gäller bara så länge kind == namnKind) */
 
 /* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
 typedef struct { Plats p; char aktiv; } Egenplats;
@@ -64,7 +64,7 @@ typedef struct Person {
 	Utseende look;
 	struct Hiss *car; int assigned; char leaving; double rideStart;
 	const Plats *spot; Egenplats egen;
-	const char *why; int trips; double totalWait, totalRide;
+	const char *why; char whyBuf[80]; int trips; double totalWait, totalRide;   /* (why pekar på whyBuf: setTrip kopierar texten) */
 	double patience, kg; Last cargo; int exitFloor; double fit; int space; char polite;
 	/* valfria (undefined i JS) */
 	int role; const char *title, *task; char vip, child; int quirk; int cast; int crewId;
@@ -91,6 +91,7 @@ typedef struct Person {
 	/* bara grafiken (landPos i render.js): var personen syntes förra bildrutan; har = 0 är en ny person */
 	struct { char har, vis, fromDoor, win; int state, floor; double vx, x0, vx0; } syn;
 } Person;
+void last_namn(Person *p, const char *namn);   /* sätt lastens namn (cargo.name) för den last personen bär nu */
 
 /* en hämtning: personer på våningen f (korgens läge) som ska åt hållet d (e.pick['3u']) */
 typedef struct { int f, d, n; } Hamtning;
@@ -242,6 +243,7 @@ extern void (*sim_dygnsslut)(void);     /* anropas just före skiftet (hooks.day
 extern long sim_igarDag;
 extern Siffror sim_igar;
 int trainHere(void);
+int trainIsDone(void);
 void rollDay(void);
 /* spelarens extra händelser (EXTRA_TRIGGERS i actions.js) */
 int vipNow(void);
@@ -298,6 +300,7 @@ void setTripDefault(Person *p, int goal, const char *why);   /* leaving = goal =
 void updatePerson(Person *p, double dt);
 void arriveOnFloor(Person *p);
 void toStairs(Person *p, const char *why);
+const char *dutyWhyPublic(int kind, int f);
 int legDest(int from, int goal, Person *p);
 int liftsAvailable(void);
 int elevatorAllows(const Hissdata *d, Person *p);
@@ -332,7 +335,7 @@ int openFloors(double h, int *ut);
 int arriveByCar(Person *p, int parked);
 void leaveBuilding(Person *p);
 void backFromAssembly(Person *p);
-int fireReturn(Person *p);
+int fireReturn(Person *p, const char *why);
 void resNext(Person *p, double h, Nasta *n);
 const Plats *homeSpot(Person *p);
 int autoPlats(int autoId, int *floor, double *x);  /* bilens våning och x, 0 om den är borta */
@@ -371,7 +374,6 @@ void chiefTick(double dt);
 /* ---------- hissar.c ---------- */
 void makeElevator(Hiss *e, int i);
 void updateElevator(Hiss *e, double dt);
-void releaseCalls(Hiss *e);
 int posOf(Hiss *e, int f);
 
 const char *last_text(Person *p);   /* lastens namn (bara texterna) */
@@ -389,8 +391,8 @@ int moveTo(Hiss *e, int target, double vmax, double dt);
 double vmaxOfPublic(Hiss *e);
 void liftStep(Hiss *e, double dt);
 void bounceBoarders(Hiss *e);
-void exitOne(Hiss *e, Person *p, int pf);
-void exitAll(Hiss *e, int f);
+void exitOne(Hiss *e, Person *p, int pf, const char *why);
+void exitAll(Hiss *e, int f, const char *why);
 double shaftCX(int i);
 
 /* ---------- styrning.c ---------- */
@@ -407,6 +409,9 @@ int allowedPos(Hiss *e, int g);
 int allowedDest(Hiss *e, Person *p);
 int benched(Hiss *e);
 int outReason(Hiss *e);
+const char *outText(int r);                         /* orsaken i text ("gick sönder" …) */
+const char *outTextMode(int m);
+void releaseCallsWhy(Hiss *e, const char *why);
 int operational(Hiss *e);
 int servesNow(Hiss *e, Person *p);
 int outLong(Hiss *e);

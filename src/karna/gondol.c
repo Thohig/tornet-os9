@@ -103,9 +103,12 @@ static void spawnRescuer(int i)
 	p->role = ROLL_RADDARE; p->gondola = 1; p->fit = 1; p->exitFloor = V_LOBBY;
 	p->look.shirt = 0xc81e3a; p->look.pants = 0x2b2f45; p->look.tie = 0; p->look.acc = 0; p->look.hair = 1; p->look.hairC = 0xffd23f; p->look.stripe = 1;
 	p->nearX = K_INNER_X1 - 22 - i * 16;
+	p->task = "R\212ddningstj\212nsten: firar ner f\232nsterputsaren fr\214n taket";
 	gondolaCrewNext(p, &first);
-	setTrip(p, first.ok ? first.f : V_ROOF, 0, 0);
+	setTrip(p, first.ok ? first.f : V_ROOF, first.ok && first.why ? first.why : "R\212ddningstj\212nsten: upp p\214 taket med repet", 0);
 	folk_add(p);
+	pev(p, "Kliver ur r\212ddningsbilen med rep och sele \341 {0}", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} (r\212ddningstj\212nsten) g\214r in", pnamn(p));
 }
 
 static void finish(Person *h, int how)

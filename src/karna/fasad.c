@@ -25,7 +25,7 @@ void fasad_init(void) { if (!PA_) PA_ = strom("panorama"); }
 #define TERRACE_Y K_FLOOR_Y(V_SEAM_F)
 
 Person *nextOutPublic(Hiss *e);           /* drift.c: förtur, sedan den som suttit fast längst */
-void exitOne(Hiss *e, Person *p, int pf);
+void exitOne(Hiss *e, Person *p, int pf, const char *why);
 
 static int midFloor(Hiss *e)
 {
@@ -117,8 +117,10 @@ static void spawnRescuer(int i)
 	p->nearX = K_INNER_X1 - 22 - i * 16;
 	p->task = TASK;
 	rescueNext(p, &first);
-	setTrip(p, first.ok ? first.f : V_LOBBY, p->task, 0);
+	setTrip(p, first.ok ? first.f : V_LOBBY, first.ok && first.why ? first.why : "R\212ddningstj\212nsten: vid panoramahissen", 0);
 	folk_add(p);
+	pev(p, "Kliver ur r\212ddningsbilen med rep och sele \341 {0}", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} (r\212ddningstj\212nsten) g\214r in", pnamn(p));
 }
 
 static int crewAtFloor(int f)
@@ -144,7 +146,7 @@ static void land(Hiss *e, Person *p)
 	int f = p->ropeF != SAKNAS ? p->ropeF : V_LOBBY;
 	p->ropeF = SAKNAS;
 	S.pano.out++;
-	exitOne(e, p, f);
+	exitOne(e, p, f, S.pano.setup == PH_ROPE ? "Nedfirad fr\214n panoramahissen" : "Nedkl\212ttrad fr\214n panoramahissen");
 	p->x = f == V_LOBBY ? -30 : K_INNER_X1 - 8;
 	pev(p, "{0} efter {1} s p\214 fasaden \320 {2}", S.pano.setup == PH_ROPE ? "Firad ner" : "Nere p\214 gatan", taltext(jsround(S.t - S.pano.t0)),
 		s_rng(PA_) < 0.5 ? "benen skakar" : "aldrig mer panoramahiss");

@@ -78,6 +78,7 @@ int arriveByCar(Person *p, int parked)
 		setTripDefault(p, p->goal, p->why);
 		p->state = P_INCAR; p->x = a->x;
 		S.stats.carsIn++;
+		pev(p, "K\232r in i garaget p\214 {0} och parkerar", vaning_et(a->floor));
 	}
 	return 1;
 }
@@ -115,6 +116,7 @@ void leaveBuilding(Person *p)
 		&& (p->kind == SORT_EMP || p->kind == SORT_VIS || p->kind == SORT_RES))
 	{
 		p->state = P_ASSEMBLY; p->backAt = UNDEF; S.fire.assembled++;
+		pev(p, "Ute! V\212ntar p\214 \214tersamlingsplatsen utanf\232r entr\216n tills branden \212r sl\212ckt");
 		return;
 	}
 	if (p->autoId) { Bil *a = bil(p->autoId); if (a) a->state = BIL_OUT; p->autoId = 0; }
@@ -124,27 +126,34 @@ void leaveBuilding(Person *p)
 		const Rutinsteg *ev = 0;
 		for (i = 0; i < p->nsched; i++) if (!p->sched[i].done && p->sched[i].go == -2) { ev = &p->sched[i]; break; }
 		p->state = P_AWAY; p->returnAt = ev ? ev->at : 99; p->spot = 0;
+		if (ev) pev(p, "G\214r ut \341 {0}{1}", p->why ? p->why : "", T_in(Tx(" \320 tillbaka ca {0}", klocka(ev->at))));
+		else pev(p, "G\214r ut \341 {0}{1}", p->why ? p->why : "", "");
+		logg(LOGG_PERSON, -1, p->id, "{0} g\214r hemifr\214n \341 {1}", pnamn(p), p->why ? p->why : "");
 		return;
 	}
 	moverLeaves(p);
 	p->dead = 1;
+	pev(p, p->movedOut ? "Flyttar h\212rifr\214n \320 hejd\214 huset!" : "L\212mnar huset \320 hejd\214!");
+	if (p->exitFloor != V_LOBBY) logg(LOGG_PERSON, -1, p->id, "{0} l\212mnar huset{1}", pnamn(p), T_in(Tx(" (fr\214n {0})", vaning_et(p->exitFloor))));
+	else logg(LOGG_PERSON, -1, p->id, "{0} l\212mnar huset{1}", pnamn(p), "");
 }
 
 /* branden är släckt: tillbaka in från återsamlingsplatsen – dit man var på väg, eller hem om det har blivit sent */
 void backFromAssembly(Person *p)
 {
 	p->evac = 0; p->state = P_TOQUEUE; p->floor = V_LOBBY; p->x = -30 - s_rand(LI_, 0, 30);
-	if (p->guest && p->touring) { p->evacFrom = SAKNAS; setTrip(p, V_LOBBY, 0, 0); return; }
-	if (!fireReturn(p)) leaveBuilding(p);
+	if (p->guest && p->touring) { p->evacFrom = SAKNAS; setTrip(p, V_LOBBY, "Tillbaka in efter branden \320 guiden v\212ntar", 0); return; }
+	if (!fireReturn(p, "Tillbaka in efter branden")) leaveBuilding(p);
 }
 /* efter branden: p går tillbaka dit hen var (evacFrom); 0 om det inte finns något att gå tillbaka till */
-int fireReturn(Person *p)
+int fireReturn(Person *p, const char *why)
 {
 	double h = hour();
 	int to = p->evacFrom;
 	p->evacFrom = SAKNAS;
 	if (to == SAKNAS || to == V_LOBBY || to == p->exitFloor || h >= 21 || (!floorOpen(to, h) && to != p->home)) return 0;
-	setTrip(p, to, 0, 0);
+	setTrip(p, to, why, 0);
+	pev(p, "Branden \212r sl\212ckt \320 g\214r in igen till {0}", vaning_et(to));
 	return 1;
 }
 
@@ -172,18 +181,23 @@ static void spawnCourier(void)
 	p = makePerson(SORT_STAFF, V_DOCK, truck.x + 150, 0);
 	p->role = ROLL_BUD; p->exitFloor = V_DOCK; p->cargo.kind = LAST_PAKET; p->cargo.kg = 40;
 	g = goals[s_pick(BUD_, ng)];
-	setTripDefault(p, g, 0);
+	{ Text t = Tx("Levererar paket till {0}", vaningsdata[g].kort); setTripDefault(p, g, T_str(&t)); }
 	S.people[S.npeople++] = p; truck.sent++;
+	pev(p, "Lastar av paket vid lastkajen \341 {0} ({1})", p->why ? p->why : "", vaning_et(g));
+	logg(LOGG_PERSON, -1, p->id, "{0} levererar till {1} \320 tar varuhissen", pnamn(p), vaning_et(g));
 }
 
+static int truckNoted;   /* (S.move.notes.truck: sägs en gång per flytt) */
 static void truckTick(double dt)
 {
 	double h = hour();
+	if (!moveOn()) truckNoted = 0;
 	if (!truck.finns && h >= 8 && h < 11.5)
 	{
-		if (moveOn()) return;
+		if (moveOn()) { if (!truckNoted) { truckNoted = 1; logg(LOGG_ALERT, -1, -1, "Leveransbilen f\214r v\212nta p\214 gatan \320 flyttbilen st\214r vid lastkajen, buden kommer senare"); } return; }
 		if (heistVanAtDock()) return;   /* (kuppens skåpbil står vid kajen) */
 		truck.finns = 1; truck.x = -260; truck.state = BIL_IN; truck.sent = 0;
+		logg(LOGG_SYS, -1, -1, "Leveransbilen backar in vid lastkajen p\214 P1");
 		return;
 	}
 	if (!truck.finns) return;
@@ -193,7 +207,7 @@ static void truckTick(double dt)
 		int busy = 0, i;
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->role == ROLL_BUD) busy++;
 		if (h < 11.5) { double r = s_rng(BUD_); if (busy < 3 && r < 0.03 * pace(h) * dt) spawnCourier(); }
-		if (h >= 12 && busy == 0) truck.state = BIL_OUT;
+		if (h >= 12 && busy == 0) { truck.state = BIL_OUT; logg(LOGG_SYS, -1, -1, "Leveransbilen k\232r iv\212g"); }
 	}
 	else if (truck.state == BIL_OUT) { truck.x -= 150 * dt; if (truck.x < -300) truck.finns = 0; }
 }
@@ -368,7 +382,7 @@ void resNext(Person *p, double h, Nasta *n)
 	}
 	if (p->floor != p->home) return;
 	shouldSleep = h >= p->sleepAt || h < p->wake;
-	if (shouldSleep != !!p->sleeping) p->sleeping = (char)shouldSleep;
+	if (shouldSleep != !!p->sleeping) { p->sleeping = (char)shouldSleep; pev(p, shouldSleep ? "L\212gger sig och somnar" : "Vaknar och g\212spar"); }
 	s = homeSpot(p);
 	if (s != p->spot)
 	{
@@ -386,6 +400,8 @@ static void awayTick(Person *p)
 	p->floor = V_LOBBY; p->exitFloor = V_LOBBY; p->x = -30 - s_rand(LI_, 0, 20);
 	setTripDefault(p, p->home, ev ? ev->why : "Hem");
 	if (p->hasCar && !arriveByCar(p, 0)) p->exitFloor = V_LOBBY;
+	pev(p, "Kommer hem \341 {0}", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} kommer hem till {1}", pnamn(p), vaning_et(p->home));
 }
 
 /* ---------- VIP-besök med helikopter ---------- */
@@ -440,7 +456,7 @@ static void heliTick(double dt)
 	{
 		int nagon = 0;
 		for (i = 0; i < S.npeople; i++) if (S.people[i]->vip) nagon = 1;
-		if (!nagon) heli.state = HELI_LEAVE;
+		if (!nagon) { heli.state = HELI_LEAVE; logg(LOGG_SYS, -1, -1, "Helikoptern lyfter fr\214n taket"); }
 	}
 	else if (heli.state == HELI_LEAVE) { heli.y -= 110 * dt; if (heli.y < -300) heli.finns = 0; }
 }

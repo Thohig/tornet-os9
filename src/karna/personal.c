@@ -10,7 +10,7 @@
 
 /* takskena.c och besok.c: det personalen behöver veta om gondolen och flyttdagen */
 int cleanerParked(void);
-void cleanerRecall(void);
+int cleanerRecall(void);
 int gondolaBusy(void);       /* hissbalken har takskenan, eller flytten behöver den */
 int moveHoistDone(void);     /* !S.move || flytten klar || utan hissbalk (lastarens pass) */
 int visningDone(void);       /* !S.visning || rundvisningen klar */
@@ -140,6 +140,7 @@ static const char *dutyWhy(int kind, int f)
 	}
 	return "";
 }
+const char *dutyWhyPublic(int kind, int f) { return dutyWhy(kind, f); }
 Person *callJanitor(int kind, int f, double x, int desc)
 {
 	Person *p = freeJanitor();
@@ -148,6 +149,7 @@ Person *callJanitor(int kind, int f, double x, int desc)
 		p->dutyKind = kind; p->dutyF = f; p->dutyX = x; p->dutyDesc = desc;
 		if (p->state == P_OFFICE) p->timer = 0;
 		pev(p, "Uppdrag: {0}", dutyWhy(kind, f));
+		logg(LOGG_PERSON, -1, p->id, "{0} (vaktm\212stare): {1}", pnamn(p), dutyWhy(kind, f));
 	}
 	else
 	{
@@ -274,7 +276,7 @@ static int mayLeave(Person *p)
 {
 	if (personal[p->crewId].post != POST_GONDOLA || !atPost(p)) return 1;
 	if (cleanerParked()) return 1;
-	cleanerRecall();
+	if (cleanerRecall()) pev(p, "Hissar upp gondolen till taket");
 	return 0;
 }
 
@@ -303,7 +305,7 @@ static int jobFloor(Person *p, int bi)
 void dutyNext(Person *p, Nasta *n)
 {
 	if (p->floor == p->dutyF || inFireZone(p->dutyF)) { n->ok = 0; return; }
-	satt(n, p->dutyF, 0, 0);
+	satt(n, p->dutyF, dutyWhy(p->dutyKind, p->dutyF), 0);
 }
 
 void crewNext(Person *p, double h, Nasta *n)
@@ -318,12 +320,20 @@ void crewNext(Person *p, double h, Nasta *n)
 	if (shiftOver(p, h, busy))
 	{
 		if (!mayLeave(p)) return;
-		satt(n, p->exitFloor, "Passet \212r slut", -1);
+		{
+			int nx = relief(p->crewId);
+			Text t;
+			if (c->post == POST_TERRACE) t = Tx("Flytten \212r klar \320 \214ker med flyttbilen");
+			else if (c->sub >= 0) { Person *g = personById(visning_host()); t = Tx("{0} \212r tillbaka \320 tackar f\232r sig och g\214r", g ? g->name : "Receptionisten"); }
+			else t = Tx("Passet \212r slut{0}", nx >= 0 ? T_in(Tx(" \320 {0} tar \232ver", personal[nx].namn)) : "");
+			satt(n, p->exitFloor, T_str(&t), -1);
+		}
 		return;
 	}
 	if (p->onBreak && ((busy && c->urgent) || S.t >= p->breakUntil))
 	{
 		p->onBreak = 0; p->breakWhere = MAL_INGEN; p->breakF = SAKNAS;
+		pev(p, busy && c->urgent ? "Larm! Rasten f\214r v\212nta" : "Rasten \212r slut");
 	}
 	if (p->onBreak)
 	{
@@ -410,6 +420,7 @@ Person *spawnCrew(int i, int atStart, int from)
 		p->floor = off && V_BREAK >= 0 ? V_BREAK : pf;
 		gotoSpot(p, p->floor);
 		p->x = p->spot->x; p->state = P_OFFICE; p->face = p->spot->face ? p->spot->face : 1; p->timer = CREW_LOOK;
+		pev(p, "{0} \341 {1}", c->titel, p->spot->desc ? p->spot->desc : "");
 	}
 	else
 	{
@@ -417,6 +428,8 @@ Person *spawnCrew(int i, int atStart, int from)
 		crewNext(p, hour(), &first);
 		if (!first.ok) { first.f = pf; first.why = "Till jobbet"; }
 		setTrip(p, first.f, first.why, 0);
+		pev(p, "{0} \341 {1} \341 {2}", from == V_LOBBY ? "Kliver in i entr\216n" : "Kliver ur flyttbilen vid lastkajen", c->titel, p->why ? p->why : "");
+		logg(LOGG_PERSON, -1, p->id, "{0} ({1}) kommer till jobbet", pnamn(p), roll_namn[c->roll]);
 	}
 	(void)hasTemp;
 	return p;

@@ -24,8 +24,9 @@ void kupp_init(void) { if (!KU_) KU_ = strom("kuppen"); }
 #define GOLD 412
 
 enum { J_LEDARE, J_BORR, J_VAKT, J_BIL };
-static const struct { const char *name; int job; } GANG[5] = {
-	{ "Ronny", J_LEDARE }, { "Roger", J_BORR }, { "Tompa", J_BORR }, { "Benke", J_VAKT }, { "Jojje", J_BIL } };
+static const struct { const char *name; int job; const char *task; } GANG[5] = {
+	{ "Ronny", J_LEDARE, "H\214ller driftcentralen \320 \042ingen r\232r hissarna!\042" }, { "Roger", J_BORR, "Borrar i valvet" },
+	{ "Tompa", J_BORR, "H\214ller i borren och svettas" }, { "Benke", J_VAKT, "Vaktar gisslan i Sky Caf\216" }, { "Jojje", J_BIL, "Sitter i sk\214pbilen med motorn ig\214ng" } };
 static const unsigned long SKIN[5] = { 0xf6c48f, 0xffdbb8, 0xd9a066, 0xe0ac7a, 0xffe4c8 };
 enum { R_VAN, R_HELI, R_TRAIN };
 
@@ -123,11 +124,13 @@ static void spawnGang(void)
 		memset(&p->look, 0, sizeof(p->look));
 		p->look.skin = SKIN[i]; p->look.shirt = p->look.pants = 0x5b6b3a; p->look.hairC = 0x1b1033; p->look.tieC = 0xffe14d;
 		p->look.stripe = 1; p->look.acc = 4;
-		p->role = ROLL_RANARE; p->robber = 1; p->exitFloor = V_DOCK; p->task = GANG[i].name;
-		if (GANG[i].job == J_BORR) { p->cargo.kind = LAST_VERKTYGSLADA; p->cargo.kg = 14; }
+		p->role = ROLL_RANARE; p->robber = 1; p->exitFloor = V_DOCK; p->task = GANG[i].task;
+		p->title = GANG[i].job == J_LEDARE ? "R\214nare (ledaren)" : GANG[i].job == J_BORR ? "R\214nare (borrar)" : GANG[i].job == J_VAKT ? "R\214nare (vaktar gisslan)" : "R\214nare (chauff\232r)";
+		if (GANG[i].job == J_BORR) { p->cargo.kind = LAST_VERKTYGSLADA; p->cargo.kg = 14; last_namn(p, "borrmaskin"); }
 		folk_add(p);
 		S.heist.gang[S.heist.ngang++] = p->id;
-		setTrip(p, postOf(GANG[i].job), 0, 0);
+		setTrip(p, postOf(GANG[i].job), GANG[i].task, 0);
+		pev(p, "Kliver ur sk\214pbilen vid lastkajen \341 {0}", GANG[i].task);
 	}
 	sag(robber(J_LEDARE), "Okej grabbar \320 precis som vi \232vade. Varuhissen!");
 }
@@ -188,7 +191,7 @@ static void newcomers(void)
 		if (p->id < S.heist.idFrom || p->hostage || !eligible(p) || p->trips > 0) continue;
 		if (!S.heist.police) { p->hostage = 1; S.heist.hostages++; pev(p, "R\201N! R\214narna samlar alla i Sky Caf\216"); continue; }
 		if (p->state != P_TOQUEUE && p->state != P_WAIT) continue;
-		setTrip(p, p->exitFloor, 0, 1);
+		setTrip(p, p->exitFloor, "Polisen har sp\212rrat av huset \320 v\212nder", 1);
 		pev(p, "Polisen har sp\212rrat av \320 kommer tillbaka en annan dag");
 	}
 }
@@ -400,7 +403,7 @@ void heistTick(double dt)
 		int want;
 		if (p->state != P_OFFICE) continue;
 		want = S.heist.ph == KU_FLEE ? S.heist.fleeF : postOf(jobOf(p));
-		if (p->floor != want) { releaseSpot(p); setTrip(p, want, 0, 0); }
+		if (p->floor != want) { int k = gangIndex(p); releaseSpot(p); setTrip(p, want, S.heist.ph == KU_FLEE ? "Flyr med guldet" : GANG[k >= 0 ? k : 0].task, 0); }
 	}
 	if (S.heist.ph == KU_IN)
 	{
