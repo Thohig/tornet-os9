@@ -17,6 +17,7 @@
 #include "../kort.h"
 #include "../ritintern.h"
 #include "../karna/tid.h"
+#include "../beskriv.h"
 
 #define RAD 11            /* radhöjden */
 #define KANT 4
@@ -528,45 +529,6 @@ static void gemener(char *s)
 		else if (c == 0x81) *s = (char)0x8C; else if (c == 0x80) *s = (char)0x8A; else if (c == 0x85) *s = (char)0x9A;
 	}
 }
-/* personens läge (stateInfo i describe.js): etiketten för personalen på sin plats, och färgen */
-static unsigned long lage(Person *p, const char **etikett)
-{
-	*etikett = 0;
-	if (p->dead) return 0x8d96c9;
-	switch (p->state)
-	{
-	case P_TOQUEUE: return 0x9fb3ff;
-	case P_WAIT: return p->mood == 2 ? 0xff5d52 : 0xffe14d;
-	case P_BOARDING: case P_RIDE: return p->car ? hissdata[p->car->id].farg : 0xffffff;
-	case P_EXITING: return 0x7cf06b;
-	case P_STAIRS: case P_INSTAIRS: return 0x22c55e;
-	case P_OFFICE:
-		if (p->crewId >= 0 && p->spot)
-		{
-			int post = p->spot->post;
-			if (post == POST_CHIEF) { *etikett = "VID KONTROLLBORDET"; return 0x2a5db0; }
-			if (post == POST_PRODUCER) { *etikett = "VID BEVAKNINGEN"; return 0x2a5db0; }
-			if (post == POST_RECEPTION) { *etikett = "I RECEPTIONEN"; return 0xbd6d91; }
-			if (post == POST_GONDOLA) { *etikett = "I GONDOLEN"; return 0x2a5db0; }
-			if (post == POST_TERRACE) { *etikett = "P\201 TERRASSEN"; return 0xff8c42; }
-			if (p->onBreak)
-			{
-				int w = p->breakWhere;
-				*etikett = w == MAL_CAFE ? "RAST I SKY CAF\203" : w == MAL_KIOSK ? "LUNCH I KIOSKEN" : w == MAL_PLATFORM ? "P\201 PERRONGEN"
-					: w == MAL_VENDING ? "VID AUTOMATEN" : w == MAL_ROOF ? "RAST P\201 TAKET" : "FIKAR";
-				return 0xbd913b;
-			}
-			*etikett = p->spot->brk ? "I PERSONALRUMMET" : "ST\201R OCH V\200NTAR";
-			return p->spot->brk ? 0xbd913b : 0xb388ff;
-		}
-		return 0xb388ff;
-	case P_AWAY: return 0x8d96c9;
-	case P_ASSEMBLY: return 0xff8c42;
-	case P_INCAR: return 0x94a3b8;
-	case P_ROPE: return 0xff8c42;
-	}
-	return 0xffffff;
-}
 static int ordning(int st)
 {
 	switch (st)
@@ -608,7 +570,7 @@ static void registret(const PanelLage *L)
 	{
 		Person *p = lista[i];
 		const char *et;
-		unsigned long c = lage(p, &et);
+		unsigned long c = person_lage(p, &et);
 		char var[64], namn[48], t[16];
 		const char *gal = p->car ? p->car->name : "";
 		short y0 = y;
@@ -1177,32 +1139,6 @@ static void foljHiss(Hiss *e)
 	block_slut(y0);
 }
 
-/* personens läge (stateInfo): etiketten för alla lägen */
-static const char *lagestext(Person *p, char *buf)
-{
-	const char *et;
-	if (p->dead) return "HAR G\201TT";
-	switch (p->state)
-	{
-	case P_TOQUEUE: return "G\201R TILL HISSARNA";
-	case P_WAIT: return p->mood == 2 ? "V\200NTAR \320 ARG!" : "V\200NTAR";
-	case P_BOARDING: { Text t = Tx("KLIVER P\201 {0}", p->car ? p->car->name : ""); strcpy(buf, T_str(&t)); return buf; }
-	case P_RIDE:
-	{
-		Hiss *e = p->car;
-		Text t = e && ((!S.power && e->mode == M_NORMAL) || (e->mode == M_BROKEN && e->hasFault && e->fault.trapped)) ? Tx("INST\200NGD I {0}!", e->name) : Tx("\201KER I {0}", e ? e->name : "");
-		strcpy(buf, T_str(&t)); return buf;
-	}
-	case P_EXITING: return "KLIVER AV";
-	case P_STAIRS: case P_INSTAIRS: return "TAR TRAPPAN";
-	case P_OFFICE: lage(p, &et); return et ? et : p->sleeping ? "SOVER" : "INNE";
-	case P_AWAY: return "BORTA";
-	case P_ASSEMBLY: return "UTE \320 \201TERSAMLING";
-	case P_INCAR: return "K\205R BIL";
-	case P_ROPE: return S.pano.finns && S.pano.setup == PH_LADDER ? "KL\200TTRAR NER" : "FIRAS NER";
-	}
-	return "?";
-}
 static const char *const ROLLNAMN[23] = { "", "Vaktm\212stare", "Natt-DJ p\214 Kanal 97", "Nattekniker p\214 Modemkungen", "Driftchef", "Bildproducent",
 	"Receptionist", "F\232nsterputsare", "Lastare p\214 Lyft & B\212r", "Vikarie fr\214n Kontorsservice", "Kv\212llsv\212rd", "V\212ktare", "St\212dare", "Bud",
 	"Hisstekniker", "Flyttgubbe p\214 Lyft & B\212r", "Ambulanssjukv\214rdare", "Arbetsledare p\214 hissjouren", "R\214nare i overall fr\214n \"Fasad & F\232nster AB\"",
@@ -1219,7 +1155,7 @@ static void foljPerson(const PanelLage *L, Person *p)
 	short y0 = y;
 	char buf[400], lb[64];
 	const char *et;
-	unsigned long c = lage(p, &et);
+	unsigned long c = person_lage(p, &et);
 	Text t;
 	{
 		/* följer med kameran, eller spårar bara i panelen (camSel) */
@@ -1244,7 +1180,7 @@ static void foljPerson(const PanelLage *L, Person *p)
 	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x404040);
 	/* läget i sin färg */
 	{
-		const char *s = oversatt_bild(lagestext(p, lb));
+		const char *s = oversatt_bild(person_lagestext(p, lb));
 		short w = bredd(s, (int)strlen(s)) + 8;
 		ruta(KANT + 4, y + 2, KANT + 4 + w, y + RAD + 2, c);
 		skriv(KANT + 8, y + RAD, s, ljus_text(c));

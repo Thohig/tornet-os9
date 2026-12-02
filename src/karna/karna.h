@@ -149,7 +149,7 @@ typedef struct {
 	int occ[V_FLOORS][32];                        /* S.occ: personens id per plats (0 = ledig) */
 	double weatherTemp, weatherCold;
 	double techCallAt;                            /* NaN = null */
-	struct { char finns; long by; double t0, until; int n; } techCall;   /* samtalet till hissjouren (extra tekniker) */
+	struct { char finns; long by; double t0, until; int n, trapped; } techCall;   /* samtalet till hissjouren (extra tekniker); trapped = hissen där folk sitter fast (-1), bara texten */
 	double extraAt;                               /* NaN = null */
 	struct { char finns; int car; double at; } foreman;
 	/* incidenterna (incidents.js, weather.js): dygnets tidtabell, förvarningen, brand, brandkår, strömavbrott, storm */

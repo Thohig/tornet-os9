@@ -31,6 +31,7 @@ add_application(Tornet
     src/mac/main.c
     src/mac/panel.c
     src/kort.c
+    src/beskriv.c
     src/rita.c
     src/rita_liv.c
     src/rita_hall.c

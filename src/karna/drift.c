@@ -620,6 +620,7 @@ static void callExtra(Person *t, Hiss **queued, int n)
 			k += snprintf(names + k, sizeof(names) - k, "%s%s", i ? ", " : "", queued[i]->name);
 			if (k >= (int)sizeof(names)) k = sizeof(names) - 1;
 		}
+		S.techCall.trapped = stuck ? stuck->id : -1;
 		what = stuck ? T_in(Tx("folk sitter fast i {0}", stuck->name)) : T_in(Tx("{0} trasiga hissar st\214r i k\232 ({1})", taltext(n), names));
 		pev(t, "Ringer hissjouren: {0} \320 ber om en extra tekniker", what);
 		logg(LOGG_ALERT, -1, t->id, "{0} ringer hissjouren \320 {1}, en extra tekniker skickas", pnamn(t), what);

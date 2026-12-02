@@ -322,3 +322,66 @@ const Boendetyp boendetyper[BOENDETYPER] = {
 	{ "vd", { 8, 6, 10, 7, -1 } },
 	{ "artist", { 8, 7, 9, -1 } },
 };
+
+const char *const personal_rader[PERSONAL][2][PERSONAL_RADER] = {
+	{ { "Allt gr\232nt p\214 sk\212rmarna", "H1 har varit flitig i dag", "N\214gon borde sm\232rja L2", "Kaffet har kallnat \320 igen", "Lugnt. N\212stan f\232r lugnt.", 0 }, { "Fem minuter utan larm, tack", "Har n\214gon sett min mugg med kattungarna?", "K\232ttbullar i matl\214dan igen", "Jag h\232r larmet i s\232mnen numera", 0 } },
+	{ { "Nattskiftet \320 b\212sta skiftet", "Tyst i schakten", "Var \212r min termos?", "V st\214r och sover igen", "H\232rru Siv, vaken?", 0 }, { "Mackor med leverpastej, minsann", "Bara en kort tupplur\311", "Tre timmar kvar till Gun-Britt", 0 } },
+	{ { "Bra bild, bra bild!", "Zooma, zooma\311", "Den h\212r ska till kv\212llsnyheterna", "Var \212r action n\212r man beh\232ver den?", "Kamera tv\214 \320 nu!", 0 }, { "Ahlgrens bilar eller Kexchoklad?", "Automaten \214t min femkrona!", "Snabbt nu \320 kameran sk\232ter sig sj\212lv", "Gun-Britt, du har v\212l koll?", 0 } },
+	{ { "Natten \212r min", "Sk\212rm fyra flimrar igen", "Inget r\232r sig. Bra.", "Rune snarkar\311", "Ett ensamt f\232nster lyser p\214 13", 0 }, { "D\212r g\214r sista t\214get", "Sk\232nt med lite frisk luft", "Perrongen \212r s\214 tom p\214 natten", "En macka och en kopp te", 0 } },
+	{ { "V\212lkommen till Tornet!", "Hissarna finns till h\232ger", "Har du bokat tid?", "Skriv p\214 bes\232kslistan, tack", "Vem ska du tr\212ffa?", "Tornet, Berit, god dag!", 0 }, { "En latte med extra skum, tack", "\200ntligen sitta ner", "Telefonen f\214r ringa en stund", "Vilken utsikt h\212rifr\214n!", 0 } },
+	{ { "Skrubba, skrubba\311", "Fl\212ckfritt!", "Titta inte ner, Hasse", "Vem har kladdat p\214 trettonde v\214ningen?", "F\232nster nummer femtusen\311", 0 }, { "Termoskaffe smakar b\212st p\214 taket", "Korv med br\232d och senap, tack", "Bl\214ser det upp f\214r jag g\214 hem", "Mina armar, mina armar\311", 0 } },
+	{ { "Pannan g\214r som en klocka", "Var \212r skiftnyckeln?", "1,4 bar \320 fint s\214", "Det knackar i r\232ren igen", "Den h\212r pannan \212r \212ldre \212n jag", 0 }, { "Ett lysr\232r till\311", "Den d\212r d\232rren har knarrat sen -87", "Wienerbr\232d, \212ntligen", "Vem har l\214nat min stege?", 0 } },
+	{ { "Sakta i backarna!", "Akta pianot!", "Lite till \311 STOPP!", "Rulla, rulla!", "H\232rru balken, mer slack!", 0 }, { 0 } },
+	{ { "Det \212r rundvisning i dag \320 kan jag hj\212lpa till?", "Hur funkar den h\212r telefonen?", "Tornet, Kicki \311 nej, receptionen \311 god dag!", "Vilken knapp var det nu?", "Skriv p\214 listan, tack!", 0 }, { 0 } },
+	{ { "God kv\212ll och v\212lkommen till Tornet!", "Sent ute i kv\212ll?", "Skriv p\214 kv\212llslistan, tack", "Tornet, Yvonne, god kv\212ll!", "Hissarna g\214r hela natten", 0 }, { "Bara en Japp, sedan tillbaka", "S\214 tyst huset \212r p\214 natten", "Te och kn\212ckebr\232d \320 nattens lyx", "Snart kommer Berit och tar \232ver", 0 } },
+};
+
+const char *const gag_tema[TEMA_ANTAL][GAG_RADER] = {
+	{ 0 },   /* - */
+	{ 0 },   /* station */
+	{ "Var parkerade jag nu?", 0 },   /* garage */
+	{ "Paket till v\214ning 9!", "Var \212r f\232ljesedeln?", 0 },   /* dock */
+	{ 0 },   /* lobby */
+	{ "Gapa stooort!", "Det k\212nns bara lite\311", "Gl\232m inte tandtr\214den!", 0 },   /* dentist */
+	{ "Det \212r ingen bugg \320 det \212r en feature!", "En bana till\311", "Vem skrev \232ver min sparfil?", 0 },   /* game */
+	{ "T\212nk utanf\232r boxen!", "Mer neonrosa!", "Kunden vill ha en delfin i filmen", 0 },   /* ad */
+	{ "Inv\212ndning!", "Enligt paragraf 12\311", "Faktureras per kvart", 0 },   /* law */
+	{ "R\212ntan \212r 7 %!", "Ta en nummerlapp, tack", "I tre exemplar!", 0 },   /* bank */
+	{ "Vilken utsikt!", "En latte, tack", "Byter hiss h\212r \320 smart!", 0 },   /* sky */
+	{ "Ni lyssnar p\214 Kanal 97!", "Ring in och t\212vla!", "N\212sta l\214t \212r en riktig d\212nga!", 0 },   /* radio */
+	{ "Och KN\200LYFT!", "K\212nn hur det br\212nner!", "Fem till!", 0 },   /* aerobic */
+	{ "Har du testat att starta om?", "Modemet piper konstigt\311", "Y2K blir lugnt\311 va?", 0 },   /* server */
+	{ "Vilken fin pudel!", "Vem sl\212ppte ut taxen?", "Vov!", 0 },   /* spa */
+	{ "Det borde inte bubbla s\214\311", "Eureka!", "Varf\232r gl\232der den?", 0 },   /* lab */
+	{ "Vad blir det till middag?", "Var \212r fj\212rrkontrollen?", "Dags att vattna blommorna", "Spelar in p\214 video!", "Mamma, f\214r jag spela Nintendo?", 0 },   /* apartments */
+	{ "Vilken utsikt!", "Tomaterna v\212xer s\214 det knakar", "Kolla, en helikopter!", 0 },   /* roof */
+};
+const char *const gag_vanlig[GAG_RADER] = { "Har n\214gon sett min h\212ftapparat?", "Snart fredag!", "Vem tog min yoghurt?!", "Kopiatorn har papperstrassel IGEN", "Min Tamagotchi \212r hungrig", "Har du f\214tt mitt fax?", "Kaffet \212r slut!", 0 };
+const char *const gag_roll[ROLL_ANTAL][GAG_RADER] = {
+	{ 0 },   /* - */
+	{ "Ett lysr\232r till\311", "Det knarrar i den h\212r d\232rren", "Var \212r skiftnyckeln?", "Pannan ska ses \232ver i morgon", 0 },   /* vaktmästare */
+	{ "Ni lyssnar p\214 Kanal 97!", "N\212sta l\214t \212r en riktig d\212nga!", "Ring in och \232nska!", "Klockan \212r mycket \320 stanna kvar!", 0 },   /* nattdj */
+	{ "Har du testat att starta om?", "Modemet piper igen", "Kaffe nummer fem", "Servern lever \320 \212n s\214 l\212nge", 0 },   /* nattekniker */
+	{ 0 },   /* driftchef */
+	{ 0 },   /* bildproducent */
+	{ 0 },   /* receptionist */
+	{ 0 },   /* fönsterputsare */
+	{ 0 },   /* lastare */
+	{ 0 },   /* vikarie */
+	{ 0 },   /* kvällsvärd */
+	{ "Allt lugnt p\214 min runda", "Vem l\212mnade d\232rren ol\214st?", "Ficklampan beh\232ver nya batterier", "Klockan tre \320 dags f\232r n\212sta runda", 0 },   /* väktare */
+	{ "Vem har tappat konfetti h\212r?", "Torka f\232tterna!", "Dammsugaren l\214ter konstigt", "Tre papperskorgar kvar", 0 },   /* städare */
+	{ "Paket till v\214ning nio!", "Kvittera h\212r, tack", "Var ligger 402?", 0 },   /* bud */
+	{ "Den h\212r bromsen har sett b\212ttre dagar", "Var \212r tretton-nyckeln?", "Sm\232rj, sm\232rj", "Vem har tryckt p\214 alla knappar?!", 0 },   /* hisstekniker */
+	{ "PIVOT!", "Lyft med benen!", "Vem packar b\232cker i en enda l\214da?!", "Ett, tv\214, tre \320 LYFT!", 0 },   /* flyttgubbe */
+	{ "F\232rsiktigt med b\214ren", "Ta det lugnt, vi \212r h\212r nu", "Puls och andning \320 bra", 0 },   /* ambulans */
+	{ "Det h\212r ska rapporteras", "Vem servade den h\212r senast?", "Linorna ska bytas var tionde \214r!", "Jag vill se loggboken", 0 },   /* arbetsledare */
+	{ 0 },   /* rånare */
+	{ "Ur v\212gen!", "R\232kdykare p\214 v\212g upp", "Sl\212ckt h\212r \320 vidare!", 0 },   /* brandman */
+	{ 0 },   /* räddare */
+	{ 0 },   /* hund */
+	{ 0 },   /* hundfrisör */
+};
+const char gag_roll_har[ROLL_ANTAL] = { 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0 };
+const char *const gag_uppdrag[5][GAG_RADER] = { { 0 }, { "Huvudkranen \320 var \212r den nu igen?", "Medsols eller motsols\311", "Det forsar!", "Hinkar! N\214gon!", 0 }, { 0 }, { "Hit med dig, vovven!", "Fifi! FIFI!", "N\214gon har sett en pudel?", "Den \212r snabbare \212n den ser ut", 0 }, { "H\214ll i dig, Hasse!", "Den h\212r veven har inte r\232rts sen -79", "En v\214ning till\311", "Hasse, sluta vinka och h\214ll i dig!", 0 } };
+const char *const gag_fast[GAG_RADER] = { "HALL\201! Kan n\214n ringa n\214n?", "Jag har i alla fall utsikt\311", "Titta inte ner, Hasse", "F\232nstren p\214 13:an \212r skinande rena nu iaf!", "Kaffe vore inte fel nu", 0 };

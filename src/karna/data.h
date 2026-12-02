@@ -176,4 +176,20 @@ extern const Bohag bohag[BOHAG_ANTAL];
 typedef struct { const char *typ; int mobler[6]; } Boendetyp;
 extern const Boendetyp boendetyper[BOENDETYPER];
 
+/* personalens repliker (CREW lines): [personal][0 = på posten, 1 = på rasten], 0 sist */
+#define PERSONAL_RADER 8
+extern const char *const personal_rader[PERSONAL][2][PERSONAL_RADER];
+
+#define TEMA_ANTAL 18
+#define ROLL_ANTAL 23
+/* småpratet från rummen (GAGS i pixfolk.js): per tema (TEMA_*), kontorets vanliga, per roll (ROLL_*), vaktmästaren på
+ * uppdrag (DUTY_*: 0 = inget, 1 läckan, 2 rulltrappan, 3 hunden, 4 gondolen) och fönsterputsaren som sitter fast; 0 sist */
+#define GAG_RADER 8
+extern const char *const gag_tema[TEMA_ANTAL][GAG_RADER];
+extern const char *const gag_vanlig[GAG_RADER];
+extern const char *const gag_roll[ROLL_ANTAL][GAG_RADER];
+extern const char *const gag_uppdrag[5][GAG_RADER];
+extern const char *const gag_fast[GAG_RADER];
+extern const char gag_roll_har[ROLL_ANTAL];   /* rollen har en lista (även tom) – annars kontorets */
+
 #endif
