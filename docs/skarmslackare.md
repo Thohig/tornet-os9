@@ -108,10 +108,32 @@ senare med Color QuickDraw ([Internet Archive, Tucows-kopian](https://archive.or
 - Att MacDim kör After Dark-moduler säger både MacDim och en läsare 2002. Två läsare 2004 fick det inte att
   fungera ([ATPM 7.10, läsarkommentarer](http://www.atpm.com/7.10/roundup.shtml)).
 
+Arkivet `MacDim_2.2.1_and_Modules.sit` (1,2 MB, StuffIt 5, hämtat 2026-12-02) visar hur det ser ut: MacDim själv
+är en kontrollpanel (typ `cdev`, skapare `MDim`), och alla elva modulerna (Blackout, ChaosZoom, Coral, Fireballs,
+Flame, Henon, LangtonAnts, Molecules, PixelGallery, ShadeCluster och Tunnelvision) är vanliga program med typen
+`APPL` i mappen MacDim Modules. Dokumentationen (`Read Me!`, `About the modules` och en ReadMe per modul) är packad
+med StuffIts metod 13 och är inte uppackad än.
+
 Det betyder att **MacDim kan ersätta vakten** i väg A: Tornet vila läggs in som det program MacDim startar.
 Tornet vila avslutar sig ändå själv vid mus eller tangent. **Obekräftat:** hur MacDim avslutar ett program den
 startat, om den alls gör det, och om en riktig MacDim-modul behöver något mer än ett vanligt program. Svaret står
 troligen i dokumentationen i arkivet `MacDim_2.2.1_and_Modules.sit` på Macintosh Repository.
+
+### Andra skärmsläckare för OS 9
+
+Från sidorna på Macintosh Repository (ingen av dem anger licens):
+
+- **Dog's Life** (The Disney Channel, 1996, FAT, Mac OS 7–9.2.2): en kontrollpanel som spelar upp hundscener. Den
+  har inga moduler och startar inga andra program
+  ([Macintosh Repository](https://www.macintoshrepository.org/2528-dog-s-life-screen-saver)).
+- **Setting Sun** (Dair Grant, Purple Shark Software, 2000–2001, PowerPC, Mac OS 8.1 eller senare): "a modern
+  application based screen saver, which uses plug-ins", med 3D-plugin, och andra har gjort plugin till den
+  (Trinfinity, Terrain Project, QTFloat)
+  ([Macintosh Repository](https://www.macintoshrepository.org/2172-setting-sun)). Den är den enda av de tre som
+  tar moduler, men pluginformatet har jag inte hittat beskrivet. Upphovsmannens sida, `www.webthing.net/settingsun/`,
+  svarade inte när jag försökte (tidsgräns tre gånger).
+- **MaxScreenSaver** (Jesse Boley, 2000, version 1.0 och 1.1): sidan saknar beskrivning, så det går inte att säga vad
+  den gör ([Macintosh Repository](https://www.macintoshrepository.org/631-maxscreensaver)).
 
 ### Ett vanligt program som startas vid inaktivitet
 
