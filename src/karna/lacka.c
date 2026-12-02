@@ -101,6 +101,8 @@ int startLeakAt(int f)
 		Person *p = S.people[i];
 		if (p->floor == S.leak.src && p->state == P_OFFICE && !p->role) pev(p, "Ett r\232r har spruckit \320 det forsar ur taket!");
 	}
+	/* (det gröna vattnet i JS, green: src === LAB, händer aldrig: LAB = floorWith('lab') är -1, se sources. Därför
+	 * inga gröna pölar, ingen grön text i loggen, på kortet eller i sammanfattningen) */
 	logg(LOGG_ALERT, -1, -1, "Ett vattenr\232r har spruckit p\214 {0}{1} \320 vattnet rinner ned\214t", vaning_et(S.leak.src), "");
 	fx(380, 0, "PLASK!", 0x3f7cff, 1.6, 0);
 	incidentStarted(S.leak.src);
