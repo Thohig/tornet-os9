@@ -18,3 +18,22 @@ cmake .. -DPROV_FRO=1 -DPROV_TIMME=15.5      # tillbaka: cmake .. -UPROV_FRO -UP
 
 En utgåva provas före släppet med `tools/slapp.sh --prova`: filerna i `dist/<version>/` är desamma som releasen
 får, så `.hqx` kan föras över och packas upp på Macen som en spelare gör.
+
+## Utvecklingsbyggen och utgåvor
+
+Ett vanligt bygge (`cmake --build build`, `mac9`) är ett utvecklingsbygge och heter till exempel `0.9 utv 7a0fec0`
+efter den commit det byggdes ur, med ett `+` när arbetskatalogen har ändringar som inte är committade. Namnet står
+i Visa info, i loggens första rad och i fönstrets titel. `cmake/version.cmake` skriver versionen vid varje bygge.
+Bara `tools/slapp.sh` bygger utgåvor (`-DTORNET_UTGAVA=ON`), och de heter som taggen: `0.9d`.
+
+## Ordningen på en riktig Mac
+
+| Var | Vad |
+|---|---|
+| *Applications (Mac OS 9):Tornet* | Den senaste utgåvan, uppackad ur releasens `.hqx`. Byts ut när en ny utgåva släpps |
+| Skrivbordet: *Tornet* | Ett alias till utgåvan ovan, det enda av Tornet på skrivbordet |
+| *Applications (Mac OS 9):Test Apps* | Utvecklingsbyggen från `mac9` (och `Karnprov`), utan alias |
+| *Installationer och skivavbilder* (på skrivbordet) | Gamla installationsfiler (`.hqx`, `.dsk`) |
+
+Utgåvan och utvecklingsbyggena delar *Tornet inställningar* och *Tornet log* i Preferences, så loggen är från det
+som kördes senast. Skärmsläckaren är inte installerad.

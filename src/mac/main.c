@@ -40,6 +40,7 @@
 #include "karna/karna.h"
 #include "panel.h"
 #include "kopiera.h"
+#include "tornet_version.h"   /* (build/: skrivs av cmake/version.cmake) */
 #include "../kort.h"
 #include "../regi.h"
 #include "../ljud.h"
@@ -402,14 +403,14 @@ static void byt_skala(short s)
 /* fönstrets titel: klockan, farten och det som följs */
 static void titel(void)
 {
-	char s[80], ut[6];
+	char s[200], ut[6];
 	Str255 p;
 	int m = (int)floor(hour() * 60), n;
 	static const char *const FART[4] = { "1/4x", "1/2x", "1x", "2x" };   /* (Mac Roman har inget × eller ¼) */
 	if (m == minut) return;
 	minut = m;
 	klockstrang(hour(), ut);
-	n = snprintf(s, sizeof(s), "Tornet \320 %s \245 %s%s", ut, paus ? "paus" : spola ? "12x >>" : FART[fart], "");
+	n = snprintf(s, sizeof(s), "Tornet%s \320 %s \245 %s%s", TORNET_UTV ? " " TORNET_VERSION_TEXT : "", ut, paus ? "paus" : spola ? "12x >>" : FART[fart], "");   /* (ett utvecklingsbygge visar sin version) */
 	if (regi_aktiv) n += snprintf(s + n, sizeof(s) - n, " \245 %s", oversatt("Regiss\232ren"));
 	else if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following" : "f\232ljer", S.elevators[folj_hiss].name);
 	else if (folj_person >= 0)
@@ -419,6 +420,7 @@ static void titel(void)
 			if (S.people[i]->id == folj_person) { n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following" : "f\232ljer", S.people[i]->name); break; }
 	}
 	else if (folj_vaning >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following floor" : "f\232ljer v\214ning", vaningsdata[folj_vaning].etikett);
+	if (n > (int)sizeof(s) - 1) n = (int)sizeof(s) - 1;   /* (snprintf ger längden texten skulle ha fått) */
 	p[0] = (unsigned char)n;
 	memcpy(p + 1, s, n);
 	SetWTitle(win, p);
@@ -1000,7 +1002,7 @@ int main(void)
 	Gestalt(gestaltSystemVersion, &sysv);
 	skarm = qd.screenBits.bounds;
 	djup = (**(**GetMainDevice()).gdPMap).pixelSize;
-	logga("=== start (byggd %s %s), Mac OS %lx.%lx.%lx, sk\x8Arm %dx%d i %d bitar",
+	logga("=== start Tornet %s (byggd %s %s), Mac OS %lx.%lx.%lx, sk\x8Arm %dx%d i %d bitar", TORNET_VERSION_TEXT,
 	      __DATE__, __TIME__, (sysv >> 8) & 0xF, (sysv >> 4) & 0xF, sysv & 0xF,
 	      skarm.right - skarm.left, skarm.bottom - skarm.top, djup);
 	apple_handelser();

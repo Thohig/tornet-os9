@@ -1,9 +1,10 @@
-/* Versionen som Findern visar i Visa info. CMake skriver build/version.r ur den här filen,
-   versionen i project() och bokstaven TORNET_BOKSTAV i CMakeLists.txt; ändra dem där, inte här. */
+/* Versionen som Findern visar i Visa info. cmake/version.cmake skriver build/version.r ur den här filen vid
+   varje bygge, ur versionen i project() och bokstaven TORNET_BOKSTAV i CMakeLists.txt; ändra dem där, inte här.
+   Ett utvecklingsbygge heter "0.9 utv <commit>". */
 #include "MacTypes.r"
 
 resource 'vers' (1) {
 	0x@VERS_MAJOR@, 0x@VERS_MINOR@@VERS_PATCH@, release, @VERS_BOKSTAV@, verSweden,
-	"@TORNET_VERSION@",
-	"@TORNET_VERSION@ (Mac OS 9.2.2, PowerPC)"
+	"@TORNET_VISAS@",
+	"@TORNET_VISAS@ (Mac OS 9.2.2, PowerPC)"
 };

@@ -94,8 +94,9 @@ cmake .. -DCMAKE_TOOLCHAIN_FILE=<Retro68-build>/toolchain/powerpc-apple-macos/cm
 cmake --build .
 ```
 
-Programmet skriver sin logg till `Tornet log` i Preferences. Hur det provas under utvecklingen står i
-`docs/utveckla.md`.
+Programmet skriver sin logg till `Tornet log` i Preferences. Ett vanligt bygge är ett utvecklingsbygge och heter
+till exempel `0.9 utv 7a0fec0` i Visa info och i fönstrets titel; bara `tools/slapp.sh` bygger utgåvor. Hur det
+provas under utvecklingen står i `docs/utveckla.md`.
 
 En utgåva släpps med ett kommando, från `main` när allt är committat och pushat. Skriptet behöver
 [GitHub CLI](https://cli.github.com) (`gh`, inloggad) och Retro68 i `~/git/Retro68-build`, eller där variabeln

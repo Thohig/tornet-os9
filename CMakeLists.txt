@@ -11,13 +11,15 @@
 cmake_minimum_required(VERSION 3.10)
 # Versionen finns bara här: den hamnar i 'vers'-resursen och i filnamnen från tools/paketera.sh.
 project(Tornet VERSION 0.9 LANGUAGES C)
-# Utgåvorna mellan två versioner får en bokstav: 0.9a, 0.9b … (cmake .. -DTORNET_BOKSTAV=a). Release-flödet
-# (.github/workflows/release.yml) väljer nästa bokstav själv ur taggarna.
+# Utgåvorna mellan två versioner får en bokstav: 0.9a, 0.9b … (cmake .. -DTORNET_BOKSTAV=a). tools/slapp.sh
+# väljer nästa bokstav själv ur taggarna och bygger med -DTORNET_UTGAVA=ON. Annars är bygget ett utvecklingsbygge,
+# som visar "0.9 utv <commit>" i Visa info, i loggen och i fönstrets titel (cmake/version.cmake).
 set(TORNET_BOKSTAV "" CACHE STRING "bokstaven efter versionen, till exempel a i 0.9a")
 if(NOT TORNET_BOKSTAV MATCHES "^[a-z]?$")
     message(FATAL_ERROR "TORNET_BOKSTAV ska vara en bokstav a–z eller tom, inte ${TORNET_BOKSTAV}")
 endif()
 set(TORNET_VERSION ${PROJECT_VERSION}${TORNET_BOKSTAV})
+option(TORNET_UTGAVA "bygget är en utgåva (tools/slapp.sh), inte ett utvecklingsbygge" OFF)
 
 include_directories(src)
 
@@ -37,7 +39,13 @@ if(TORNET_BOKSTAV)
     string(FIND "abcdefghijklmnopqrstuvwxyz" ${TORNET_BOKSTAV} VERS_BOKSTAV)
     math(EXPR VERS_BOKSTAV "${VERS_BOKSTAV} + 1")
 endif()
-configure_file(src/mac/version.r.in ${CMAKE_BINARY_DIR}/version.r @ONLY)
+# version.r och tornet_version.h: nu, och om vid varje bygge (ett utvecklingsbygge visar sin commit)
+set(VERSION_ARGS -DKALLA=${CMAKE_SOURCE_DIR} -DUT=${CMAKE_BINARY_DIR} -DVERS_MAJOR=${VERS_MAJOR} -DVERS_MINOR=${VERS_MINOR}
+    -DVERS_PATCH=${VERS_PATCH} -DVERS_BOKSTAV=${VERS_BOKSTAV} -DTORNET_VERSION=${TORNET_VERSION} -DTORNET_UTGAVA=${TORNET_UTGAVA})
+execute_process(COMMAND ${CMAKE_COMMAND} ${VERSION_ARGS} -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake)
+add_custom_target(tornet_version ALL COMMAND ${CMAKE_COMMAND} ${VERSION_ARGS} -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
+    BYPRODUCTS ${CMAKE_BINARY_DIR}/version.r ${CMAKE_BINARY_DIR}/tornet_version.h)
+include_directories(${CMAKE_BINARY_DIR})
 
 file(GLOB KARNA src/karna/*.c)
 add_application(Tornet
@@ -63,6 +71,7 @@ add_application(Tornet
     ${CMAKE_BINARY_DIR}/version.r
     CREATOR "TrnT"
 )
+add_dependencies(Tornet tornet_version)   # (versionen skrivs om före bygget)
 # Finder läser programmets BNDL (ikonen) bara om flaggan hasBundle är satt.
 add_custom_command(TARGET Tornet_APPL POST_BUILD
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/bundleflagga.py Tornet.bin

@@ -62,7 +62,7 @@ SUMMOR=$(build-host/karnsumma | sed -n 's/.*kontrollsumma: \([0-9a-f]*\).*/\1/p'
 echo "== kärnan: kontrollsummorna stämmer"
 
 # ---- bygge och paket ----
-cmake -S . -B "$BYGGE" -DTORNET_BOKSTAV="$BOKSTAV" \
+cmake -S . -B "$BYGGE" -DTORNET_BOKSTAV="$BOKSTAV" -DTORNET_UTGAVA=ON \
     -DCMAKE_TOOLCHAIN_FILE="$RETRO68/powerpc-apple-macos/cmake/retroppc.toolchain.cmake" >/dev/null
 cmake --build "$BYGGE" -j4 >/dev/null
 UT=$ROT/dist/$VERSION

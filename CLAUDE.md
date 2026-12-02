@@ -23,6 +23,9 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
   Rekommendera en utgåva när spelet eller skärmsläckaren har ändrats sedan förra taggen (`src/`, `CMakeLists.txt`
   eller verktygen som bygger filerna), annars att vänta. Släpp som utkast, byt releasetexten mot en kort lista för spelare och
   publicera sedan.
+- När en utgåva är publicerad: fråga om den ska installeras på G4:an i *Applications (Mac OS 9):Tornet* (ersätt den
+  gamla; skrivbordets alias *Tornet* pekar dit). Utvecklingsbyggen hör hemma i *Test Apps* (`mac9`), se
+  `docs/utveckla.md`.
 - Dokumentationen för spelare (README:s början, Läs mig, releasetexten) nämner bara Mac OS 9.2.2: inte UTM,
   emulatorer vid namn eller G4:an.
 - Testbänkens kommandon och kodregler för Mac OS 9 står i `~/code/system9ssh/CLAUDE.md`: läs dem i stället

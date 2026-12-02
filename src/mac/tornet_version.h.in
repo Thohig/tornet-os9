@@ -1,0 +1,7 @@
+/* Versionen som text, för loggen och fönstrets titel. cmake/version.cmake skriver build/tornet_version.h ur den
+   här filen vid varje bygge; ändra versionen i project() i CMakeLists.txt, inte här. */
+#ifndef TORNET_VERSION_H
+#define TORNET_VERSION_H
+#define TORNET_VERSION_TEXT "@TORNET_VISAS@"   /* 0.9d för en utgåva, 0.9 utv 7a0fec0 för ett utvecklingsbygge */
+#define TORNET_UTV @TORNET_UTV@               /* 1 = utvecklingsbygge (inte från tools/slapp.sh) */
+#endif
