@@ -557,11 +557,8 @@ static void brandkaren(void)
 	}
 	if (!n) return;
 	{
-		long v = n, m = 0;
-		char tal[8];
-		strcpy(t, "\201TERSAMLING ");
-		do { tal[m++] = (char)('0' + v % 10); v /= 10; } while (v);
-		while (m) { long l = (long)strlen(t); t[l] = tal[--m]; t[l + 1] = 0; }
+		Text x = Tx("\201TERSAMLING {0}", taltext(n));   /* (mallen översätts: ASSEMBLY 19) */
+		strncpy(t, T_str(&x), sizeof(t) - 1); t[sizeof(t) - 1] = 0;
 	}
 	etikett(t, x0 + 2, fy - PERSON_H - 12, 0xffffff, 0xc81e3a, VANSTER);
 }
@@ -703,10 +700,10 @@ static void banderoller(void)
 	if (S.storm.finns) { strcpy(t[n], S.storm.mode == SM_SWAY ? "STORM \320 SVAJL\200GE" : "STORM"); col[n++] = 0x2a5db0; }
 	for (i = 0; i < n; i++)
 	{
-		int on = sin(anim * 6) > -0.3, sc = text_w(t[i]) * 2 + 16 <= BILD_B - 4 ? 2 : 1;
-		long w = text_w(t[i]) * sc + 16, h = sc == 2 ? 16 : 11, y = 6 + i * 18, x = BILD_B / 2 - w / 2;
+		int on = sin(anim * 6) > -0.3, sc = text_w(t[i]) * 2 + 16 <= rita_synlig - 4 ? 2 : 1;
+		long w = text_w(t[i]) * sc + 16, h = sc == 2 ? 16 : 11, y = 6 + i * 18, x = rita_synlig / 2 - w / 2;
 		pill(x, y, w, h, on ? col[i] : INK);
-		rtext_skala(BILD_B / 2.0, y + 2, t[i], on ? 0xffffff : col[i], MITTEN, -1, sc);
+		rtext_skala(rita_synlig / 2.0, y + 2, t[i], on ? 0xffffff : col[i], MITTEN, -1, sc);
 	}
 }
 

@@ -260,8 +260,10 @@ static void linbrott(void)
 	{
 		Hiss *e = &S.elevators[i];
 		Kort *k;
+		char nyckel[12];
 		if (!(e->mode == M_SNAPPED || (e->mode == M_BROKEN && e->hasFault && e->fault.cable))) continue;
-		k = nytt("cable", 0, Tx("Linbrott i {0}", e->name));
+		strcpy(nyckel, "cable"); nyckel[5] = (char)('0' + i); nyckel[6] = 0;   /* (en per hiss: fälls ut var för sig) */
+		k = nytt(nyckel, 0, Tx("Linbrott i {0}", e->name));
 		if (!k) return;
 		k->hiss = e->id;
 		rad(k, Tx(e->mode == M_SNAPPED && e->snap.ph == SN_FALL ? "B\212rlinorna har g\214tt av \320 korgen faller!"

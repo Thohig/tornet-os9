@@ -20,6 +20,7 @@ void rita_huset(Rityta *yta, float timme);
  * i sekunder, dt = hur långt simuleringen gick sedan förra bildrutan (moln, fotgängare och snö),
  * follow_hiss / follow_person = det som följs (-1 = inget), markeras med en streckad ram */
 void rita_liv(Rityta *yta, double anim, double dt, int follow_hiss, long follow_person);
+extern long rita_synlig;   /* bredden av bilden som syns i fönstret (bubblor och banderoller håller sig inom den) */
 
 /* vad som finns i punkten (wx, wy) i världen: 1 = en hiss (*hiss), 2 = en person (*person), 3 = en våning (*vaning), 0 = inget */
 int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning);

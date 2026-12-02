@@ -220,11 +220,41 @@ static void huvud(const PanelLage *L)
 	block_slut(y0);
 }
 
-static void kortet(const Kort *k)
+/* informationsrutorna bland korten (linbrott, flytt, ambulans) är ihopfällda medan en incident pågår (incIsOpen i
+ * hud.js) – ett klick på rubriken fäller ut dem */
+static char kortOppna[8][12];
+static int nkortOppna;
+void panel_kort_oppna(const char *nyckel)
+{
+	int i;
+	for (i = 0; i < nkortOppna; i++) if (!strcmp(kortOppna[i], nyckel)) { strcpy(kortOppna[i], kortOppna[--nkortOppna]); return; }
+	if (nkortOppna < 8) { strncpy(kortOppna[nkortOppna], nyckel, 11); kortOppna[nkortOppna][11] = 0; nkortOppna++; }
+}
+static int kortOppen(const char *nyckel)
+{
+	int i;
+	for (i = 0; i < nkortOppna; i++) if (!strcmp(kortOppna[i], nyckel)) return 1;
+	return 0;
+}
+static void kortet(const Kort *k, int incident)
 {
 	const Beslut *b = beslut_nu(k->nyckel);
 	short y0 = y;
 	int i;
+	if (incident && !k->larm && !k->nknapp && !kortOppen(k->nyckel))
+	{
+		char rad[200];
+		snprintf(rad, sizeof(rad), "\xC8 %s", T_str(&k->rubrik));
+		titel(rad, 0x008080);
+		if (nknappar < PANEL_KNAPPAR)
+		{
+			Knapp *kn = &knappar[nknappar++];
+			SetRect(&kn->r, KANT, y0, PANEL_B - KANT, y);
+			kn->handling = PK_KORT_VIK; kn->arg = 0; kn->g = 0; strcpy(kn->nyckel, k->nyckel);
+		}
+		block_slut(y0);
+		return;
+	}
 	titel(T_str(&k->rubrik), k->larm ? 0xc81e3a : 0x008080);
 	ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
 	for (i = 0; i < k->nrad; i++) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->rad[i]), 0x000000);
@@ -559,7 +589,11 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	huvud(L);
 	rundvisningen(L);
 	n = kort_bygg(kort, KORT_MAX);
-	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
+	{
+		int larm = 0;
+		for (i = 0; i < n; i++) if (kort[i].larm) larm = 1;
+		for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i], larm);
+	}
 	foljer(L);
 	gardagen();
 	notiserna(n > 0);   /* (en incident pågår: rutorna är ihopfällda) */

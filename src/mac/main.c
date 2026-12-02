@@ -200,6 +200,7 @@ static void visa(void)
 	double t0 = sekunder();
 
 	if (b > BILD_B) b = BILD_B;
+	rita_synlig = b;
 	if (rulla + h > BILD_H) h = BILD_H - rulla;
 	LockPixels(pb);
 	LockPixels(pr);
@@ -503,6 +504,7 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_MUSIK) byt_ljud(ljud_paslaget || !musik_paslagen, !musik_paslagen);
 	else if (k->handling == PK_NOTIS) { if (k->arg < 0) panel_notis_oppna(-(long)k->arg); else notis_stang(k->arg); }
 	else if (k->handling == PK_GARDAGEN) panel_stang_gardagen();
+	else if (k->handling == PK_KORT_VIK) panel_kort_oppna(k->nyckel);
 	panel_t = 0;
 }
 static void panel_nu(void)

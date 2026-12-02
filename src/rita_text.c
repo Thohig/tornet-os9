@@ -35,11 +35,13 @@ long plats_hitta(long x, long y, long w, long h, const int *steg, int n)
 	for (i = 0; i < n; i++) if (!krock(x, y + steg[i], w, h)) { plats_boka(x, y + steg[i], w, h); return y + steg[i]; }
 	return -9999;
 }
-/* bubblan hålls inom bilden (keepIn) */
+/* hur bred del av bilden som syns i fönstret (visibleX): fönstret kan vara smalare än bilden */
+long rita_synlig = BILD_B;
+/* bubblan hålls inom det som syns (keepIn) */
 static long inom(long cx, long w)
 {
 	long x = cx - w / 2;
-	if (x > BILD_B - w - 1) x = BILD_B - w - 1;
+	if (x > rita_synlig - w - 1) x = rita_synlig - w - 1;
 	if (x < 1) x = 1;
 	return x;
 }
