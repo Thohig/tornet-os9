@@ -995,16 +995,12 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 }
 
 /* ---------- klick och kameran ---------- */
+/* vad som ligger under en punkt i bilden (hitPerson, hitCar, hitDoor och hitFloor i input.js, i den ordningen):
+ * 2 = en person (inte de som åker), 1 = en hisskorg, 4 = en våningskorridor (dörren), 3 = en våning, 0 = inget */
 int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning)
 {
 	int k, i, f;
 	double bast = 1e9;
-	for (k = 0; k < HISSAR; k++)
-	{
-		Hiss *e = &S.elevators[k];
-		double x0 = hissdata[k].shaftX + 4, yb = FLOOR_Y(e->pos) - 4, yt = FLOOR_Y(e->pos + (e->deck2 ? 1 : 0)) - 4 - CAR_H;
-		if (wx >= x0 && wx < x0 + CAR_W_ && wy >= yt && wy < yb) { *hiss = k; return 1; }
-	}
 	*person = -1;
 	for (i = 0; i < S.npeople; i++)
 	{
@@ -1016,6 +1012,17 @@ int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning)
 		if (d < 14 && d < bast) { bast = d; *person = p->id; }
 	}
 	if (*person >= 0) return 2;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		double x0 = hissdata[k].shaftX + 4, yb = FLOOR_Y(e->pos) - 4, yt = FLOOR_Y(e->pos + (e->deck2 ? 1 : 0)) - 4 - CAR_H;
+		if (wx >= x0 && wx < x0 + CAR_W_ && wy >= yt && wy < yb) { *hiss = k; return 1; }
+	}
+	if (fabs(wx - DOOR_X) <= 26 && wy <= FLOOR_Y(0))
+	{
+		f = (int)floor(V_LOBBY + (K_GROUND_Y - wy) / FLOOR_H);
+		if (f >= 0 && f <= V_TOP && wy > FLOOR_Y(f) - 4 - 62) { *vaning = f; return 4; }
+	}
 	for (f = 0; f < V_FLOORS; f++)
 		if (wy >= FLOOR_Y(f + 1) && wy < FLOOR_Y(f) && wx < SHAFT_X0) { *vaning = f; return 3; }
 	return 0;

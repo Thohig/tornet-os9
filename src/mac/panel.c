@@ -143,6 +143,14 @@ static void regin(const PanelLage *L)
 	short w = bredd(rn, (int)strlen(rn)) + 10;
 	knapp(KANT + 4, w, rn, PK_REGI, 0, regi_pa);
 	{
+		/* kamerans verktyg (camTools i panels.js): biografläget, namnbrickorna och hjälpen */
+		const char *bi = sprak_en ? "Cinema" : "Bio", *nb = sprak_en ? "Tags" : "Namn";
+		short x = KANT + 4 + w + 3, wb = bredd(bi, (int)strlen(bi)) + 10, wn = bredd(nb, (int)strlen(nb)) + 10;
+		knapp(x, wb, bi, PK_BIO, 0, 0); x += wb + 2;
+		knapp(x, wn, nb, PK_BRICKOR, 0, L->brickor); x += wn + 2;
+		knapp(x, 16, "?", PK_HJALP, 0, 0);
+	}
+	{
 		const char *lj = oversatt("Ljud"), *mu = oversatt("Musik ");
 		short wm = bredd(mu, (int)strlen(mu)) + 10, wl = bredd(lj, (int)strlen(lj)) + 10;
 		knapp(PANEL_B - KANT - 4 - wm, wm, mu, PK_MUSIK, 0, L->musik);
@@ -494,6 +502,7 @@ static void installningar(void)
 enum { VY_INGEN, VY_REGISTER, VY_LOGG, VY_INST, VY_RESULTAT };
 static int vy, rfilter, lfilter;
 void panel_vy(int v) { vy = vy == v ? VY_INGEN : v; }
+int panel_stang_vy(void) { int v = vy != VY_INGEN; vy = VY_INGEN; return v; }
 void panel_filter(int f) { if (vy == VY_REGISTER) rfilter = f; else lfilter = f; }
 
 static void filterrad(const char *const *namn, int n, int valt)

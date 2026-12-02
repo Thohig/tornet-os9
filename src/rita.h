@@ -23,7 +23,8 @@ void rita_liv(Rityta *yta, double anim, double dt, int follow_hiss, long follow_
 extern long rita_synlig;
 extern int rita_brickor;   /* namnbrickor på alla (tangenten T) */   /* bredden av bilden som syns i fönstret (bubblor och banderoller håller sig inom den) */
 
-/* vad som finns i punkten (wx, wy) i världen: 1 = en hiss (*hiss), 2 = en person (*person), 3 = en våning (*vaning), 0 = inget */
+/* vad som finns i punkten (wx, wy) i världen: 2 = en person (*person), 1 = en hiss (*hiss), 4 = en våningskorridor
+ * (*vaning), 3 = en våning (*vaning), 0 = inget */
 int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning);
 
 /* var kameran ska titta (världens y) för det som följs; 0 om det inte finns längre */
