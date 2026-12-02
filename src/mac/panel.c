@@ -545,7 +545,7 @@ static const struct { int typ; const char *namn, *hint; } TRIG[NTRIG] = {
 	{ INC_HEAT, "Het motor", "En motor \232verhettas" },
 	{ INC_CABLE, "Linbrott", "Linorna g\214r av i en hiss" },
 	{ INC_PANO, "Fast p\214 fasaden", "Panoramahissen fastnar utanf\232r huset \320 de inst\212ngda m\214ste firas ner" },
-	{ INC_HEIST, "Kupp!", "Ett r\214narg\212ng tar \232ver huset f\232r att t\232mma valvet p\214 5:an. \205r lastkajen upptagen v\212ntar g\212nget tills den \212r ledig" },
+	{ INC_HEIST, "Kupp!", "Ett r\214narg\212ng tar \232ver huset f\232r att t\232mma valvet p\214 5:an. \200r lastkajen upptagen v\212ntar g\212nget tills den \212r ledig" },
 	{ INC_GONDOLA, "Gondolen k\212rvar", "F\232nsterputsarens gondol fastnar mitt p\214 fasaden \320 bara n\212r han \212r ute och putsar (ungef\212r 08\32016)" },
 	{ INC_DOG, "Hunden rymmer", "En pudel sliter sig ur kopplet (eller smiter ut ur kenneln p\214 Vovve Spa) och springer runt i huset" },
 	{ INC_LEAK, "Vattenl\212cka", "Ett vattenr\232r spricker p\214 en slumpad v\214ning \320 vattnet rinner ned\214t och in i hisschakten" },

@@ -432,7 +432,7 @@ static const Plats *pickSpot(Person *p, int f)
 	}
 	if (p->kind == SORT_RES && f == p->home) return homeSpot(p);
 	if (p->role) for (i = 0; i < list->n; i++) if (list->p[i].roll == p->role) return &list->p[i];
-	if (p->rescue || p->gondola) return egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL);   /* (räddningstjänsten syns i hallen) */
+	if (p->rescue || p->gondola) { const Plats *t = egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL); p->egen.p.desc = p->task; return t; }   /* (räddningstjänsten syns i hallen) */
 	/* (Stadsturen står ute på takterrassen och syns, stadstur.c) */
 	if (p->tour)
 	{
@@ -444,7 +444,11 @@ static const Plats *pickSpot(Person *p, int f)
 	{
 		double x = DEF(p->nearX) ? p->nearX : s_rand(FO_, 150, 470);
 		int face = s_pick(FO_, 2) == 0 ? 1 : -1;
-		return egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		const Plats *t = egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		/* (ROLE_SPOT_DESC i people.js) */
+		p->egen.p.desc = p->task ? p->task : p->role == ROLL_VAKTARE ? "Lyser med ficklampan och kollar att d\232rrarna \212r l\214sta"
+			: p->role == ROLL_STADARE ? "Dammsuger och t\232mmer papperskorgar" : p->role == ROLL_NATTEKNIKER ? "K\232per kaffe ur automaten" : "Jobbar";
+		return t;
 	}
 	if (p->kind == SORT_EMP && f == p->home && p->homeSpot != SAKNAS && fri(&list->p[p->homeSpot])) return &list->p[p->homeSpot];
 	for (i = 0; i < list->n; i++)
@@ -461,7 +465,9 @@ static const Plats *pickSpot(Person *p, int f)
 	{
 		double x = s_rand(FO_, 170, 460);
 		int face = s_pick(FO_, 2) == 0 ? 1 : -1;
-		return egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		const Plats *t = egen(p, x, PLATS_STAND, face, SYNS_INGEN);
+		p->egen.p.desc = "St\214r och v\212ntar p\214 en ledig plats";
+		return t;
 	}
 }
 
@@ -995,7 +1001,7 @@ Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, cons
 	if (!first.ok)
 	{
 		if (p->dutyKind) satt(&first, p->dutyF, dutyWhyPublic(p->dutyKind, p->dutyF), 0);
-		else satt(&first, p->exitFloor, "Inget att g\214ra i kv\212ll \320 g\214r hem", -1);
+		else satt(&first, p->exitFloor, "Inget att g\232ra i kv\212ll \320 g\214r hem", -1);
 	}
 	setTripN(p, &first);
 	addPerson(p);

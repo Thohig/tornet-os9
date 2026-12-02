@@ -40,7 +40,13 @@ void act_nodsank(int id)
 	incStartRescue(e);
 	spelaren_valde("power", INC_POWER, id, Tx("N\232ds\212nk {0}", e->name));
 }
-void act_ur_drift(int id) { Hiss *e = bil(id); if (e) e->off = !e->off; }
+void act_ur_drift(int id)
+{
+	Hiss *e = bil(id);
+	if (!e) return;
+	e->off = !e->off;
+	logg(LOGG_ALERT, e->id, -1, "{0} {1}", e->name, T_in(Tx(e->off ? "tas ur drift \320 k\232r klart sina passagerare men tar inga nya" : "\212r i drift igen")));
+}
 void act_styrlogik(int k)
 {
 	static const char *const STRAT[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
