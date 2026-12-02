@@ -306,12 +306,22 @@ static void kortet(const Kort *k, int incident)
 		kortknapp(oversatt("L\214t driftchefen best\212mma"), GK_TILLBAKA, 0, 0, 0, k->nyckel);
 		knapprad_slut();
 	}
-	else if (S.chiefOn && b)
+	else if ((S.chiefOn || !strcmp(k->nyckel, "heist")) && b)
 	{
 		char s[700];
 		const char *t = T_str(&b->text), *w = T_str(&b->skal);
 		if (w[0]) snprintf(s, sizeof(s), "%s: %s \320 %s", b->vem, t, w); else snprintf(s, sizeof(s), "%s: %s", b->vem, t);
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x2a3f7a);
+		if (k->nknapp) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Ta \232ver beslutet:"), 0x404040);
+	}
+	else if ((S.chiefOn || !strcmp(k->nyckel, "heist")) && k->nknapp)
+	{
+		/* chefen har inte bestämt något än (chiefLine i hud.js); under kuppen bestämmer polisens insatsledare */
+		char s[200];
+		if (!strcmp(k->nyckel, "heist")) snprintf(s, sizeof(s), "%s %s", oversatt("Insatsledaren"), oversatt("\212r p\214 v\212g\311"));
+		else snprintf(s, sizeof(s), "%s %s", chef_namn(hour()), oversatt("h\214ller \232gonen p\214 sk\212rmarna\311"));
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, 0x2a3f7a);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Ta \232ver beslutet:"), 0x404040);
 	}
 	else if (k->fraga.mall) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->fraga), 0x404040);
 	knapprad_borja();
@@ -324,7 +334,18 @@ static void kortet(const Kort *k, int incident)
 		knapp(kx, w, s, k->hiss >= 0 ? PK_VISA_HISS : PK_VISA_VANING, k->hiss >= 0 ? k->hiss : k->vaning, 0);
 		kx += w + 3;
 	}
+	for (i = 0; i < k->nvisa; i++)
+	{
+		/* knappar som visar något: valvet, hjälten, hunden, pannrummet … */
+		const char *s = T_str(&k->visa[i].t);
+		short w = bredd(s, (int)strlen(s)) + 10;
+		int h = k->visa[i].typ == KV_HISS ? PK_VISA_HISS : k->visa[i].typ == KV_VANING ? PK_VISA_VANING : PK_KAMERA_MED;
+		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+		knapp(kx, w, s, h, (int)k->visa[i].arg, 0);
+		kx += w + 3;
+	}
 	knapprad_slut();
+	if (k->tips.mall) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->tips), 0x606060);
 	block_slut(y0);
 }
 

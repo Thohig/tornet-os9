@@ -6,6 +6,8 @@
 #include "karna/karna.h"
 
 #define KORT_RADER 4
+#define KORT_VISA 3
+enum { KV_HISS = 1, KV_VANING, KV_PERSON };
 typedef struct {
 	char nyckel[12];       /* beslutets nyckel (beslut_nu) */
 	int larm;              /* 1 = en incident (rött), 0 = information */
@@ -15,6 +17,9 @@ typedef struct {
 	struct { Text t; int g, arg, on, off; } knapp[6];   /* spelarens val: g = GK_*, on = valt, off = går inte */
 	int nknapp;
 	int hiss, vaning;      /* vad kameran kan visa (-1 = inget) */
+	Text tips;             /* förklaringen under knapparna (hint) */
+	struct { Text t; int typ; long arg; } visa[3];   /* knappar som visar något: KV_* */
+	int nvisa;
 } Kort;
 
 #define KORT_MAX 8
