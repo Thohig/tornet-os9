@@ -26,7 +26,10 @@ efter den commit det byggdes ur, med ett `+` när arbetskatalogen har ändringar
 i Visa info, i loggens första rad och i fönstrets titel. `cmake/version.cmake` skriver versionen vid varje bygge.
 Bara `tools/slapp.sh` bygger utgåvor (`-DTORNET_UTGAVA=ON`), och de heter som taggen: `0.9d`.
 
-## Ordningen på en riktig Mac
+## Ordningen på Macarna
+
+Emulatorn (UTM) och G4:an har samma ordning, så att det som provas i UTM installeras och körs på samma sätt som på
+G4:an:
 
 | Var | Vad |
 |---|---|
@@ -37,3 +40,19 @@ Bara `tools/slapp.sh` bygger utgåvor (`-DTORNET_UTGAVA=ON`), och de heter som t
 
 Utgåvan och utvecklingsbyggena delar *Tornet inställningar* och *Tornet log* i Preferences, så loggen är från det
 som kördes senast. Skärmsläckaren är inte installerad.
+
+Gången är densamma på båda: utvecklingsbyggen provas med `mac9` i Test Apps, utgåvan med `tools/slapp.sh --prova`
+och `.hqx` från `dist/<version>/`, och en publicerad utgåva installeras först i UTM och sedan på G4:an.
+
+### Installera en utgåva över ssh
+
+```bash
+H=dist/0.9d/Tornet-0.9d.hqx
+ssh -F ~/code/system9ssh/ssh_config utm 'rx -t TEXT -c BnHq "HD:Desktop Folder:Installationer och skivavbilder:Tornet-0.9d.hqx"' < $H
+ssh -F ~/code/system9ssh/ssh_config utm 'trash "HD:Applications (Mac OS 9):Tornet:Tornet"'
+ssh -F ~/code/system9ssh/ssh_config utm 'debinhex - "HD:Applications (Mac OS 9):Tornet:Tornet"' < $H
+```
+
+Skrivbordets alias pekar på filen och följer med när den byts ut på samma plats. Om det försvinner görs ett nytt
+i Findern: markera spelet, Kommando-M, och flytta aliaset till skrivbordet med namnet *Tornet*. Flyttas det med
+`mv` över ssh syns det först efter en omstart, och då uppe till vänster under menyraden.
