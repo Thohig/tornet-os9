@@ -213,6 +213,7 @@ static void rundvisningen(const PanelLage *L)
 
 static const char *const FART[4] = { "1/4", "1/2", "1x", "2x" };
 static void lankar(void);
+static void tidslinje(void);
 static void huvud(const PanelLage *L)
 {
 	short y0 = y;
@@ -235,6 +236,7 @@ static void huvud(const PanelLage *L)
 	y += 2;
 	lankar();
 	y += 16;
+	tidslinje();
 	block_slut(y0);
 }
 
@@ -1234,6 +1236,104 @@ static void foljer(const PanelLage *L)
 {
 	if (L->hiss >= 0) foljHiss(&S.elevators[L->hiss]);
 	else if (L->person >= 0) { Person *p = personById(L->person); if (p) foljPerson(L, p); }
+}
+
+
+/* ---------- dygnets stapel (timelineHtml i panels.js): banden i den takt dygnet spelas, nu och dagens händelser ---------- */
+/* del av dygnet (0–1) i verklig tid vid klockslaget h, med dygnets tempo (dayFrac) */
+static double dygnsdel(double h)
+{
+	const Tempo *tp = &tempon[tempo_nu()];
+	double t = 0, tot = 0;
+	int i;
+	for (i = 0; i < tp->n; i++)
+	{
+		const Fas *f = &tp->fas[i];
+		double sek = (f->to - f->from) * 3600 / f->scale, k = (h - f->from) / (f->to - f->from);
+		tot += sek;
+		t += sek * (k < 0 ? 0 : k > 1 ? 1 : k);
+	}
+	return tot ? t / tot : 0;
+}
+/* en händelse på stapeln: när, bokstaven och färgen, och vad ett klick visar (hiss >= 0, annars våningen) */
+typedef struct { double h; char bokstav; unsigned long farg; int hiss, vaning; } Markering;
+#define MARK_MAX 40
+static Markering mark[MARK_MAX];
+static int nmark;
+static long markDag = -1;
+static char sedd[MARK_MAX * 2][24];
+static int nsedd;
+static char var_hot[HISSAR], var_flytt, var_heli;
+static void markera(const char *nyckel, char b, unsigned long c, int hiss, int vaning)
+{
+	int i;
+	for (i = 0; i < nsedd; i++) if (!strcmp(sedd[i], nyckel)) return;
+	if (nsedd < MARK_MAX * 2) { strncpy(sedd[nsedd], nyckel, 23); sedd[nsedd][23] = 0; nsedd++; }
+	if (nmark >= MARK_MAX) return;
+	mark[nmark].h = hour(); mark[nmark].bokstav = b; mark[nmark].farg = c; mark[nmark].hiss = hiss; mark[nmark].vaning = vaning;
+	nmark++;
+}
+/* dagens händelser samlas när de börjar (scanMarks); det som saknar starttid märks när det slår om till på */
+static void hitta_markeringar(void)
+{
+	char k[24];
+	int i;
+	double t0;
+	int f;
+	const char *namn;
+	if (S.day != markDag) { nmark = 0; nsedd = 0; markDag = S.day; memset(var_hot, 0, sizeof(var_hot)); var_flytt = var_heli = 0; }
+	if (S.fire.finns) { sprintf(k, "fire%.3f", S.fire.t0); markera(k, 'B', 0xff2d55, -1, S.fire.floor); }
+	if (S.outage.finns) { sprintf(k, "out%.3f", S.outage.t0); markera(k, 'S', 0x6366f1, -1, V_LOBBY); }
+	if (S.storm.finns) { sprintf(k, "storm%.3f", S.storm.t0); markera(k, 'V', 0x5b8fb9, -1, V_ROOF); }
+	if (S.storm.finns && DEF(S.storm.struck)) { sprintf(k, "strike%.3f", S.storm.struck); markera(k, '!', 0xffd23f, -1, V_ROOF); }
+	if (ambulans_larm(&t0, &f, &namn)) { sprintf(k, "medic%.3f", t0); markera(k, '+', 0x2ec4b6, -1, f); }
+	if (moveOn() && !var_flytt) { sprintf(k, "move%.3f", S.t); markera(k, 'F', 0xff8c42, -1, V_LOBBY); }
+	var_flytt = (char)moveOn();
+	if (heli_syns() && !var_heli) { sprintf(k, "heli%.3f", S.t); markera(k, 'H', 0xd4a017, -1, V_ROOF); }
+	var_heli = (char)heli_syns();
+	for (i = 0; i < HISSAR; i++)
+	{
+		Hiss *e = &S.elevators[i];
+		if (e->mode == M_SNAPPED) { sprintf(k, "snap%d:%.3f", i, e->snap.t0); markera(k, 'L', 0xc81e3a, i, -1); }
+		if (e->mode == M_BROKEN && e->hasFault && !e->fault.cable) { sprintf(k, "fault%d:%.3f", i, e->fault.t0); markera(k, 'X', 0xffe14d, i, -1); }
+		if (e->hot && !var_hot[i]) { sprintf(k, "hot%d:%.3f", i, S.t); markera(k, 'T', 0xff5d52, i, -1); }
+		var_hot[i] = e->hot;
+	}
+}
+static void tidslinje(void)
+{
+	static const double GRANS[9] = { 6, 7, 9.5, 11.2, 13.4, 15.8, 18.5, 22, 30 };
+	static const unsigned long BAND[8] = { 0x1a1f4a, 0x9a6a12, 0x2f6f8f, 0x9a6a12, 0x2f6f8f, 0x9a6a12, 0x5a3a7a, 0x1a1f4a };   /* natt, rusning, dag, kväll */
+	short x0 = KANT + 4, x1 = PANEL_B - KANT - 4, b = x1 - x0, y0 = y + 2, y1 = y + 20, i, nu;
+	hitta_markeringar();
+	ruta(x0, y0, x1, y1, 0x000000);
+	kant(x0, y0, x1, y1, 0);
+	for (i = 0; i < 8; i++)
+	{
+		short a = x0 + (short)(b * dygnsdel(GRANS[i])), c = x0 + (short)(b * dygnsdel(GRANS[i + 1]));
+		ruta(a, y0 + 2, c - 1, y1 - 2, BAND[i]);
+	}
+	nu = x0 + (short)(b * dygnsdel(hour()));
+	ruta(nu - 1, y0, nu + 1, y1, 0xffd23f);
+	for (i = 0; i < nmark; i++)
+	{
+		short mx = x0 + (short)(b * dygnsdel(mark[i].h)), w = 11;
+		char s[2];
+		Knapp *k;
+		ruta(mx - w / 2, y0 + 3, mx + w / 2 + 1, y1 - 3, mark[i].farg);
+		kant(mx - w / 2, y0 + 3, mx + w / 2 + 1, y1 - 3, 1);
+		s[0] = mark[i].bokstav; s[1] = 0;
+		TextFace(bold);
+		skriv(mx - bredd(s, 1) / 2, y1 - 6, s, 0x000000);
+		TextFace(normal);
+		if (nknappar < PANEL_KNAPPAR)
+		{
+			k = &knappar[nknappar++];
+			SetRect(&k->r, mx - w / 2, y0, mx + w / 2 + 1, y1);
+			k->handling = mark[i].hiss >= 0 ? PK_VISA_HISS : PK_VISA_VANING; k->arg = mark[i].hiss >= 0 ? mark[i].hiss : mark[i].vaning; k->g = 0; k->nyckel[0] = 0;
+		}
+	}
+	y += 22;
 }
 
 /* ---------- gårdagen (summary.js): dygnets betyg, siffror och händelser ---------- */

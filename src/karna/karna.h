@@ -248,6 +248,8 @@ int vipNow(void);
 int moveNow(void);
 int medicalNow(void);
 int ambulans_syns(void);            /* ambulanspersonalen är i huset (grafiken) */
+int ambulans_larm(double *t0, int *f, const char **namn);   /* ambulansen är larmad (tidslinjen) */
+int heli_syns(void);                /* VIP-helikoptern är i luften eller på taket (tidslinjen) */
 int strikeNow(void);
 int setWeather(int kall);
 /* stadstur.c (tour.js) */

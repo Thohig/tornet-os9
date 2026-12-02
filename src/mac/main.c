@@ -511,6 +511,39 @@ static void ljudet(void)
 	ljud_bildruta(&v);
 }
 
+/* menyerna på valt språk (resurserna är svenska): titlarna och raderna byts när språket byts */
+static StringPtr pstr(Str255 p, const char *s) { p[0] = (unsigned char)strlen(s); memcpy(p + 1, s, p[0]); return p; }
+static void sprak_menyer(void)
+{
+	static int var = -1;
+	static const char *const SV[6] = { "Arkiv", "Avsluta", "Visa", "Liten (1x)", "Stor (2x)", "Om Tornet\311" };
+	static const char *const EN[6] = { "File", "Quit", "View", "Small (1x)", "Large (2x)", "About Tornet\311" };
+	const char *const *s;
+	Str255 p;
+	MenuHandle m;
+	if (var == sprak_en) return;
+	var = sprak_en;
+	s = sprak_en ? EN : SV;
+	if ((m = GetMenuHandle(kArkivMenu)) != 0)
+	{
+		pstr(p, s[0]); memcpy((**m).menuData, p, p[0] + 1);
+		SetMenuItemText(m, kAvsluta, pstr(p, s[1])); CalcMenuSize(m);
+	}
+	if ((m = GetMenuHandle(kVisaMenu)) != 0)
+	{
+		pstr(p, s[2]); memcpy((**m).menuData, p, p[0] + 1);
+		SetMenuItemText(m, kLiten, pstr(p, s[3])); SetMenuItemText(m, kStor, pstr(p, s[4])); CalcMenuSize(m);
+	}
+	if ((m = GetMenuHandle(kAppleMenu)) != 0) { SetMenuItemText(m, kOm, pstr(p, s[5])); CalcMenuSize(m); }
+	/* (titlarnas bredd räknas när menyn sätts in: ta ut och sätt in Arkiv och Visa igen) */
+	{
+		MenuHandle a = GetMenuHandle(kArkivMenu), v = GetMenuHandle(kVisaMenu);
+		if (a && v) { DeleteMenu(kVisaMenu); DeleteMenu(kArkivMenu); InsertMenu(a, 0); InsertMenu(v, 0); }
+	}
+	InvalMenuBar();
+	DrawMenuBar();
+}
+
 /* spara spelarens val när de ändras (rememberPrefs i start.js) */
 static void minns_val(void)
 {
@@ -892,6 +925,7 @@ int main(void)
 			kameran(dt);
 			{ double l0 = sekunder(); ljudet(); ljudsek += sekunder() - l0; }
 			spola_tick();
+			sprak_menyer();
 			titel();
 			visa();
 			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); }

@@ -497,6 +497,8 @@ enum { AM_CALLED, AM_ONWAY, AM_TRANSPORT, AM_DONE };
 static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; char pname[24]; } A;
 /* ambulanspersonalen är i huset (skylten och blåljuset i entrén) */
 int ambulans_syns(void) { return A.finns && A.state != AM_DONE && A.state != AM_CALLED; }
+/* ambulansen är larmad (finns), när, vart och till vem (tidslinjen i panelen) */
+int ambulans_larm(double *t0, int *f, const char **namn) { if (!A.finns) return 0; *t0 = A.t0; *f = A.floor; *namn = A.pname; return 1; }
 static double medicAt;
 static int harMedicAt;
 
