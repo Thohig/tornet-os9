@@ -287,4 +287,16 @@ Väg B är bara värd att prova om skärmsläckaren absolut ska synas i After Da
 pytteliten `'ADgm'` byggd som `Samples/WDEF` som fyller skärmen med en färg, för att se om den lappade motorn alls
 laddar en PowerPC-resurs, innan något av Tornet flyttas dit.
 
-Ingen prototyp är byggd än.
+## 5. Tornet vila: provad i UTM 2026-12-02
+
+Skalet är byggt: `src/mac/vila.c`, `src/mac/vila.r` och målet `TornetVila` (skapare `TrnV`) i `CMakeLists.txt`.
+`HideMenuBar` kräver att MenusLib länkas. I UTM (Mac OS 9.2.1, 800 × 600 i 32 bitar), startad för hand:
+
+- Helskärm utan menyrad och markör. På 800 × 600 blir det skala 1 med svarta kanter (bilden börjar vid x = 124).
+- Dygnet spolades fram till kl 17.54 på 581 ms. Regissören klipper som i spelet.
+- 29,0 bilder/s, ritningen 8,6 ms per bild (inklusive `CopyBits` till en skärm i 32 bitar), simuleringen 0,1 ms.
+- Programmet avslutades när musen flyttades (`mouse 400 300`), vid `quit` (Apple-händelsen) och vid en tangent
+  (`key a`). Menyraden och markören kom tillbaka.
+
+Inte provat än: MacDim som startar Tornet vila (det kräver att MacDim läggs i Systemmappen och en omstart av UTM),
+skala 2 på en bredare skärm, och G4:an.
