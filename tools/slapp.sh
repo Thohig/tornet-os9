@@ -83,11 +83,15 @@ TEXT=$UT/release.md
     echo "| \`Tornet-$VERSION.hqx\` | Spelet som BinHex: packa upp med StuffIt Expander på Macen |"
     echo "| \`Tornet-$VERSION.bin\` | Spelet som MacBinary, om filen förs över oförändrad |"
     if [ -f "$UT/Tornet-skarmslackare-$VERSION.dsk" ]; then
-        echo "| \`Tornet-skarmslackare-$VERSION.dsk\` | Skärmsläckaren på en diskett (behåll ändelsen \`.dsk\`) |"
-        echo "| \`Tornet-vakt-\`, \`Tornet-skarmslackare-panel-\`, \`Tornet-vila-$VERSION.hqx\` | Skärmsläckarens tre program som BinHex |"
+        echo "| \`Tornet-skarmslackare-$VERSION.dsk\` | Skärmsläckaren (valfri) på en diskett (behåll ändelsen \`.dsk\`) |"
+        echo "| \`Tornet-vakt-\`, \`Tornet-skarmslackare-panel-\`, \`Tornet-vila-$VERSION.hqx\` | Skärmsläckarens tre program som BinHex (valfria) |"
     fi
     echo "| \`*.sha256\` | Kontrollsummor |"
     echo
+    if [ -f "$UT/Tornet-skarmslackare-$VERSION.dsk" ]; then
+        echo "För spelet behövs bara \`Tornet-$VERSION.hqx\` (eller \`.bin\`). Skärmsläckaren är ett tillval: spelet behöver den inte, och den behöver inte spelet. Se [Som skärmsläckare](https://github.com/Thohig/tornet-os9#som-skärmsläckare) i README."
+        echo
+    fi
     # (en rad per stycke: GitHub gör radbrytningar i releasetexten till <br>)
     echo "Hämta filen på en modern dator: webbläsarna i Mac OS 9 klarar inte GitHubs https. Packa inte upp \`.hqx\` eller \`.bin\` på den moderna datorn. Hela anvisningen står under [Installera](https://github.com/Thohig/tornet-os9#installera) i README."
     if [ -n "$FORRA" ]; then

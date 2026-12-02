@@ -15,7 +15,9 @@ musik och tal, och finns på svenska och engelska.
 Programmet vill ha 8 MB minne (minst 6 MB) och en skärm på 800×600 eller mer, helst i tusentals färger.
 
 Den senaste utgåvan finns under [Releases](https://github.com/Thohig/tornet-os9/releases/latest). Fram till 1.0 får
-utgåvorna en bokstav efter versionen (0.9a, 0.9b …); ta den senaste. Spelet finns i två former:
+utgåvorna en bokstav efter versionen (0.9a, 0.9b …); ta den senaste. För spelet behövs bara en fil,
+`Tornet-<version>.hqx` (eller `.bin`). Skärmsläckaren är ett tillval med egna filer, se *Som skärmsläckare*.
+Spelet finns i två former:
 
 | Fil | Vad | Passar |
 |---|---|---|
@@ -46,7 +48,8 @@ när Macen startar.
 
 ## Som skärmsläckare
 
-Tornet kan visa skyskrapan på hela skärmen när datorn har stått orörd en stund, med regissören som klipper mellan
+Skärmsläckaren är valfri: spelet behöver den inte, och den behöver inte spelet. Tornet kan visa skyskrapan på hela
+skärmen när datorn har stått orörd en stund, med regissören som klipper mellan
 det som händer i huset. Flytta musen eller tryck på en tangent, så försvinner den. Mac OS 9 har ingen egen
 skärmsläckare, så den består av tre små program:
 
