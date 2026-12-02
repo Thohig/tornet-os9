@@ -30,8 +30,13 @@ add_application(Tornet
     src/mac/tal_mac.c
     ${KARNA}
     src/mac/tornet.r
+    src/mac/ikon.r
     CREATOR "TrnT"
 )
+# Finder läser programmets BNDL (ikonen) bara om flaggan hasBundle är satt.
+add_custom_command(TARGET Tornet_APPL POST_BUILD
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/bundleflagga.py Tornet.bin
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_target_properties(Tornet PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
 set_target_properties(Tornet PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
 target_link_libraries(Tornet m SpeechLib)
