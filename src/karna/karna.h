@@ -233,6 +233,20 @@ void newSimLage(unsigned long seed, int lage);
 void step(double dt);
 void changeStrategy(int k);
 extern int sim_strategi;
+/* spelarens extra händelser (EXTRA_TRIGGERS i actions.js) */
+int vipNow(void);
+int moveNow(void);
+int medicalNow(void);
+int strikeNow(void);
+int setWeather(int kall);
+int moveReady(void);
+int startChaos(void);
+int chaosReady(void);
+void chaosTick(double dt);
+void chaosReset(void);
+void kaos_init(void);
+int delayTrainPublic(void);
+enum { TRIG_BLIXT = 100, TRIG_AMBULANS, TRIG_FLYTT, TRIG_VIP, TRIG_TAG, TRIG_KYLA, TRIG_VARME, TRIG_KAOS };
 /* knappar.c (buttons.js): styrlogiken KNAPPAR */
 int buttonsMode(void);
 void knappar_init(void);

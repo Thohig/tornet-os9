@@ -251,7 +251,7 @@ void incidentTalk(Person *p, Hiss *e)
 		: S.lastInc.type == INC_STORM ? REPLIK_AFTER_STORM : S.lastInc.type == INC_CABLE ? REPLIK_AFTER_CABLE
 		: S.lastInc.type == INC_PANO ? REPLIK_AFTER_PANO : REPLIK_INGEN;
 	if (p->cast >= 0 && key != REPLIK_INGEN) r = rader(p->cast, key);
-	n = r ? r->n : TALK_N[S.lastInc.type];
+	n = r ? r->n : TALK_N[S.lastInc.type < INC_ANTAL ? S.lastInc.type : INC_FAULT];   /* (Murphys lag: TALK.fault) */
 	i = (int)s_pick(RE_, n);
 	speak(p, r ? r->rad[i] : TALK[S.lastInc.type <= INC_PANO ? S.lastInc.type : INC_FAULT][i]);
 }

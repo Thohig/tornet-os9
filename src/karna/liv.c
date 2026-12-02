@@ -379,7 +379,7 @@ static void awayTick(Person *p)
 
 /* ---------- VIP-besök med helikopter ---------- */
 typedef struct { double at; int goal; char done; } Vipbesok;
-static Vipbesok vip[2];
+static Vipbesok vip[3];   /* (det tredje: spelarens oanmälda besök, vipNow) */
 static int nvip;
 static struct { int finns, state; double y; int besok; } heli;
 enum { HELI_LAND, HELI_PARKED, HELI_LEAVE };
@@ -449,6 +449,19 @@ void lifeTick(double dt)
 	if (V_DOCK >= 0) truckTick(dt);
 	if (V_ROOF >= 0) heliTick(dt);
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_AWAY) awayTick(S.people[i]);
+}
+
+/* spelaren: en helikopter med VIP-besök landar nu (om taket är ledigt) */
+int vipNow(void)
+{
+	int off[V_FLOORS], no, i;
+	if (V_ROOF < 0 || heli.finns || S.fire.finns) return 0;
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->vip) return 0;
+	no = officeFloors(off);
+	vip[2].at = hour(); vip[2].goal = off[s_pick(LI_, no)]; vip[2].done = 1;
+	heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = 2;
+	logg(LOGG_ALERT, -1, -1, "En helikopter n\212rmar sig takterrassen \320 oanm\212lt VIP-bes\232k till {0}!", vaningsdata[vip[2].goal].namn);
+	return 1;
 }
 
 int liv_heli(double *y, int *state) { if (!heli.finns) return 0; *y = heli.y; *state = heli.state; return 1; }

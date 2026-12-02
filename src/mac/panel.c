@@ -244,7 +244,8 @@ static void foljer(const PanelLage *L)
 }
 
 /* Framkalla (trig i incui.js): incidenten bryter ut direkt */
-static const struct { int typ; const char *namn; } TRIG[16] = {
+#define NTRIG 24
+static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ INC_FIRE, "Brand" },
 	{ INC_POWER, "Str\232mavbrott" },
 	{ INC_STORM, "Storm" },
@@ -261,6 +262,14 @@ static const struct { int typ; const char *namn; } TRIG[16] = {
 	{ INC_PANIC, "Panik i hissen" },
 	{ INC_PARTY, "Firmafest" },
 	{ INC_RULLTRAPPA, "Rulltrappan stannar" },
+	{ TRIG_BLIXT, "Blixt" },
+	{ TRIG_AMBULANS, "Ambulans" },
+	{ TRIG_FLYTT, "Flytt" },
+	{ TRIG_VIP, "VIP" },
+	{ TRIG_TAG, "T\214gst\232rning" },
+	{ TRIG_KYLA, "Kyla" },
+	{ TRIG_VARME, "V\212rmeb\232lja" },
+	{ TRIG_KAOS, "Murphys lag" },
 };
 static void framkalla(void)
 {
@@ -268,7 +277,7 @@ static void framkalla(void)
 	int i;
 	titel(oversatt("Framkalla"), 0x000080);
 	kx = KANT + 4;
-	for (i = 0; i < 16; i++)
+	for (i = 0; i < NTRIG; i++)
 	{
 		const char *s = oversatt(TRIG[i].namn);
 		short w = bredd(s, (int)strlen(s)) + 10;

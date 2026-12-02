@@ -475,6 +475,19 @@ static void spawnMedic(int i)
 	S.people[S.npeople++] = p;
 }
 
+static int startMedical(void);
+int medicalNow(void) { return startMedical(); }
+int moveReady(void) { return !M.finns || M.state == MV_PLANNED; }
+/* spelaren: flyttbilen kommer nu (en flytt per dygn) */
+int moveNow(void)
+{
+	if (V_DOCK < 0) return 0;
+	if (M.finns && M.state == MV_PLANNED) { if (hour() < M.at) M.at = hour(); return 1; }
+	if (M.finns) return 0;
+	planMove(costBased(), hour());
+	if (M.finns) logg(LOGG_ALERT, -1, -1, "Flyttbilen sv\212nger in mot lastkajen \320 {0} flyttar i dag", moveWho());
+	return M.finns;
+}
 static int startMedical(void)
 {
 	Person *ok[MAXFOLK], *gym[MAXFOLK], *p;

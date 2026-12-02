@@ -161,6 +161,14 @@ int act_framkalla(int typ)
 	case INC_PANIC: return startPanic();
 	case INC_PARTY: return startParty();
 	case INC_RULLTRAPPA: return startRulltrappa();
+	case TRIG_BLIXT: return strikeNow();
+	case TRIG_AMBULANS: return medicalNow();
+	case TRIG_FLYTT: return moveNow();
+	case TRIG_VIP: return vipNow();
+	case TRIG_TAG: return delayTrainPublic();
+	case TRIG_KYLA: return setWeather(1);
+	case TRIG_VARME: return setWeather(0);
+	case TRIG_KAOS: return startChaos();
 	}
 	return 0;
 }

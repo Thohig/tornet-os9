@@ -882,6 +882,33 @@ int startStorm(void)
 	logg(LOGG_ALERT, -1, -1, "STORM! Vinden tar i \320 de h\232ga schakten och panoramahissen b\232rjar svaja");
 	return 1;
 }
+/* spelaren: blixten slår ner – pågår en storm direkt, annars drar ett oväder in och slår ner strax */
+int strikeNow(void)
+{
+	if (!S.storm.finns) { if (!startStorm()) return 0; incidentStarted(); S.storm.strikeAt = S.t + 4; }
+	else if (!DEF(S.storm.struck)) S.storm.strikeAt = S.t + 0.5;
+	else return 0;
+	logg(LOGG_ALERT, -1, -1, "\201skan mullrar \320 blixten \212r p\214 v\212g");
+	return 1;
+}
+/* spelaren: en kall dag (skorstenseffekten i entrén) eller en värmebölja (motorerna kyls sämre) */
+int setWeather(int kall)
+{
+	double temp = kall ? (double)jsround(s_rand(VA_, -22, -14)) : (double)jsround(s_rand(VA_, 29, 34)), c = (2 - temp) / 18;
+	if (S.weatherTemp == temp) return 0;
+	S.weatherTemp = temp; S.weatherCold = c < 0 ? 0 : c > 1 ? 1 : c;
+	if (kall)
+	{
+		notis(NOTIS_INFO, Tx("Kall dag: {0} \241C", taltext((long)temp)), Tx("Skorstenseffekten: varm luft stiger i schakten och suger in kall luft genom entr\216n. Hissd\232rrarna p\214 E st\212nger tr\232gt och tar ibland emot."), V_LOBBY, -1);
+		logg(LOGG_ALERT, -1, -1, "K\232lden sl\214r till: {0} \241C", taltext((long)temp));
+	}
+	else
+	{
+		notis(NOTIS_INFO, Tx("V\212rmeb\232lja: {0} \241C", taltext((long)temp)), Tx("Maskinrummen kyls s\212mre i v\212rmen \320 motorerna blir l\212ttare \232verhettade, och driftchefen startar extrafl\212ktarna tidigare."), -1, -1);
+		logg(LOGG_ALERT, -1, -1, "V\212rmeb\232lja: {0} \241C i skuggan", taltext((long)temp));
+	}
+	return 1;
+}
 void setStormMode(int m)
 {
 	if (!S.storm.finns || S.storm.mode == m) return;
