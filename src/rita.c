@@ -103,10 +103,12 @@ static void RA_maskad(long x, long y, long x1, long y1, unsigned long c, double 
 	}
 }
 
+double rita_alfa = 1;   /* (globalAlpha: det som ritas tonas, t.ex. text som försvinner) */
 void RA(long x, long y, long w, long h, unsigned long c, double alfa)
 {
 	long x1 = x + w, y1 = y + h, i, j;
 	unsigned short p = pk(c);
+	alfa *= rita_alfa;
 	if (x < klipp_x0) x = klipp_x0;
 	if (y < klipp_y0) y = klipp_y0;
 	if (x1 > klipp_x1) x1 = klipp_x1;

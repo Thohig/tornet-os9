@@ -61,7 +61,7 @@ int triggerGondola(void)
 		logg(LOGG_ALERT, -1, -1, "Gondolens vinsch k\212rvar \320 {0} sitter fast utanf\232r v\214ning {1}", h ? h->name : "f\232nsterputsaren", vaning_et(S.gondola.f));
 		fx(K_INNER_X1 + 60, y - 40, "KNARRK!", 0xff9f1c, 1.6, 0);
 	}
-	incidentStarted();
+	incidentStarted(S.gondola.f);
 	return 1;
 }
 
@@ -103,11 +103,15 @@ static void spawnRescuer(int i)
 	p->role = ROLL_RADDARE; p->gondola = 1; p->fit = 1; p->exitFloor = V_LOBBY;
 	p->look.shirt = 0xc81e3a; p->look.pants = 0x2b2f45; p->look.tie = 0; p->look.acc = 0; p->look.hair = 1; p->look.hairC = 0xffd23f; p->look.stripe = 1;
 	p->nearX = K_INNER_X1 - 22 - i * 16;
+	p->task = "R\212ddningstj\212nsten: firar ner f\232nsterputsaren fr\214n taket";
 	gondolaCrewNext(p, &first);
-	setTrip(p, first.ok ? first.f : V_ROOF, 0, 0);
+	setTrip(p, first.ok ? first.f : V_ROOF, first.ok && first.why ? first.why : "R\212ddningstj\212nsten: upp p\214 taket med repet", 0);
 	folk_add(p);
+	pev(p, "Kliver ur r\212ddningsbilen med rep och sele \341 {0}", p->why ? p->why : "");
+	logg(LOGG_PERSON, -1, p->id, "{0} (r\212ddningstj\212nsten) g\214r in", pnamn(p));
 }
 
+int moveHoistOn(void);
 static void finish(Person *h, int how)
 {
 	int to = how == GO_HATCH ? S.gondola.hatchF : how == GO_ROPE ? V_TERRACE_F : V_ROOF, i;
@@ -126,8 +130,8 @@ static void finish(Person *h, int how)
 			: how == GO_HATCH ? T_in(Tx("{0} \232ppnade lastluckan p\214 {1} och Hasse klev in", who, vaning_et(to))) : "r\212ddningstj\212nsten firade ner honom med rep till takterrassen";
 		pev(h, "Nere efter {0} s \320 jag tar inte gondolen mer i dag", sec);
 		logg(LOGG_ALERT, -1, h->id, "F\232nsterputsaren \212r nere \320 {0}", line);
-		incidentOverT(INC_GONDOLA, Tx("F\232nsterputsaren \212r nere"), Tx("{0} h\212ngde fast utanf\232r v\214ning {1} i {2} s \320 {3}. Han putsar inget mer i dag, och gondolen vevas upp tom.",
-			h->name, vaning_et(S.gondola.f), sec, line), to, -1);
+		incidentOverT(INC_GONDOLA, Tx("F\232nsterputsaren \212r nere"), Tx("{0}{1}", T_in(Tx("{0} h\212ngde fast utanf\232r v\214ning {1} i {2} s \320 {3}. Han putsar inget mer i dag, och gondolen vevas upp tom.",
+			h->name, vaning_et(S.gondola.f), sec, line)), moveHoistOn() ? " Hissbalken fick v\212nta p\214 takskenan under tiden." : ""), to, -1);
 	}
 }
 

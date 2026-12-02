@@ -233,7 +233,7 @@ static void textskylt(const Rect *bild)
 	}
 	snprintf(rad1, sizeof(rad1), "%s %s  %s", regi_aktiv ? "\245 LIVE" : "||", regi_vem(), show);
 	rad2[0] = 0;
-	if (S.chiefOn && chef_say.dec && S.t < chef_say.until) { snprintf(rad2, sizeof(rad2), "%s: %s", chef_namn(hour()), T_str(&chef_say.text)); n++; }
+	if (S.chiefOn && chef_say.dec && S.t < chef_say.until) { snprintf(rad2, sizeof(rad2), "%s: %s", chef_say_vem(), T_str(&chef_say.text)); n++; }
 	if (bio) n++;
 	TextFont(kFontIDGeneva); TextSize(bio ? 12 : 9); TextFace(bio ? bold : normal);
 	hrad = bio ? 16 : 12;
@@ -252,6 +252,8 @@ static void textskylt(const Rect *bild)
 	ClipRect(&r);
 	RGBForeColor(&bg); PaintRect(&r);
 	RGBForeColor(&gul); FrameRect(&r);
+	/* rundvisningen pekar på skylten i driftcentralen (spot '#lower'): den blinkar med en tjockare ram */
+	if ((visning_fokus() & VF_SKYLT) && (TickCount() / 30) % 2) { PenSize(2, 2); FrameRect(&r); PenSize(1, 1); }
 	i = 0;
 	MoveTo(x + 8, y + 3 + hrad - 3);
 	RGBForeColor(regi_aktiv ? &rod : &vit);
@@ -442,11 +444,26 @@ static void framat(double dt)
 	simsek += sekunder() - t0;
 }
 
+/* en incident börjar: kameran tittar till våningen i 5 s utan att släppa det den följer (peekFloor i view.js) */
+static double titta_t;
+static double titta_y;
+static void titta_till(int floor) { titta_y = FLOOR_Y(floor) - FLOOR_H / 2; titta_t = anim + 5; }
+
 /* kameran följer det man klickat på */
 static void kameran(double dt)
 {
 	double y;
 	short mal, nu;
+	if (!regi_aktiv && anim < titta_t)
+	{
+		/* (regissören klipper själv dit – det gäller bara när spelaren har kameran) */
+		mal = (short)(titta_y / PX - synliga_rader() / 2);
+		nu = (short)(rulla + (mal - rulla) * 0.2);
+		if (nu == rulla && mal != rulla) nu += mal > rulla ? 1 : -1;
+		rulla = nu;
+		satt_lista();
+		return;
+	}
 	if (!regi_aktiv && regi_pa)
 	{
 		regi_fri += dt;
@@ -467,8 +484,18 @@ static void kameran(double dt)
 	}
 	else
 	{
-		if (folj_hiss < 0 && folj_person < 0 && folj_vaning < 0) return;
+		static int jagar;   /* (personen gick utanför mittenbandet: kameran glider tills hen är mitt i bild) */
+		if (folj_hiss < 0 && folj_person < 0 && folj_vaning < 0) { jagar = 0; return; }
 		if (!folj_y(folj_hiss, folj_person, folj_vaning, &y)) { sluta_folja(); return; }
+		if (folj_person >= 0)
+		{
+			/* som updateCamera i view.js: kameran flyttar sig bara när personen hamnar utanför 22–78 % av bilden */
+			double top = (rulla + synliga_rader() * 0.22) * PX, bot = (rulla + synliga_rader() * 0.78) * PX;
+			if (y < top || y > bot) jagar = 1;
+			if (!jagar) return;
+			if (fabs(y / PX - synliga_rader() / 2 - rulla) < 1) { jagar = 0; return; }
+		}
+		else jagar = 0;
 	}
 	mal = (short)(y / PX - synliga_rader() / 2);
 	nu = (short)(rulla + (mal - rulla) * 0.2);
@@ -556,6 +583,8 @@ static void minns_val(void)
 	if (memcmp(&nu, &val, sizeof(val))) { val = nu; val_spara(&val); }
 }
 /* Hjälp (? eller Om Tornet): välkomstrutan, spelet pausar under tiden; "Be Berit visa runt" beställer en rundvisning */
+static void panel_nu(void);
+static void rita_allt(void) { SetPort(win); visa(); panel_nu(); DrawControls(win); }
 static void hjalpen(void)
 {
 	int var = paus;
@@ -650,17 +679,112 @@ static void apple_handelser(void)
 /* händelser                                                           */
 /* ------------------------------------------------------------------ */
 
+/* sluta följa (unfollow i input.js): kameran står kvar och regissören tar över direkt om den är vald */
+static void sluta(void)
+{
+	manuellt();
+	spar_person = -1;
+	regi_fri = 1e9;
+}
+/* följ nästa som är inne på våningen f (followInside) */
+static void folj_inne(int f)
+{
+	long inne[200];
+	int n = panel_inne(f, inne, 200), i, nasta = 0;
+	for (i = 0; i < n; i++) if (inne[i] == spar_person) nasta = (i + 1) % n;
+	if (n) { manuellt(); folj_person = inne[nasta]; spar_person = folj_person; }
+}
+/* ett klick i bilden följer det man klickar på (click i input.js); på tomt händer ingenting */
 static void klick_i_bilden(Point p)
 {
 	double wx = LAND_X0 + (double)p.h / skala * PX, wy = (rulla + (double)p.v / skala) * PX;
 	int hiss = -1, vaning = -1;
 	long person = -1;
 	int vad = rita_traff(wx, wy, &hiss, &person, &vaning);
-	manuellt();
-	if (vad == 1) folj_hiss = hiss;
-	else if (vad == 2) folj_person = person;
-	else if (vad == 3) folj_vaning = vaning;
+	if (vad == 2) { manuellt(); folj_person = person; }
+	else if (vad == 1) { if (folj_hiss == hiss) sluta(); else { manuellt(); folj_hiss = hiss; } }
+	else if (vad == 4) folj_inne(vaning);
+	else if (vad == 3) { manuellt(); folj_vaning = vaning; }
 	logga("klick (%.0f, %.0f): f\232ljer hiss %d, person %ld, v\214ning %d", wx, wy, folj_hiss, folj_person, folj_vaning);
+}
+/* dra i bilden för att scrolla (view.js); ett tryck utan rörelse är ett klick. (WaitNextEvent varje varv:
+ * annars får sshd ingen tid, och musknappens släpp kommer därifrån när någon klickar på distans) */
+#define DRA_PX 8
+static void dra_eller_klick(Point p)
+{
+	EventRecord e;
+	Point q;
+	short r0 = rulla;
+	int drar = 0;
+	for (;;)
+	{
+		if (WaitNextEvent(mUpMask, &e, 1, 0)) break;
+		GetMouse(&q);
+		if (!drar && (q.v - p.v) * (q.v - p.v) + (q.h - p.h) * (q.h - p.h) < DRA_PX * DRA_PX) continue;
+		if (!drar) { drar = 1; manuellt(); }
+		rulla_till((short)(r0 - (q.v - p.v) / skala));
+	}
+	if (!drar) { p.h -= bild_x0; klick_i_bilden(p); }
+}
+
+/* musen över bilden (mousemove i input.js): vem eller vilken korridor den är över, och muspekaren – en hand över
+ * det som går att klicka på, ett hårkors annars (Mac OS 9 har ingen hand: den ritas här) */
+static Cursor handen = {
+	{ 0x0600, 0x0900, 0x0900, 0x0900, 0x09C0, 0x0938, 0x6924, 0x9809, 0x8801, 0x4001, 0x2001, 0x2002, 0x1002, 0x0804, 0x0404, 0x07FC },
+	{ 0x0600, 0x0F00, 0x0F00, 0x0F00, 0x0FC0, 0x0FF8, 0x6FFC, 0xFFFF, 0xFFFF, 0x7FFF, 0x3FFF, 0x3FFE, 0x1FFE, 0x0FFC, 0x07FC, 0x07FC },
+	{ 0, 5 } };
+static int pekare = -1;   /* 0 = pil, 1 = hand, 2 = hårkors */
+static void musen(void)
+{
+	int ny = 0, hiss = -1, vaning = -1, vad;
+	long person = -1;
+	rita_hover_person = -1; rita_hover_dorr = -1;
+	rita_sparad = spar_person >= 0 ? spar_person : folj_person;
+	if (win == FrontWindow())
+	{
+		Point p;
+		Rect yta = bildytan();
+		SetPort(win);
+		GetMouse(&p);
+		if (PtInRect(p, &yta) && p.h >= bild_x0)
+		{
+			double wx = LAND_X0 + (double)(p.h - bild_x0) / skala * PX, wy = (rulla + (double)p.v / skala) * PX;
+			vad = rita_traff(wx, wy, &hiss, &person, &vaning);
+			if (vad == 2) rita_hover_person = person;
+			else if (vad == 4) rita_hover_dorr = vaning;
+			ny = vad ? 1 : 2;
+		}
+	}
+	if (ny == pekare) return;
+	pekare = ny;
+	if (ny == 1) SetCursor(&handen);
+	else if (ny == 2) { CursHandle k = GetCursor(crossCursor); if (k) SetCursor(*k); else SetCursor(&qd.arrow); }
+	else SetCursor(&qd.arrow);
+}
+
+/* verktygstipset (panels.js): när musen vilar TIPS_S på en knapp med en förklaring visas den; den försvinner när
+ * musen går därifrån eller man klickar. Panelen ritas om var fjärdedels sekund, så tipset ritas om efter den. */
+#define TIPS_S 0.25
+static Knapp tipsK;
+static double tipsT0;
+static int tipsVisas, tipsHar;
+static void tips_dolj(void) { if (tipsVisas) { tipsVisas = 0; panel_nu(); } tipsHar = 0; }
+static void tips_tick(double nu)
+{
+	Point p;
+	const Knapp *k = 0;
+	if (win != FrontWindow() || bio) { tips_dolj(); return; }
+	SetPort(win);
+	GetMouse(&p);
+	if (p.h >= 0 && p.h < PANEL_B && p.v >= 0) k = panel_klick(p);
+	if (!k || !k->tips[0]) { tips_dolj(); return; }
+	if (!tipsHar || !EqualRect(&k->r, &tipsK.r) || strcmp(k->tips, tipsK.tips))
+	{
+		tips_dolj();
+		tipsK = *k; tipsHar = 1; tipsT0 = nu;
+		return;
+	}
+	if (!tipsVisas && nu - tipsT0 >= TIPS_S) { tipsVisas = 1; panel_tips_rita(win, &tipsK); }
 }
 
 /* en knapp i panelen */
@@ -672,14 +796,7 @@ static void panel_knapp(Point p)
 	if (k->handling == PK_PAUS) { paus = !paus; minut = -1; }
 	else if (k->handling == PK_FART) { paus = 0; spola = 0; fart = k->arg; minut = -1; }
 	else if (k->handling == PK_SPOLA) byt_spola();
-	else if (k->handling == PK_INNE)
-	{
-		/* följ nästa som är inne på våningen (followInside) */
-		long inne[200];
-		int n = panel_inne(k->arg, inne, 200), i, nasta = 0;
-		for (i = 0; i < n; i++) if (inne[i] == spar_person) nasta = (i + 1) % n;
-		if (n) { manuellt(); folj_person = inne[nasta]; spar_person = folj_person; }
-	}
+	else if (k->handling == PK_INNE) folj_inne(k->arg);
 	else if (k->handling == PK_VANING_TRIG) logga("framkalla %d p\214 v\214ning %d: %s", k->g, k->arg, act_framkalla_vaning(k->g, k->arg) ? "ja" : "g\214r inte nu");
 	else if (k->handling == PK_BESOK) { long id = act_besokare(k->arg); if (id >= 0) { manuellt(); folj_person = id; spar_person = id; } }
 	else if (k->handling == PK_BRANDVAL)
@@ -720,13 +837,18 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_LJUD) byt_ljud(!ljud_paslaget, musik_paslagen);
 	else if (k->handling == PK_MUSIK) byt_ljud(ljud_paslaget || !musik_paslagen, !musik_paslagen);
 	else if (k->handling == PK_NOTIS) { if (k->arg < 0) panel_notis_oppna(-(long)k->arg); else notis_stang(k->arg); }
-	else if (k->handling == PK_GARDAGEN) panel_stang_gardagen();
+	else if (k->handling == PK_GARDAGEN) panel_gardagen_knapp(k->arg);
 	else if (k->handling == PK_KORT_VIK) panel_kort_oppna(k->nyckel);
 	else if (k->handling == PK_VY) panel_vy(k->arg);
 	else if (k->handling == PK_FILTER) panel_filter(k->arg);
 	else if (k->handling == PK_PERSON) { manuellt(); folj_person = k->arg; }
 	else if (k->handling == PK_INST) { if (k->arg / 10 == 2) sprak_en = k->arg % 10; else act_installning(k->arg / 10, k->arg % 10); }
 	else if (k->handling == PK_GARDAGEN_VISA) panel_visa_gardagen();
+	else if (k->handling == PK_BIO) byt_bio(1);
+	else if (k->handling == PK_BRICKOR) rita_brickor = !rita_brickor;
+	else if (k->handling == PK_HJALP) hjalpen();
+	else if (k->handling == PK_SLUTA) { if (k->arg) panel_stang_vy(); else sluta(); }
+	else if (k->handling == PK_KORT_STANG) panel_kort_stang(k->nyckel);
 	else if (k->handling == PK_HISS)
 	{
 		static const int TYP[7] = { 0, 0, 0, INC_FAULT, INC_HEAT, INC_CABLE, INC_PANO };
@@ -750,6 +872,7 @@ static void panel_nu(void)
 	L.person = spar_person; L.kamera = folj_person >= 0 && folj_person == spar_person;
 	L.vaning = regi_aktiv ? -1 : folj_vaning; L.brandval = brandval;   /* (regissörens startpunkt i entrén är inget spelaren valt) */
 	L.kaosArmad = kaos_armad > 0 && sekunder() - kaos_armad < 3;
+	L.brickor = rita_brickor;
 	if (bio) return;   /* (biografläget: ingen panel) */
 	panel_rita(win, &L);
 }
@@ -760,6 +883,7 @@ static void klick(EventRecord *ev)
 	ControlHandle c;
 	Point p;
 	short del;
+	tipsVisas = 0; tipsHar = 0;   /* (ett klick tar bort verktygstipset – panelen ritas om ändå) */
 
 	switch (FindWindow(ev->where, &fw))
 	{
@@ -799,7 +923,7 @@ static void klick(EventRecord *ev)
 			else if (del) TrackControl(c, p, NewControlActionUPP(lista_steg));
 		}
 		else if (!bio && p.h < PANEL_B) panel_knapp(p);
-		else if (p.h >= bild_x0) { p.h -= bild_x0; klick_i_bilden(p); }
+		else if (p.h >= bild_x0) dra_eller_klick(p);
 		break;
 	}
 }
@@ -812,19 +936,27 @@ static void tangent(EventRecord *ev)
 	switch (c)
 	{
 	case ' ': if (ev->what == keyDown) { paus = !paus; minut = -1; } break;
-	case '1': case '-': if (ev->what == keyDown) byt_fart(-1); break;
-	case '2': case '+': if (ev->what == keyDown) byt_fart(1); break;
+	case '1': case '2': if (ev->what == keyDown) { spola = 0; fart = c == '1' ? 2 : 3; minut = -1; } break;   /* (1× och 2×) */
+	case '-': if (ev->what == keyDown) byt_fart(-1); break;   /* − och + stegar mellan farterna */
+	case '+': case '=': if (ev->what == keyDown) byt_fart(1); break;
 	case 'a': case 'A': if (ev->what == keyDown) byt_regi(); break;
 	case 'm': case 'M': if (ev->what == keyDown) byt_ljud(!ljud_paslaget, musik_paslagen); break;
 	case 'n': case 'N': if (ev->what == keyDown) byt_spola(); break;
 	case 'f': case 'F': if (ev->what == keyDown) byt_kamera(); break;
-	case 's': case 'S': if (ev->what == keyDown) act_styrlogik((S.strategy + 1) % 6); break;
+	case 's': case 'S':
+		if (ev->what == keyDown)
+		{
+			static const char *const STRAT[6] = { "SMART", "RUSNING", "ENERGISN\201L", "N\200RMAST", "KAOS", "KNAPPAR" };
+			act_styrlogik((S.strategy + 1) % 6);
+			logg(LOGG_SYS, -1, -1, "Styrlogik: {0}", STRAT[S.strategy]);
+		}
+		break;
 	case 't': case 'T': if (ev->what == keyDown) rita_brickor = !rita_brickor; break;
 	case 'h': case 'H': if (ev->what == keyDown) byt_bio(!bio); break;
 	case '?': case '/': if (ev->what == keyDown) hjalpen(); break;
-	case 0x1B: if (bio) byt_bio(0); else { manuellt(); spar_person = -1; } break;   /* Esc (i biografläget: tillbaka) */
-	case 0x1E: manuellt(); rulla_till(rulla - 16); break;          /* pil upp */
-	case 0x1F: manuellt(); rulla_till(rulla + 16); break;          /* pil ner */
+	case 0x1B: if (ev->what == keyDown) { if (bio) byt_bio(0); else if (!panel_stang_vy()) sluta(); } break;   /* Esc: biografläget, vyn, sluta följa */
+	case 0x1E: manuellt(); rulla_till(rulla - FLOOR_H / PX); break;   /* pil upp: en våning */
+	case 0x1F: manuellt(); rulla_till(rulla + FLOOR_H / PX); break;   /* pil ner */
 	case 0x0B: manuellt(); rulla_till(rulla - sida); break;        /* Page Up */
 	case 0x0C: manuellt(); rulla_till(rulla + sida); break;        /* Page Down */
 	case 0x01: manuellt(); rulla_till(0); break;                   /* Home */
@@ -915,6 +1047,8 @@ int main(void)
 	logga("f\x9Anstret %dx%d, skala %d", win->portRect.right, win->portRect.bottom, skala);
 	/* första gången: uppstarten i DOS-svart och välkomstrutan (startGame i start.js) */
 	if (!val.v[VAL_UPPSTART]) { val.v[VAL_UPPSTART] = 1; val_spara(&val); start_uppstart(win); }
+	start_rita_om = rita_allt;
+	sim_incident = titta_till;
 	if (!val.v[VAL_VALKOMST]) { val.v[VAL_VALKOMST] = 1; val_spara(&val); visa(); panel_nu(); DrawControls(win); start_valkomst(win, 0, guideName()); }
 	if (erbjud) { val.v[VAL_RUNDVISNING] = 1; val_spara(&val); }
 	logg(LOGG_SYS, -1, -1, "Dag 1 b\232rjar \320 d\232rrarna \232ppnas!");
@@ -960,8 +1094,10 @@ int main(void)
 			spola_tick();
 			sprak_menyer();
 			titel();
+			musen();
 			visa();
-			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); }
+			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); if (tipsVisas) panel_tips_rita(win, &tipsK); }
+			tips_tick(nu);
 		}
 		if (nu - matt0 >= 60)
 		{

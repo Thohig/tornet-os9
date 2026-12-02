@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "kort.h"
+#include "beskriv.h"
 
 static Kort *K;
 static int nk, maxk;
@@ -24,8 +25,10 @@ static void knapp(Kort *k, int g, int arg, Text t, int on, int off)
 {
 	if (!k || k->nknapp >= 6) return;
 	k->knapp[k->nknapp].t = t; k->knapp[k->nknapp].g = g; k->knapp[k->nknapp].arg = arg;
-	k->knapp[k->nknapp].on = on; k->knapp[k->nknapp].off = off; k->nknapp++;
+	k->knapp[k->nknapp].on = on; k->knapp[k->nknapp].off = off; k->knapp[k->nknapp].why.mall = 0; k->nknapp++;
 }
+/* förklaringen till valet som just lades till (choice(…, { why }) i incui.js) */
+static void varfor(Kort *k, Text w) { if (k && k->nknapp) k->knapp[k->nknapp - 1].why = w; }
 
 const char *nedrakning(double sek)
 {
@@ -194,8 +197,8 @@ static void pano(void)
 	k->fraga = Tx("Hur ska de inst\212ngda ut?");
 	if (!allOut)
 	{
-		knapp(k, GK_PANO, PH_ROPE, Tx("Rep fr\214n taket"), S.pano.how == PH_ROPE, 0);
-		knapp(k, GK_PANO, PH_LADDER, Tx("Stegbilen"), S.pano.how == PH_LADDER, !ladderReach(e));
+		knapp(k, GK_PANO, PH_ROPE, Tx("Rep fr\214n taket"), S.pano.how == PH_ROPE, 0); varfor(k, Tx("R\212ddarna firar ner en i taget {0} \320 stannar i h\214rd vind", S.pano.toF == V_LOBBY ? "till gatan" : "till takterrassen"));
+		knapp(k, GK_PANO, PH_LADDER, Tx("Stegbilen"), S.pano.how == PH_LADDER, !ladderReach(e)); varfor(k, ladderReach(e) ? Tx("Stegen fr\214n gatan \320 fungerar i bl\214st") : Tx("Stegen n\214r bara {0} v\214ningar upp", "5"));
 	}
 	k->tips = Tx("Repet g\214r fortare n\212r det \212r lugnt; stegbilen klarar bl\214sten men n\214r inte h\232gt. Teknikern kan inte laga hydrauliken f\232rr\212n alla \212r ute.");
 }
@@ -231,12 +234,12 @@ static void kupp(void)
 	rad(k, pol);
 	if (hero) rad(k, Tx("{0} blev \232ver och smyger i trapporna.", hero->name));
 	k->fraga = Tx("Vad ska polisen g\232ra?");
-	knapp(k, GK_KUPP, KH_WAIT, Tx("V\212nta ut dem"), 0, !S.heist.police);
-	knapp(k, GK_KUPP, KH_CUT, Tx("Klipp str\232mmen"), !S.power, !S.heist.police || !S.power);
-	knapp(k, GK_KUPP, KH_GARAGE, Tx("In via garaget"), S.heist.plan == KP_GARAGE, !S.heist.police);
-	knapp(k, GK_KUPP, KH_TAK, Tx("In via taket"), S.heist.plan == KP_TAK, !S.heist.police);
-	knapp(k, GK_KUPP, KH_STORM, Tx("G\214 in nu!"), 0, !S.heist.police);
-	knapp(k, GK_KUPP, KH_STOP, Tx("Stoppa t\214get"), S.heist.trainStop, !S.heist.police || S.heist.trainStop);
+	knapp(k, GK_KUPP, KH_WAIT, Tx("V\212nta ut dem"), 0, !S.heist.police); varfor(k, Tx("Str\232mmen stannar p\214 \320 borren tar tid"));
+	knapp(k, GK_KUPP, KH_CUT, Tx("Klipp str\232mmen"), !S.power, !S.heist.police || !S.power); varfor(k, Tx("Hissarna stannar \320 men valvets magnetl\214s sl\212pper ocks\214!"));
+	knapp(k, GK_KUPP, KH_GARAGE, Tx("In via garaget"), S.heist.plan == KP_GARAGE, !S.heist.police); varfor(k, Tx("Insatsstyrkan g\214r in vid lastkajen \320 sk\214pbilen kommer ingenstans"));
+	knapp(k, GK_KUPP, KH_TAK, Tx("In via taket"), S.heist.plan == KP_TAK, !S.heist.police); varfor(k, Tx("Polishelikoptern p\214 taket \320 ingen flykt den v\212gen"));
+	knapp(k, GK_KUPP, KH_STORM, Tx("G\214 in nu!"), 0, !S.heist.police); varfor(k, Tx("Insatsstyrkan g\214r in direkt"));
+	knapp(k, GK_KUPP, KH_STOP, Tx("Stoppa t\214get"), S.heist.trainStop, !S.heist.police || S.heist.trainStop); varfor(k, Tx("Tunnelbanan stannar i tunneln \320 ingen flykt den v\212gen"));
 	visa(k, KV_VANING, bankvaning(), Tx("Visa valvet"));
 	if (hero) visa(k, KV_PERSON, hero->id, Tx("F\232lj {0}", hero->name));
 	k->tips = Tx("G\212nget flyr med sk\214pbilen, en helikopter p\214 taket eller tunnelbanan \320 den v\212g som inte \212r sp\212rrad. Ingen skjuter och ingen d\232r.");
@@ -263,9 +266,9 @@ static void gondol(void)
 	if (!k) return;
 	rad(k, Tx("Vinschen har k\212rvat och gondolen h\212nger utanf\232r v\214ning {0}. Stegbilen n\214r inte s\214 h\232gt, och takskenan \212r upptagen s\214 l\212nge \320 hissbalken kan inte k\232ra. {1}", vaning_et(S.gondola.f), T_in(status)));
 	k->fraga = Tx("Hur ska han ner?");
-	knapp(k, GK_GONDOL, GO_CRANK, Tx("Veva upp"), S.gondola.how == GO_CRANK, 0);
-	knapp(k, GK_GONDOL, GO_HATCH, Tx("Lastluckan"), S.gondola.how == GO_HATCH, S.gondola.hatchF < 0);
-	knapp(k, GK_GONDOL, GO_ROPE, Tx("R\212ddningstj\212nsten"), S.gondola.how == GO_ROPE, 0);
+	knapp(k, GK_GONDOL, GO_CRANK, Tx("Veva upp"), S.gondola.how == GO_CRANK, 0); varfor(k, Tx("Vaktm\212staren vevar upp gondolen f\232r hand fr\214n taket \320 s\212kert men l\214ngsamt, g\214r i bl\214st"));
+	knapp(k, GK_GONDOL, GO_HATCH, Tx("Lastluckan"), S.gondola.how == GO_HATCH, S.gondola.hatchF < 0); varfor(k, S.gondola.hatchF >= 0 ? Tx("Vaktm\212staren \232ppnar lastluckan p\214 {0} och Hasse kliver in \320 snabbt, men inte i bl\214st", vaning_et(S.gondola.hatchF)) : Tx("Gondolen h\212nger inte vid n\214gon lastlucka"));
+	knapp(k, GK_GONDOL, GO_ROPE, Tx("R\212ddningstj\212nsten"), S.gondola.how == GO_ROPE, 0); varfor(k, Tx("R\212ddarna firar ner honom med rep fr\214n taket till takterrassen \320 stannar i h\214rd vind"));
 	if (h) visa(k, KV_PERSON, h->id, Tx("F\232lj {0}", hn));
 	k->tips = Tx("N\212r Hasse \212r nere g\214r han av passet f\232r dagen, och gondolen vevas upp tom.");
 }
@@ -295,8 +298,8 @@ static void hund(void)
 	k->vaning = S.dog.f;
 	rad(k, Tx("Pudeln {0}. {1} jagar henne.{2} V\214ningar: {3} \341 hissresor: {4}.", var, n ? jagare : "Ingen", S.dog.tired ? " Hon \212r tr\232tt och har lagt sig." : "", taltext(vaningar), taltext(S.dog.rides)));
 	k->fraga = Tx("Ska hissarna sp\212rras d\212r hunden \212r?");
-	knapp(k, GK_HUND, 0, Tx("L\214t henne \214ka"), !S.dog.lock, 0);
-	knapp(k, GK_HUND, 1, Tx("Sp\212rra hissarna p\214 {0}", vaning_et(S.dog.f)), S.dog.lock, 0);
+	knapp(k, GK_HUND, 0, Tx("L\214t henne \214ka"), !S.dog.lock, 0); varfor(k, Tx("Hissarna g\214r som vanligt \320 jakten kan ta en stund"));
+	knapp(k, GK_HUND, 1, Tx("Sp\212rra hissarna p\214 {0}", vaning_et(S.dog.f)), S.dog.lock, 0); varfor(k, Tx("Ingen ny kliver p\214 d\212r hunden \212r \320 den kommer ingenstans, men den som v\212ntar d\212r f\214r ta trappan"));
 	if (dog) visa(k, KV_PERSON, dog->id, Tx("F\232lj {0}", dogName()));
 	k->tips = Tx("Hunden f\214ngas n\212r n\214gon som jagar henne hinner fram medan hon st\214r still. Till slut blir hon tr\232tt och l\212gger sig.");
 }
@@ -325,8 +328,8 @@ static void lacka(void)
 	visa(k, KV_VANING, S.leak.src, Tx("Visa l\212ckan"));
 	if (S.leak.shut) { k->tips = Tx("Hissarna k\232r som vanligt igen."); return; }
 	k->fraga = Tx("Ska hissarna i de bl\232ta schakten k\232ra?");
-	knapp(k, GK_LACKA, LK_STOP, Tx("Stoppa de bl\232ta hissarna"), S.leak.mode == LK_STOP, 0);
-	knapp(k, GK_LACKA, LK_RUN, Tx("K\232r vidare"), S.leak.mode == LK_RUN, 0);
+	knapp(k, GK_LACKA, LK_STOP, Tx("Stoppa de bl\232ta hissarna"), S.leak.mode == LK_STOP, 0); varfor(k, Tx("De tas ur drift tills kranen \212r st\212ngd \320 s\212kert, men k\232erna v\212xer och fler tar trappan"));
+	knapp(k, GK_LACKA, LK_RUN, Tx("K\232r vidare"), S.leak.mode == LK_RUN, 0); varfor(k, Tx("B\212ttre fl\232de \320 men vattnet kan kortsluta styrningen och ge ett riktigt hissfel"));
 	visa(k, KV_VANING, V_DOCK, Tx("Visa pannrummet"));
 	k->tips = Tx("Vattnet rinner en v\214ning ned\214t var {0}:e sekund tills huvudkranen \212r st\212ngd. Det \212r halt p\214 de bl\232ta golven.", "24");
 }
@@ -341,8 +344,8 @@ static void krasch(void)
 	else rad(k, Tx("Hissarna g\214r i n\232dl\212ge: de pendlar och stannar p\214 varje v\214ning, och folk kliver p\214 den f\232rsta som \232ppnar \214t r\212tt h\214ll. Stopp hittills: {0}.", taltext(S.crash.stops)));
 	if (S.crash.failed) rad(k, Tx("Omstarten misslyckades \320 {0}.", "bl\214 sk\212rm"));
 	k->fraga = Tx("Vad g\232r vi med styrsystemet?");
-	knapp(k, GK_KRASCH, KR_NODMODE, Tx("K\232r i n\232dl\212ge"), S.crash.mode == KR_NODMODE, S.crash.ph == KR_BOOT);
-	knapp(k, GK_KRASCH, KR_BOOTMODE, Tx("Starta om"), S.crash.mode == KR_BOOTMODE, S.crash.ph == KR_BOOT);
+	knapp(k, GK_KRASCH, KR_NODMODE, Tx("K\232r i n\232dl\212ge"), S.crash.mode == KR_NODMODE, S.crash.ph == KR_BOOT); varfor(k, Tx("Hissarna forts\212tter stanna \232verallt tills supporten har hittat felet \320 l\214ngsamt, men inget st\214r still"));
+	knapp(k, GK_KRASCH, KR_BOOTMODE, Tx("Starta om"), S.crash.mode == KR_BOOTMODE, S.crash.ph == KR_BOOT); varfor(k, Tx("Alla hissar st\214r still i {0} s medan systemet startar \320 och det \212r inte s\212kert att det lyckas", "22"));
 	k->tips = Tx("Supporten \212r i telefonen. N\232dl\212get \212r l\214ngsamt men s\212kert; en omstart g\214r fort om den lyckas.");
 }
 
@@ -357,8 +360,8 @@ static void tunnel(void)
 		S.tunnel.mode == TU_BUS ? T_in(Tx(" Ers\212ttningsbussarna har tagit {0} upp genom huset.", taltext(S.tunnel.bussed)))
 		: S.tunnel.gaveUp ? T_in(Tx(" {0} har tr\232ttnat och g\214tt upp till gatan.", taltext(S.tunnel.gaveUp))) : ""));
 	k->fraga = Tx("V\212nta p\214 t\214get eller s\212tta in bussar?");
-	knapp(k, GK_TUNNEL, TU_WAIT, Tx("V\212nta p\214 t\214get"), S.tunnel.mode == TU_WAIT, 0);
-	knapp(k, GK_TUNNEL, TU_BUS, Tx("Ers\212ttningsbussar"), S.tunnel.mode == TU_BUS, 0);
+	knapp(k, GK_TUNNEL, TU_WAIT, Tx("V\212nta p\214 t\214get"), S.tunnel.mode == TU_WAIT, 0); varfor(k, Tx("Folk st\214r kvar p\214 perrongen \320 den som tr\232ttnar g\214r upp till gatan sj\212lv"));
+	knapp(k, GK_TUNNEL, TU_BUS, Tx("Ers\212ttningsbussar"), S.tunnel.mode == TU_BUS, 0); varfor(k, Tx("Alla som ska med t\214get g\214r upp genom huset till entr\216n direkt \320 en rusning upp\214t"));
 	k->tips = Tx("N\212r t\214get till slut kommer kliver alla av som har samlats l\212ngs linjen \320 en klump som ska upp genom huset.");
 }
 
@@ -377,8 +380,8 @@ static void panik(void)
 		vaning_et((int)floor(e->pos)), taltext(S.panic.alarms), taltext(S.panic.npressed),
 		oversatt(S.panic.level > 0.6 ? "Paniken sprider sig i korgen." : S.panic.level > 0.25 ? "Det \212r oroligt i korgen." : "Det har lugnat sig lite.")));
 	k->fraga = Tx("Hur f\214r vi ut dem?");
-	knapp(k, GK_PANIK, PN_TALK, Tx("Prata med dem"), S.panic.mode == PN_TALK, 0);
-	knapp(k, GK_PANIK, PN_CRANK, Tx("Veva ner korgen"), S.panic.mode == PN_CRANK, 0);
+	knapp(k, GK_PANIK, PN_TALK, Tx("Prata med dem"), S.panic.mode == PN_TALK, 0); varfor(k, Tx("Driftcentralen lugnar dem i n\232dtelefonen tills hissen \212r lagad \320 men sedan stannar den p\214 alla v\214ningar hen tryckte p\214"));
+	knapp(k, GK_PANIK, PN_CRANK, Tx("Veva ner korgen"), S.panic.mode == PN_CRANK, 0); varfor(k, Tx("Teknikern vevar ner korgen till n\212rmaste v\214ning s\214 fort hen \212r d\212r och sl\212pper ut dem \320 lagningen f\214r v\212nta"));
 	k->tips = Tx("{0} sitter fast. Hissteknikern \212r p\214 v\212g.", taltext(S.panic.n));
 }
 
@@ -395,8 +398,8 @@ static void fest(void)
 	else rad(k, Tx("Festen \212r slut \320 g\212sterna g\214r tillbaka med ballongerna."));
 	if (S.party.stuck) rad(k, Tx("Ballongerna har fastnat i d\232rrarna {0} g\214nger{1}.", taltext(S.party.stuck), S.party.popped ? T_in(Tx(" ({0} sm\212llde)", taltext(S.party.popped))) : ""));
 	k->fraga = Tx("Vilken hiss tar ballongerna?");
-	knapp(k, GK_FEST, PF_VARU, Tx("Varuhissen"), S.party.mode == PF_VARU, 0);
-	knapp(k, GK_FEST, PF_ALLA, Tx("Vilken hiss som helst"), S.party.mode == PF_ALLA, 0);
+	knapp(k, GK_FEST, PF_VARU, Tx("Varuhissen"), S.party.mode == PF_VARU, 0); varfor(k, Tx("Breda d\232rrar \320 inget fastnar. Men den \212r l\214ngsam och delas med godset"));
+	knapp(k, GK_FEST, PF_ALLA, Tx("Vilken hiss som helst"), S.party.mode == PF_ALLA, 0); varfor(k, Tx("Fortare \320 men ballongerna fastnar i d\232rrarna och h\214ller upp alla andra"));
 	k->tips = Tx("T\214rtan v\212ger 25 kg och \214ker alltid varuhissen.");
 }
 
@@ -420,8 +423,8 @@ static void rulltrappa(void)
 	if (nu.mall && nu.mall[0]) rad(k, nu);
 	rad(k, status);
 	k->fraga = Tx("G\214 i den eller sp\212rra av?");
-	knapp(k, GK_RULLTRAPPA, RT_WALK, Tx("G\214 i den"), S.rulltrappa.mode == RT_WALK, 0);
-	knapp(k, GK_RULLTRAPPA, RT_CLOSE, Tx("Sp\212rra av"), S.rulltrappa.mode == RT_CLOSE, 0);
+	knapp(k, GK_RULLTRAPPA, RT_WALK, Tx("G\214 i den"), S.rulltrappa.mode == RT_WALK, 0); varfor(k, Tx("B\214da d\212cken p\214 expressen anv\212nds \320 men det g\214r l\214ngsamt och blir tr\214ngt i trappan"));
+	knapp(k, GK_RULLTRAPPA, RT_CLOSE, Tx("Sp\212rra av"), S.rulltrappa.mode == RT_CLOSE, 0); varfor(k, Tx("Alla fr\214n entr\216n tar nedre d\212cket \320 l\212ngre k\232 d\212r, men ingen snubblar"));
 	k->tips = Tx("Rulltrappan g\214r mellan entr\216n och mellanplanet, d\212r expressens \232vre d\212ck stannar.");
 }
 
@@ -442,11 +445,12 @@ static void linbrott(void)
 		rad(k, Tx(e->mode == M_SNAPPED && e->snap.ph == SN_FALL ? "B\212rlinorna har g\214tt av \320 korgen faller!"
 			: e->mode == M_SNAPPED ? "B\212rlinorna gick av och f\214ngapparaten stoppade fallet. Korgen st\214r fast mellan tv\214 v\214ningar."
 			: "Alla \212r ute. Hissen st\214r avst\212ngd medan nya b\212rlinor dras i schaktet \320 det tar n\214gra timmar."));
+		rad(k, hiss_linstatus(e));
 	}
 }
 static void flyttdag(void)
 {
-	Text rubrik, rader[4];
+	Text rubrik, rader[KORT_RADER];
 	int n, f, h, i;
 	Kort *k;
 	FlyttVal v;
@@ -454,6 +458,10 @@ static void flyttdag(void)
 	for (i = 0; i < n; i++) rad(k, rader[i]);
 	k->vaning = f;
 	flytt_val(&v);
+	/* kameran: varuhissen, våningen och lastkajen */
+	if (h >= 0) visa(k, KV_HISS, h, Tx("F\232lj varuhissen"));
+	visa(k, KV_VANING, f, Tx("Visa v\214ningen"));
+	visa(k, KV_VANING, V_DOCK, Tx("Lastkajen"));
 	if (!v.planerad && !v.pagar) return;
 	k->fraga = Tx("V\212lj v\212g f\232r m\232blerna:");
 	knapp(k, GK_FLYTTVAG, MR_AUTO, Tx("L\214t styrningen planera"), v.route == MR_AUTO, 0);

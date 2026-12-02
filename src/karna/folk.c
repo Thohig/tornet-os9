@@ -360,6 +360,7 @@ static void rideEscalator(Person *p)
 	p->state = P_STAIRS; p->escalator = 1; p->fromUpper = 0; p->assigned = SAKNAS; p->car = 0; p->tx = K_STAIR_X;
 	p->dir = sgn(p->dest - p->floor);
 	S.stats.escalator++;
+	pev(p, p->dest == V_MEZZ ? "Tar rulltrappan upp till mellanplanet \320 expressens \232vre d\212ck" : "Tar rulltrappan ner till entr\216n");
 }
 /* hur länge resan i rulltrappan tar: står den still går man – uppför flåsar man, och ju fler desto trängre */
 static double escalatorTime(Person *p)
@@ -372,7 +373,9 @@ static double escalatorTime(Person *p)
 void setTrip(Person *p, int goal, const char *why, int leaving)
 {
 	p->goal = goal; p->dest = legDest(p->floor, goal, p); p->dir = sgn(p->dest - p->floor);
-	p->leaving = (char)leaving; p->why = why; p->assigned = SAKNAS;
+	p->leaving = (char)leaving; p->assigned = SAKNAS;
+	if (why && why != p->whyBuf) { strncpy(p->whyBuf, why, sizeof(p->whyBuf) - 1); p->whyBuf[sizeof(p->whyBuf) - 1] = 0; }
+	p->why = why ? p->whyBuf : 0;
 	p->state = P_TOQUEUE; p->tx = queueSpot(p->floor); p->mood = 0; p->bank = SAKNAS; p->fixAt = 0;
 	if (goal == p->floor) arriveOnFloor(p);
 	else if (escalatorHop(p)) rideEscalator(p);
@@ -489,9 +492,11 @@ Person *spawnEmployee(double trainX)
 	if (p->leaveAt >= 19) p->overtime = 1;
 	p->lunchAt = s_rng(G_) < 0.6 ? s_rand(G_, 11.2, 12.9) : 99;
 	p->lunched = 0;
-	setTripDefault(p, p->home, 0);
+	{ Text t = Tx("Till jobbet p\214 {0}", vaningsdata[p->home].kort); setTripDefault(p, p->home, T_str(&t)); }
 	if (!byTrain && s_rng(G_) < 0.35) arriveByCar(p, 0);
 	addPerson(p);
+	pev(p, "{0} \341 {1} ({2})", byTrain ? "Kliver av tunnelbanan" : "Kliver in i entr\216n", p->why ? p->why : "", vaning_et(p->home));
+	logg(LOGG_PERSON, -1, p->id, "{0} anl\212nder{1} \341 ska till {2}", pnamn(p), byTrain ? " med tunnelbanan" : "", vaning_et(p->home));
 	return p;
 }
 
@@ -517,8 +522,15 @@ Person *spawnVisitor(int floor, double x, int dest, const char *why)
 		else dest = s_rng(G_) < 0.35 || !nc ? V_LOBBY : cand[s_pick(G_, nc)];
 	}
 	p = makePerson(SORT_VIS, floor, x, G_);
-	setTripDefault(p, dest, why);
+	setTripDefault(p, dest, why ? why : dest == V_LOBBY ? "Ska ut ur huset" : vaningsdata[dest].besok ? vaningsdata[dest].besok : "");
 	addPerson(p);
+	{
+		char a[8];
+		Text t = floor == V_LOBBY ? Tx("Kliver in i entr\216n") : Tx("Dyker upp p\214 v\214ning {0}", vaning_et(floor));
+		pev(p, "{0} \341 {1} ({2})", T_in(t), p->why ? p->why : "", vaning_et(dest));
+		strcpy(a, vaning_et(floor));
+		logg(LOGG_PERSON, -1, p->id, "{0} dyker upp p\214 {1} \341 ska till {2}", pnamn(p), a, vaning_et(dest));
+	}
 	return p;
 }
 
@@ -557,6 +569,7 @@ void rerouteStranded(void)
 		if (p->state != P_WAIT || p->goal == SAKNAS || !stranded(p)) continue;
 		alt = legDest(p->floor, p->goal, p);
 		if (alt == p->dest) continue;
+		{ char a[8]; strcpy(a, vaning_et(p->dest)); pev(p, "V\212gen via {0} \212r ur funktion \320 tar en annan v\212g via {1}", a, vaning_et(alt)); }
 		ws = p->waitStart;
 		setTrip(p, p->goal, p->why, p->leaving); p->keepWait = 1; p->waitStart = ws;
 	}
@@ -574,7 +587,7 @@ static int stairsChoice(Person *p, int impatient)
 	if (alwaysStairs(p) && !impatient)
 	{
 		S.stats.stairsChoice++; p->stairsByChoice = 1;
-		toStairs(p, 0);
+		{ Text t = Tx("{0} v\214ningar {1} till fots \320 som vanligt", taltext(n), dn ? "ner" : "upp"); toStairs(p, T_str(&t)); }
 		say(p, REPLIK_STAIRS, 0);
 		return 1;
 	}
@@ -582,13 +595,17 @@ static int stairsChoice(Person *p, int impatient)
 	{
 		if (n > (dn ? STAIRS_DOWN : STAIRS_UP) || p->fit < (dn ? 0.55 : 0.7)) return 0;
 		S.stats.stairsChoice++; p->stairsByChoice = 1;
-		toStairs(p, 0);
+		{ Text t = n == 1 ? Tx("Det \212r bara en v\214ning \320 tar trappan {0}", dn ? "ner" : "upp") : Tx("Bara {0} v\214ningar ner \320 tar trappan", taltext(n)); toStairs(p, T_str(&t)); }
 		return 1;
 	}
 	if (p->waited < 20 + p->patience * 2 || n > (dn ? STAIRS_IMPATIENT_DOWN : STAIRS_IMPATIENT_UP) || p->fit < 0.25) return 0;
 	if (p->assigned != SAKNAS && eta(&S.elevators[p->assigned], p->floor, p->dir) < 8) return 0;
 	S.stats.stairsChoice++; p->stairsByChoice = 1;
-	toStairs(p, 0);
+	{
+		Text t = n > 1 ? Tx("Tr\232ttnar p\214 att v\212nta efter {0} s \320 det \212r bara {1} v\214ningar, tar trappan", taltext(jsround(p->waited)), taltext(n))
+			: Tx("Tr\232ttnar p\214 att v\212nta efter {0} s \320 det \212r bara en v\214ning, tar trappan", taltext(jsround(p->waited)));
+		toStairs(p, T_str(&t));
+	}
 	return 1;
 }
 
@@ -602,27 +619,30 @@ static int fireDivert(Person *p)
 	double ws;
 	if (!S.fire.finns || p->evac || p->role || p->vip || !evacKind(p) || p->goal == SAKNAS || !inFireZone(p->goal)) return 0;
 	to = p->goal; ws = p->waitStart;
+	pev(p, "Brandlarm p\214 v\212gen till {0} \320 dit g\214r ingen nu, v\212ntar utanf\232r tills det \212r sl\212ckt", vaning_et(to));
 	p->evac = 1; p->evacFrom = to;
-	setTrip(p, V_LOBBY, 0, 1);
+	setTrip(p, V_LOBBY, "BRANDLARM \320 v\212ntar utanf\232r tills det \212r sl\212ckt", 1);
 	if (p->state == P_TOQUEUE) { p->keepWait = 1; p->waitStart = ws; }
 	return 1;
 }
 
 void toStairs(Person *p, const char *why)
 {
-	(void)why;
 	if (fireDivert(p)) return;
 	p->escalator = 0; p->fromUpper = 0;
 	p->state = P_STAIRS; p->assigned = SAKNAS; p->tx = K_STAIR_X; p->car = 0; if (p->mood > 1) p->mood = 1;
 	if (p->goal != SAKNAS) p->dest = p->goal;
 	p->dir = sgn(p->dest - p->floor);
+	if (why) pev(p, "{0}", why);
+	{ char a[8]; strcpy(a, vaning_et(p->floor)); logg(LOGG_PERSON, -1, p->id, "{0} tar trapporna {1}->{2}", pnamn(p), a, vaning_et(p->dest)); }
 }
 
 static void stairsDone(Person *p)
 {
 	p->floor = p->dest; p->x = K_STAIR_X + 4; p->trips++; p->stairsByChoice = 0;
-	if (p->escalator) { p->escalator = 0; arriveOnFloor(p); return; }
+	if (p->escalator) { p->escalator = 0; pev(p, "Framme p\214 {0} med rulltrappan", vaning_et(p->floor)); arriveOnFloor(p); return; }
 	S.stats.stairs++;
+	pev(p, "Framme p\214 {0} via trapporna \320 fl\214sar", vaning_et(p->floor));
 	arriveOnFloor(p);
 }
 
@@ -635,7 +655,11 @@ static void turnBack(Person *p)
 {
 	int back = p->kind == SORT_EMP ? p->home : p->exitFloor;
 	double ws = p->waitStart;
-	setTripDefault(p, back, 0);
+	const char *namn = vaningsdata[p->goal].namn;
+	Text t;
+	pev(p, "{0} har hunnit st\212nga \320 v\212nder p\214 {1}", namn, vaning_et(p->floor));
+	t = back == p->exitFloor ? Tx("{0} har hunnit st\212nga \320 g\214r ut", namn) : Tx("{0} har hunnit st\212nga \320 tillbaka till jobbet", namn);
+	setTripDefault(p, back, T_str(&t));
 	if (p->state == P_TOQUEUE) { p->keepWait = 1; p->waitStart = ws; }
 }
 
@@ -651,9 +675,11 @@ void arriveOnFloor(Person *p)
 		p->dest = legDest(p->floor, p->goal, p); p->dir = sgn(p->dest - p->floor);
 		p->state = P_TOQUEUE; p->tx = queueSpot(p->floor); p->assigned = SAKNAS; p->bank = SAKNAS; p->fixAt = 0;
 		if (escalatorHop(p)) { rideEscalator(p); return; }
+		pev(p, "Byter hiss p\214 {0} \320 vidare mot {1}", vaning_et(p->floor), vaning_et(p->goal));
+		{ char a[8]; strcpy(a, vaning_et(p->floor)); logg(LOGG_PERSON, -1, p->id, "<-> {0} byter hiss p\214 {1} (mot {2})", pnamn(p), a, vaning_et(p->goal)); }
 		return;
 	}
-	if (p->evacBack) { p->evacBack = 0; if (fireReturn(p)) return; }
+	if (p->evacBack) { p->evacBack = 0; if (fireReturn(p, "Faran \232ver \320 tillbaka in")) return; }
 	out = exitOf(p);
 	if (p->evac && p->floor == out) { S.stats.evacuated++; if (S.fire.finns) S.fire.evac++; }
 	if (p->floor == out && p->leaving)
@@ -677,7 +703,13 @@ static void boardDone(Person *p)
 	p->avoid = SAKNAS;
 	maybeStumble(e, p);
 	if (moveBoard(e, p)) return;
-	if (!carCallsHas(e, posOf(e, p->dest))) carCallsAdd(e, posOf(e, p->dest));
+	if (!carCallsHas(e, posOf(e, p->dest)))
+	{
+		carCallsAdd(e, posOf(e, p->dest));
+		pev(p, "Inne i hiss {0} \320 {1} l\212ggs p\214 hissens stopplista", e->name, vaning_et(p->dest));
+		logg(LOGG_CAR, e->id, p->id, "{0}: {1} ska till {2} \320 nytt stopp", e->name, pnamn(p), vaning_et(p->dest));
+	}
+	else pev(p, "Inne i hiss {0} \320 den ska redan till {1}", e->name, vaning_et(p->dest));
 	if (buttonsMode() && !keyed(p)) carButtonMistakes(p, e);
 	if (p->cast >= 0) castBoard(p, e);
 	incidentTalk(p, e);
@@ -722,17 +754,22 @@ void exitDone(Person *p)
 	if (p->toTrain && p->leaving && p->floor == V_STATION && p->floor == p->exitFloor)
 	{
 		p->state = P_PLATFORM; p->face = 1; p->waitStart = S.t;
+		pev(p, trainHere() ? "Framme p\214 perrongen \320 t\214get st\214r inne!" : "V\212ntar p\214 t\214get p\214 perrongen");
 		return;
 	}
-	if (!p->spot && p->evacBack) { p->evacBack = 0; if (fireReturn(p)) return; }
+	if (!p->spot && p->evacBack) { p->evacBack = 0; if (fireReturn(p, "Faran \232ver \320 tillbaka in")) return; }
 	if ((p->leaving && p->floor == exitOf(p) && (p->tx < 0 || p->autoId)) || !p->spot) { leaveBuilding(p); return; }
 	p->state = P_OFFICE;
 	p->face = p->spot->face ? p->spot->face : 1;
+	if (p->spot->desc) pev(p, p->spot->desc);
 	if (inFireZone(p->floor)) p->timer = s_rand(FO_, 0.5, 2);
 	else if (!p->role && p->kind != SORT_RES && p->floor != p->home && !floorOpen(p->floor, hour()) && harTider(p->floor))
+	{
 		p->timer = s_rand(FO_, 0.3, 1);
+		pev(p, "{0} har redan st\212ngt \320 v\212nder direkt", vaningsdata[p->floor].namn);
+	}
 	else if (p->kind == SORT_RES) p->timer = p->floor == p->home ? s_rand(FO_, 12, 25) : s_rand(FO_, 25, 45);
-	else if (p->floor == V_STATION && !p->role) p->timer = s_rand(FO_, 0.3, 1.2);
+	else if (p->floor == V_STATION && !p->role) { p->timer = s_rand(FO_, 0.3, 1.2); pev(p, trainIsDone() ? "Inga fler t\214g i natt \320 g\214r upp till entr\216n" : "Tittar p\214 tidtabellen"); }
 	/* (sysArrive i registrets ordning: kuppens gäng, hunden – steg 4f; festen) */
 	else if (p->robber) p->timer = 3;
 	else if (dogArrive(p)) { }
@@ -775,26 +812,31 @@ static void roleNext(Person *p, double h, Nasta *n)
 	if (sysRole(p, h, n)) return;
 	switch (p->role)
 	{
-	case ROLL_BUD: satt(n, p->exitFloor, 0, -1); return;
+	case ROLL_BUD: satt(n, p->exitFloor, "Paketet levererat \320 tillbaka till lastbilen", -1); return;
 	case ROLL_VAKTARE:
-		if (h >= 27 || p->shiftEnd) { satt(n, p->exitFloor, 0, -1); return; }
+		if (h >= 27 || p->shiftEnd) { satt(n, p->exitFloor, "Passet \212r slut \320 g\214r hem", -1); return; }
 		for (i = 0; i < p->nroute; i++)
 		{
 			int f;
 			p->ri = (p->ri + 1) % p->nroute;
 			f = p->route[p->ri];
-			if (f != p->floor) { satt(n, f, 0, -1); return; }
+			if (f != p->floor)
+			{
+				Text t = Tx("V\212ktarrunda: kollar v\214ning {0}", vaning_et(f));
+				satt(n, f, f == V_LOBBY ? "V\212ktarrunda: kollar entr\216n" : T_str(&t), -1);
+				return;
+			}
 		}
 		return;
 	case ROLL_STADARE:
 		while (p->nroute && p->route[0] == p->floor) { memmove(p->route, p->route + 1, (p->nroute - 1) * sizeof(int)); p->nroute--; }
-		if (p->nroute) { int f = p->route[0]; memmove(p->route, p->route + 1, (p->nroute - 1) * sizeof(int)); p->nroute--; satt(n, f, 0, -1); }
-		else satt(n, p->exitFloor, 0, -1);
+		if (p->nroute) { int f = p->route[0]; memmove(p->route, p->route + 1, (p->nroute - 1) * sizeof(int)); p->nroute--; satt(n, f, "St\212dar n\212sta v\214ning", -1); }
+		else satt(n, p->exitFloor, "Klar med st\212dningen \320 g\214r hem", -1);
 		return;
 	case ROLL_VAKTMASTARE:
 		if (p->dutyKind) { dutyNext(p, n); return; }
 		while (p->nroute && p->route[0] == p->floor) { memmove(p->route, p->route + 1, (p->nroute - 1) * sizeof(int)); p->nroute--; }
-		if (!p->nroute) { satt(n, p->exitFloor, 0, -1); return; }
+		if (!p->nroute) { satt(n, p->exitFloor, p->jour ? "Uppdraget klart \320 \214ker hem igen" : "Alla jobb fixade \320 g\214r hem", -1); return; }
 		{
 			int f = p->route[0];
 			if (f == V_DOCK) p->task = "Tittar till pannan i pannrummet";
@@ -804,13 +846,13 @@ static void roleNext(Person *p, double h, Nasta *n)
 		}
 		return;
 	case ROLL_NATTDJ:
-		if (h >= 27 || p->shiftEnd) { satt(n, p->exitFloor, 0, -1); return; }
-		if (p->floor != floorWithTag(TAG_RADIO)) satt(n, floorWithTag(TAG_RADIO), 0, -1);
+		if (h >= 27 || p->shiftEnd) { satt(n, p->exitFloor, "Natts\212ndningen \212r slut \320 godnatt!", -1); return; }
+		if (p->floor != floorWithTag(TAG_RADIO)) satt(n, floorWithTag(TAG_RADIO), "Till studion \320 natts\212ndning p\214 Kanal 97", -1);
 		return;
 	case ROLL_NATTEKNIKER:
-		if (h >= 27 || p->shiftEnd) { satt(n, p->exitFloor, 0, -1); return; }
-		if (p->floor != floorWithTag(TAG_SERVER)) { satt(n, floorWithTag(TAG_SERVER), 0, -1); return; }
-		if (s_rng(FO_) < 0.5) satt(n, V_LOBBY, 0, -1);
+		if (h >= 27 || p->shiftEnd) { satt(n, p->exitFloor, "Passet \212r slut \320 g\214r hem", -1); return; }
+		if (p->floor != floorWithTag(TAG_SERVER)) { satt(n, floorWithTag(TAG_SERVER), "Tillbaka till serverhallen", -1); return; }
+		if (s_rng(FO_) < 0.5) satt(n, V_LOBBY, "H\212mtar kaffe fr\214n automaten i entr\216n", -1);
 		return;
 	}
 }
@@ -821,9 +863,9 @@ static void decideNext(Person *p, Nasta *n)
 	int spa = floorWithTag(TAG_SPA), mal;
 	NASTA_INGEN(n);
 	/* brandlarm: personalen går ner till entrén, teknikern vevar ner instängda först, alla andra utryms */
-	if (inFireZone(p->floor) && p->crewId >= 0) { p->onBreak = 0; satt(n, V_LOBBY, 0, 0); return; }
+	if (inFireZone(p->floor) && p->crewId >= 0) { p->onBreak = 0; satt(n, V_LOBBY, "BRANDLARM \320 g\214r ner till entr\216n", 0); return; }
 	if (inFireZone(p->floor) && p->role == ROLL_HISSTEKNIKER && fireCrank(p)) return;
-	if (inFireZone(p->floor) && !p->ff) { p->evac = 1; p->evacFrom = p->floor; satt(n, evacFloor(p), 0, 1); return; }
+	if (inFireZone(p->floor) && !p->ff) { p->evac = 1; p->evacFrom = p->floor; satt(n, evacFloor(p), "BRANDLARM \320 utrymning!", 1); return; }
 	/* sysNext i registrets ordning (kuppens hjälte och gisslan, hunden: steg 4f; festen) */
 	if (p->hero && heistOn()) { NASTA_INGEN(n); return; }
 	if (p->hostage && hostageNext(p, n)) return;
@@ -840,18 +882,18 @@ static void decideNext(Person *p, Nasta *n)
 		return;
 	}
 	if (p->guest) { guestNext(p, n); return; }   /* (rundvisningen: guiden säger till när de går vidare) */
-	if (h >= 27.5) { satt(n, p->exitFloor, 0, -1); return; }
+	if (h >= 27.5) { satt(n, p->exitFloor, "Natten \212r slut \320 \212ntligen hem", -1); return; }
 	if (p->kind == SORT_VIS)
 	{
-		if (p->floor == spa && p->cargo.kind == LAST_RAGGIG) { p->cargo.kind = LAST_INGEN; p->cargo.kg = 0; satt(n, p->exitFloor, 0, -1); return; }
-		if (p->floor == spa && !p->cargo.kind) { withCargo(p, LAST_PUDEL); satt(n, p->exitFloor, 0, -1); return; }
-		satt(n, p->exitFloor, 0, -1);
+		if (p->floor == spa && p->cargo.kind == LAST_RAGGIG) { p->cargo.kind = LAST_INGEN; p->cargo.kg = 0; pev(p, "L\212mnar in den raggiga pudeln \320 h\212mtas i morgon"); satt(n, p->exitFloor, "G\214r ut utan hund", -1); return; }
+		if (p->floor == spa && !p->cargo.kind) { withCargo(p, LAST_PUDEL); pev(p, "F\214r tillbaka sin nyklippta pudel"); satt(n, p->exitFloor, "G\214r ut med pudeln", -1); return; }
+		satt(n, p->exitFloor, "\200rendet klart \320 g\214r ut", -1);
 		return;
 	}
-	if (h >= p->leaveAt) { satt(n, p->exitFloor, 0, -1); return; }
-	if (!floorOpen(p->floor, h) && p->floor != p->home) { satt(n, p->home, 0, -1); return; }
-	if (!p->lunched && h >= p->lunchAt && h < 13.6 && p->floor != V_CAFE && floorOpen(V_CAFE, h)) { p->lunched = 1; satt(n, V_CAFE, 0, -1); return; }
-	if (p->floor != p->home) { satt(n, p->home, 0, -1); return; }
+	if (h >= p->leaveAt) { satt(n, p->exitFloor, p->overtime ? "\205vertiden \212r slut \320 hemg\214ng" : "Arbetsdagen \212r slut \320 hemg\214ng", -1); return; }
+	if (!floorOpen(p->floor, h) && p->floor != p->home) { Text t = Tx("{0} st\212nger \320 tillbaka till jobbet", vaningsdata[p->floor].namn); satt(n, p->home, T_str(&t), -1); return; }
+	if (!p->lunched && h >= p->lunchAt && h < 13.6 && p->floor != V_CAFE && floorOpen(V_CAFE, h)) { Text t = Tx("Lunchsugen \320 till {0}", vaningsdata[V_CAFE].namn); p->lunched = 1; satt(n, V_CAFE, T_str(&t), -1); return; }
+	if (p->floor != p->home) { Text t = Tx("Tillbaka till jobbet p\214 {0}", vaningsdata[p->home].kort); satt(n, p->home, T_str(&t), -1); return; }
 	if (castNext(p, h, &mal)) { satt(n, mal, 0, -1); return; }
 	if (s_rng(FO_) < 0.14 && h < 16.5)
 	{
@@ -859,7 +901,7 @@ static void decideNext(Person *p, Nasta *n)
 		for (i = 0; i < no; i++) if (off[i] != p->home && floorOpen(off[i], h) && floorOpen(off[i], h + 1.5)) g[ng++] = off[i];
 		g[ng++] = SAKNAS;     /* .concat([null]) */
 		k = g[s_pick(FO_, ng)];
-		if (k != SAKNAS) { satt(n, k, 0, -1); return; }
+		if (k != SAKNAS) { Text t = Tx("M\232te p\214 {0}", vaningsdata[k].kort); satt(n, k, T_str(&t), -1); return; }
 	}
 }
 
@@ -881,6 +923,8 @@ static void officeDone(Person *p)
 	releaseSpot(p);
 	setTripN(p, &r);
 	if (p->ffStairs) { p->ffStairs = 0; if (p->state == P_TOQUEUE) toStairs(p, r.why); }
+	pev(p, "Best\212mmer sig: {0} ({1})", p->why ? p->why : "", vaning_et(r.f));
+	logg(LOGG_PERSON, -1, p->id, "{0}: {1} -> {2}", pnamn(p), p->why ? p->why : "", vaning_et(r.f));
 }
 
 /* ---------- kvälls- och nattpersonalen ---------- */
@@ -950,24 +994,40 @@ Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, cons
 	roleNext(p, hour(), &first);
 	if (!first.ok)
 	{
-		if (p->dutyKind) satt(&first, p->dutyF, 0, 0);
-		else satt(&first, p->exitFloor, 0, -1);
+		if (p->dutyKind) satt(&first, p->dutyF, dutyWhyPublic(p->dutyKind, p->dutyF), 0);
+		else satt(&first, p->exitFloor, "Inget att g\214ra i kv\212ll \320 g\214r hem", -1);
 	}
 	setTripN(p, &first);
 	addPerson(p);
+	{
+		static const char *const ROLL[23] = { "", "Vaktm\212stare", "Natt-DJ p\214 Kanal 97", "Nattekniker p\214 Modemkungen", "Driftchef", "Bildproducent", "Receptionist",
+			"F\232nsterputsare", "Lastare p\214 Lyft & B\212r", "Vikarie fr\214n Kontorsservice", "Kv\212llsv\212rd", "V\212ktare", "St\212dare", "Bud", "Hisstekniker", "Flyttgubbe p\214 Lyft & B\212r",
+			"Ambulanssjukv\214rdare", "Arbetsledare p\214 hissjouren", "R\214nare i overall fr\214n \042Fasad & F\232nster AB\042", "Brandman", "R\212ddare", "Hund", "Hundfris\232r" };
+		const char *title = extra ? "Extra hisstekniker (inringd)" : p->title ? p->title : role > 0 && role < 23 ? ROLL[role] : "";
+		char gem[80];
+		int k;
+		pev(p, "Kliver in i entr\216n \341 {0} \341 {1}", title, p->why ? p->why : "");
+		for (k = 0; title[k] && k < 79; k++)
+		{
+			unsigned char c = (unsigned char)title[k];
+			gem[k] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c == 0x81 ? 0x8C : c == 0x80 ? 0x8A : c == 0x85 ? 0x9A : c);
+		}
+		gem[k] = 0;
+		logg(LOGG_PERSON, -1, p->id, "{0} ({1}) kommer till jobbet", pnamn(p), gem);
+	}
 	return p;
 }
 
 void spawnDogOwner(void)
 {
 	int drop = s_rng(FO_) < 0.5;
-	Person *p = spawnVisitor(V_LOBBY, -30, floorWithTag(TAG_SPA), 0);
+	Person *p = spawnVisitor(V_LOBBY, -30, floorWithTag(TAG_SPA), drop ? "L\212mnar pudeln f\232r klippning" : 0);
 	if (p && drop) withCargo(p, LAST_RAGGIG);
 }
 
 void spawnPizza(void)
 {
-	Person *p = spawnVisitor(V_LOBBY, -30, floorWithTag(TAG_RADIO), 0);
+	Person *p = spawnVisitor(V_LOBBY, -30, floorWithTag(TAG_RADIO), "Levererar pizza till natts\212ndningen");
 	if (p) { withCargo(p, LAST_PIZZA); castPizza(p); }
 }
 
@@ -988,18 +1048,18 @@ void updatePerson(Person *p, double dt)
 	case P_WAIT:
 		p->waited = S.t - p->waitStart;
 		p->mood = p->waited > 55 ? 2 : p->waited > 28 ? 1 : 0;
-		if (p->mood == 2 && !p->angryNoted) p->angryNoted = 1;
-		if ((p->medic || p->ff) && !S.power) { toStairs(p, 0); break; }
-		if (p->role == ROLL_HISSTEKNIKER && p->goal != SAKNAS && !workingRoute(p)) { toStairs(p, 0); break; }
+		if (p->mood == 2 && !p->angryNoted) { p->angryNoted = 1; pev(p, "B\232rjar bli riktigt sur\311 #@%!"); }
+		if ((p->medic || p->ff) && !S.power) { Text t = Tx("Str\232mavbrott \320 b\212r {0} i trapporna", p->cargo.kind ? last_text(p) : "utrustningen"); toStairs(p, T_str(&t)); break; }
+		if (p->role == ROLL_HISSTEKNIKER && p->goal != SAKNAS && !workingRoute(p)) { Text t = Tx("Ingen hiss som g\214r n\214r {0} \320 tar trappan till jobbet", vaning_et(p->goal)); toStairs(p, T_str(&t)); break; }
 		if (!S.power && S.outage.finns && p->cargo.kind && p->cargo.kg >= 15)
 		{
-			if (p->darkNoted != S.outage.t0) p->darkNoted = S.outage.t0;
+			if (p->darkNoted != S.outage.t0) { p->darkNoted = S.outage.t0; pev(p, "Str\232mavbrott \320 {0} g\214r inte att b\212ra i trapporna, v\212ntar ut det", last_text(p)); }
 			castWaitTick(p);
 			break;
 		}
-		if (!liftsAvailable() && p->waited > p->patience && !(p->ff && ffCarRunning())) { toStairs(p, 0); break; }
-		if (p->waited > p->patience + 15 && S.power && stranded(p) && canWalk(p)) { toStairs(p, 0); break; }
-		if (p->dutyKind && p->waited > 3 && (stranded(p) || !liftsAvailable())) { toStairs(p, 0); break; }
+		if (!liftsAvailable() && p->waited > p->patience && !(p->ff && ffCarRunning())) { toStairs(p, S.power ? "Hissarna \212r avst\212ngda \320 tar trapporna" : "Hissarna st\214r still (str\232mavbrott) \320 tar trapporna"); break; }
+		if (p->waited > p->patience + 15 && S.power && stranded(p) && canWalk(p)) { toStairs(p, "Ingen hiss g\214r hit just nu (fel eller service) \320 tar trapporna"); break; }
+		if (p->dutyKind && p->waited > 3 && (stranded(p) || !liftsAvailable())) { toStairs(p, "Ingen hiss g\214r \320 springer i trappan"); break; }
 		if (stairsChoice(p, 1)) break;
 		if (p->goal != SAKNAS && p->goal != p->floor && closedFor(p, p->goal)) { turnBack(p); break; }
 		castWaitTick(p);
@@ -1017,7 +1077,13 @@ void updatePerson(Person *p, double dt)
 			p->timer = p->escalator ? escalatorTime(p)
 				: (2 + abs(p->dest - p->floor) * 1.8) * (p->cargo.kind && p->cargo.kg >= 15 ? 1.4 : 1);
 			if (p->escalator) p->escT = p->timer;
-			if (p->escalator && escalatorStopped()) walkedEscalator();
+			if (p->escalator && escalatorStopped())
+			{
+				walkedEscalator();
+				pev(p, p->dest > p->floor ? "G\214r uppf\232r den stillast\214ende rulltrappan \320 fl\214sar" : "G\214r nerf\232r den stillast\214ende rulltrappan");
+			}
+			else if (p->escalator) { char a[8]; strcpy(a, vaning_et(p->floor)); pev(p, "\201ker rulltrappa {0} -> {1}", a, vaning_et(p->dest)); }
+			else { char a[8]; strcpy(a, vaning_et(p->floor)); pev(p, "G\214r i trapphuset {0} -> {1}", a, vaning_et(p->dest)); }
 		}
 		break;
 	case P_INSTAIRS:

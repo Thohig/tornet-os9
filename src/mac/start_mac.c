@@ -175,6 +175,56 @@ static const Bit TEXT[] = {
 	{ "A", 1, 0 }, { " regiss\232r (kameran v\212ljer sj\212lv) \341 ", 0, 0 }, { "Esc", 1, 0 }, { " sluta f\232lja/tillbaka", 0, 0 },
 };
 #define NTEXT (sizeof(TEXT) / sizeof(TEXT[0]))
+/* "Mer om huset" (intro-more i hud.js): det som inte får plats i den korta rutan */
+static const Bit MER[] = {
+	{ "Det finns ", 0, 2 },
+	{ "inga knappar", 1, 0 },
+	{ " p\214 v\214ningarna. Varje person har ett eget m\214l och f\214r en egen hiss. Tankebubblan visar m\214let och hissen.", 0, 0 },
+	{ "Hissarna \212r ", 0, 2 },
+	{ "zonindelade", 1, 0 },
+	{ ": L1\320L2 g\214r i l\214g zon (TB\3205) och H1\320H2 i h\232g zon (6\320T) \320 ", 0, 0 },
+	{ "staplade i samma schakt", 1, 0 },
+	{ ". Expresshissarna X1\320X2 k\232r E <-> 6 utan stopp, och X1 g\214r \212nda ner till ", 0, 0 },
+	{ "tunnelbanan", 1, 0 },
+	{ " (TB) \320 d\212r kommer folk i klump varje g\214ng ett t\214g stannar. Den som ska mellan zonerna ", 0, 0 },
+	{ "byter hiss", 1, 0 },
+	{ " (<->) i entr\216n och i sky lobbyn. Varuhissen V tar st\212dvagnar och paket, och panoramahissen P \214ker utanp\214 fasaden \320 hela v\212gen fr\214n tunnelbanan upp till taket.", 0, 0 },
+	{ "Huset ", 0, 2 },
+	{ "lever", 1, 0 },
+	{ ": bilar k\232r in i garaget, leveransbilen lastar av vid kajen, de boende sover, jobbar och g\214r p\214 taket, en f\232nsterputsare jobbar sig ned\214t utanf\232r tornet, hund\212gare kommer med raggiga pudlar och g\214r hem med nyklippta, och ibland landar en VIP-helikopter p\214 taket.", 0, 0 },
+	{ "Ett ", 0, 2 },
+	{ "dygn", 1, 0 },
+	{ " {D}", 0, 0 },   /* (tar ungefär … minuter – dygnets längd) */
+	{ "Huset sk\232ter sig sj\212lvt.", 1, 2 },
+	{ " I ", 0, 0 },
+	{ "driftcentralen", 1, 0 },
+	{ " p\214 P1 sitter driftchefen (Gun-Britt p\214 dagen, Rune p\214 natten) och tar alla beslut n\212r n\214got h\212nder \320 svajl\212ge i stormen, brandzon, reservkraft, extrafl\212kt, service \320 och s\212ger varf\232r. Textskylten l\212ngst ner i bilden visar vad bevakaren (Ludde, p\214 natten Siv) klipper till n\212r regiss\232ren \212r p\214, och chefens beslut; driftradion st\214r i kontrollpanelen. Vill du best\212mma sj\212lv tar du \232ver beslutet p\214 incidentkortet.", 0, 0 },
+	{ "Incidenter", 1, 2 },
+	{ " h\212nder av sig sj\212lva: brand, str\232mavbrott, storm och hissfel \320 d\214 kommer en hisstekniker och lagar. Slitna hissar g\214r oftare s\232nder, och utan nattservice f\232ljer slitaget med till n\212sta dygn. N\212r det \212r lugnt v\212ljer du i kontrollpanelen styrlogik, hur ofta incidenter kommer (", 0, 0 },
+	{ "slumpen", 1, 0 },
+	{ ") och ", 0, 0 },
+	{ "framkallar", 1, 0 },
+	{ " allt sj\212lv: blixt, flyttdag, VIP, t\214gst\232rning, kyla \311 En g\214ng per dygn kan du f\212lla upp locket \232ver den r\232da knappen ", 0, 0 },
+	{ "Murphys lag", 1, 0 },
+	{ " \320 d\214 g\214r allt som kan g\214 fel fel, det ena efter det andra.", 0, 0 },
+	{ "Vaktm\212staren", 1, 2 },
+	{ " Bosse har sin post vid pannrummet p\214 P1 och rycker ut n\212r n\214got g\214r snett i vardagen: n\212r f\232nsterputsarens gondol fastnar p\214 fasaden, n\212r en pudel rymmer fr\214n hundsalongen och \214ker hiss runt huset, och n\212r ett vattenr\232r spricker \320 d\214 springer han ner och st\212nger huvudkranen. P\214 kv\212llen sk\232ter kv\212llsvaktm\212staren det, och p\214 natten rings jouren in.", 0, 0 },
+	{ "Bilden visar ", 0, 2 },
+	{ "hallen framf\232r hissarna", 1, 0 },
+	{ " \320 rummen ligger bakom korridoren, och folk syns n\212r de kommer ut f\232r att v\212nta p\214 hissen. Siffran vid korridoren \212r hur m\214nga som \212r inne.", 0, 0 },
+	{ "Klicka p\214 en person", 1, 2 },
+	{ " f\232r att f\232lja hen \320 kameran f\232ljer med och panelen visar vart hen ska och varf\232r, \212ven n\212r hen \212r inne i rummen. ", 0, 0 },
+	{ "Klicka p\214 en korridor", 1, 0 },
+	{ " f\232r att f\232lja n\214gon som \212r d\212rinne, ", 0, 0 },
+	{ "p\214 en hiss", 1, 0 },
+	{ " f\232r dess plan och last, och ", 0, 0 },
+	{ "p\214 en v\214ning", 1, 0 },
+	{ " f\232r att framkalla n\214got d\212r.", 0, 0 },
+	{ "Scrolla", 1, 2 },
+	{ " med mushjulet eller piltangenterna", 0, 0 }, { " {S}", 0, 0 },
+	{ "Register , logg , inst\212llningar och dagens resultat ligger l\212ngst ner i kontrollpanelen.", 0, 2 },
+};
+#define NMER (sizeof(MER) / sizeof(MER[0]))
 /* biten på valt språk, med sina mellanslag kvar (mallarna i tabellen har inga mellanslag runt sig) */
 static void bit_text(const Bit *b, char *ut, int max)
 {
@@ -187,6 +237,24 @@ static void bit_text(const Bit *b, char *ut, int max)
 		snprintf(ut, max, "%s", T_str(&t));
 		return;
 	}
+	if (!strcmp(s, " {D}"))
+	{
+		/* dygnets längd i minuter (dayLength i config.js): fasernas verkliga sekunder */
+		const Tempo *tp = &tempon[tempo_nu()];
+		double sek = 0;
+		int i;
+		Text t;
+		for (i = 0; i < tp->n; i++) sek += (tp->fas[i].to - tp->fas[i].from) * 3600 / tp->fas[i].scale;
+		t = Tx("tar ungef\212r {0} minuter \320 stapeln \232verst i kontrollpanelen visar var i dygnet vi \212r och dagens incidenter. Trafiken f\232ljer dygnet \320 rusning p\214 morgonen, lunch, hemg\214ng (de f\214r mest tid) \320 och p\214 natten \212r det bara v\212ktare, st\212dare och nattugglor. Vissa v\214ningar st\212nger (caf\216et, banken \311).", taltext(jsround(sek / 60)));
+		snprintf(ut, max, " %s", T_str(&t));
+		return;
+	}
+	if (!strcmp(s, " {S}"))
+	{
+		Text t = Tx("{0} \320 d\214 kopplas kameran loss, och regiss\232ren tar den igen n\212r du har l\214tit bli en stund. Slutar du f\232lja n\214gon tar regiss\232ren \232ver direkt.", "");
+		snprintf(ut, max, "%s", T_str(&t));
+		return;
+	}
 	while (s[fore] == ' ') fore++;
 	e = s + strlen(s);
 	while (e > s + fore && e[-1] == ' ') { e--; efter++; }
@@ -196,13 +264,13 @@ static void bit_text(const Bit *b, char *ut, int max)
 	snprintf(ut, max, "%.*s%s%.*s", fore, "    ", oversatt(mitt), efter, "    ");
 }
 /* ritar (rita = 1) eller mäter texten i rutan r; returnerar underkanten */
-static short brodtext(const Rect *r, int rita)
+static short brodtext(const Rect *r, int rita, const Bit *bitar, int nbitar)
 {
 	short x = r->left, y = r->top, rh = 12, i;
-	char t[600];
-	for (i = 0; i < (short)NTEXT; i++)
+	char t[900];
+	for (i = 0; i < (short)nbitar; i++)
 	{
-		const Bit *b = &TEXT[i];
+		const Bit *b = &bitar[i];
 		char *p;
 		bit_text(b, t, sizeof(t));
 		if (b->ny)
@@ -268,72 +336,93 @@ static void knappen(const Rect *k, const char *s, int pa)
 	DrawText(s, 0, (short)strlen(s));
 	TextFace(normal);
 }
+void (*start_rita_om)(void);
 int start_valkomst(WindowPtr win, int hjalp, const char *guide)
 {
-	Rect w = win->portRect, kort, titel, text, kor, tur;
-	short bredd = 430, hojd, botten;
+	Rect w = win->portRect, kort, titel, text, kor, tur, mer;
+	short bredd, hojd, botten;
 	EventRecord ev;
 	char tit[60], turtext[120], knapptext[60];
-	const char *gk = oversatt(hjalp ? "TILLBAKA" : "K\205R!");
-	int svar = -1;
-	SetPort(win);
-	TextFont(kFontIDGeneva); TextSize(9);
-	snprintf(tit, sizeof(tit), "TORNET%s", hjalp ? oversatt(" \341 HJ\200LP") : "");
-	/* mät texten först, så att rutan blir lagom hög */
-	SetRect(&text, 0, 0, bredd - 28, 0);
-	botten = brodtext(&text, 0);
-	hojd = (short)(botten + 22 + 18 + (hjalp ? 34 : 0) + 34);
-	SetRect(&kort, (short)((w.left + w.right - bredd) / 2), (short)((w.top + w.bottom - hojd) / 2), 0, 0);
-	if (kort.top < w.top + 8) kort.top = (short)(w.top + 8);
-	kort.right = (short)(kort.left + bredd); kort.bottom = (short)(kort.top + hojd);
+	const char *gk = oversatt(hjalp ? "TILLBAKA" : "K\205R!"), *mt = oversatt("Mer om huset");
+	int svar = -1, merOppen = 0;
+	for (;;)
 	{
-		Rect skugga = kort;
-		OffsetRect(&skugga, 3, 3);
-		ruta(&skugga, 0x404040);
-	}
-	ruta(&kort, 0xc0c0c0);
-	farg(0xffffff); MoveTo(kort.left, (short)(kort.bottom - 1)); LineTo(kort.left, kort.top); LineTo((short)(kort.right - 1), kort.top);
-	farg(0x404040); MoveTo((short)(kort.left + 1), (short)(kort.bottom - 1)); LineTo((short)(kort.right - 1), (short)(kort.bottom - 1)); LineTo((short)(kort.right - 1), (short)(kort.top + 1));
-	SetRect(&titel, (short)(kort.left + 3), (short)(kort.top + 3), (short)(kort.right - 3), (short)(kort.top + 19));
-	ruta(&titel, 0x000080);
-	farg(0xffffff); TextFace(bold);
-	MoveTo((short)(titel.left + 6), (short)(titel.bottom - 4)); DrawText(tit, 0, (short)strlen(tit));
-	TextFace(normal);
-	SetRect(&text, (short)(kort.left + 14), (short)(titel.bottom + 16), (short)(kort.right - 14), 0);
-	botten = brodtext(&text, 1);
-	if (hjalp)
-	{
-		Text a = Tx("BE {0} VISA RUNT", guide), b = Tx("Ny i huset? {0} visar dig runt och ber\212ttar vad du ser.", guide);
-		char stor[60];
-		int i;
-		snprintf(stor, sizeof(stor), "%s", T_str(&a));
-		for (i = 0; stor[i]; i++) if (stor[i] >= 'a' && stor[i] <= 'z') stor[i] = (char)(stor[i] - 32);
-		snprintf(knapptext, sizeof(knapptext), "%s", stor);
-		snprintf(turtext, sizeof(turtext), "%s", T_str(&b));
-		SetRect(&tur, (short)(kort.left + 14), (short)(botten + 8), (short)(kort.left + 14 + TextWidth(knapptext, 0, (short)strlen(knapptext)) + 24), (short)(botten + 28));
-		knappen(&tur, knapptext, 0);
-		farg(0x000000); radbryt(turtext, (short)(tur.right + 8), (short)(kort.right - 14), (short)(tur.top + 9));
-		botten = tur.bottom;
-	}
-	SetRect(&kor, (short)((kort.left + kort.right) / 2 - 50), (short)(kort.bottom - 30), (short)((kort.left + kort.right) / 2 + 50), (short)(kort.bottom - 10));
-	knappen(&kor, gk, 1);
-	/* KÖR!/TILLBAKA med Enter, mellanslag, Esc eller ett klick på knappen */
-	while (svar < 0)
-	{
-		if (!WaitNextEvent(everyEvent, &ev, 2, NULL)) continue;
-		if (ev.what == keyDown)
+		const Bit *bitar = merOppen ? MER : TEXT;
+		int nbitar = merOppen ? (int)NMER : (int)NTEXT;
+		SetPort(win);
+		TextFont(kFontIDGeneva); TextSize(9);
+		bredd = merOppen ? 600 : 430;
+		if (bredd > w.right - w.left - 16) bredd = (short)(w.right - w.left - 16);
+		snprintf(tit, sizeof(tit), "TORNET%s", hjalp ? oversatt(" \341 HJ\200LP") : "");
+		/* mät texten först, så att rutan blir lagom hög */
+		SetRect(&text, 0, 0, bredd - 28, 0);
+		botten = brodtext(&text, 0, bitar, nbitar);
+		hojd = (short)(botten + 22 + 18 + (hjalp && !merOppen ? 34 : 0) + 34);
+		SetRect(&kort, (short)((w.left + w.right - bredd) / 2), (short)((w.top + w.bottom - hojd) / 2), 0, 0);
+		if (kort.top < w.top + 8) kort.top = (short)(w.top + 8);
+		kort.right = (short)(kort.left + bredd); kort.bottom = (short)(kort.top + hojd);
 		{
-			char c = (char)(ev.message & charCodeMask);
-			if (c == '\r' || c == 3 || c == ' ' || c == 0x1B) svar = 0;
+			Rect skugga = kort;
+			OffsetRect(&skugga, 3, 3);
+			ruta(&skugga, 0x404040);
 		}
-		else if (ev.what == mouseDown)
+		ruta(&kort, 0xc0c0c0);
+		farg(0xffffff); MoveTo(kort.left, (short)(kort.bottom - 1)); LineTo(kort.left, kort.top); LineTo((short)(kort.right - 1), kort.top);
+		farg(0x404040); MoveTo((short)(kort.left + 1), (short)(kort.bottom - 1)); LineTo((short)(kort.right - 1), (short)(kort.bottom - 1)); LineTo((short)(kort.right - 1), (short)(kort.top + 1));
+		SetRect(&titel, (short)(kort.left + 3), (short)(kort.top + 3), (short)(kort.right - 3), (short)(kort.top + 19));
+		ruta(&titel, 0x000080);
+		farg(0xffffff); TextFace(bold);
+		MoveTo((short)(titel.left + 6), (short)(titel.bottom - 4)); DrawText(tit, 0, (short)strlen(tit));
+		TextFace(normal);
+		SetRect(&text, (short)(kort.left + 14), (short)(titel.bottom + 16), (short)(kort.right - 14), 0);
+		botten = brodtext(&text, 1, bitar, nbitar);
+		SetRect(&tur, 0, 0, 0, 0);
+		if (hjalp && !merOppen)
 		{
-			Point p = ev.where;
-			GlobalToLocal(&p);
-			if (PtInRect(p, &kor)) svar = 0;
-			else if (hjalp && PtInRect(p, &tur)) svar = 1;
+			Text a = Tx("BE {0} VISA RUNT", guide), b = Tx("Ny i huset? {0} visar dig runt och ber\212ttar vad du ser.", guide);
+			char stor[60];
+			int i;
+			snprintf(stor, sizeof(stor), "%s", T_str(&a));
+			for (i = 0; stor[i]; i++) if (stor[i] >= 'a' && stor[i] <= 'z') stor[i] = (char)(stor[i] - 32);
+			snprintf(knapptext, sizeof(knapptext), "%s", stor);
+			snprintf(turtext, sizeof(turtext), "%s", T_str(&b));
+			SetRect(&tur, (short)(kort.left + 14), (short)(botten + 8), (short)(kort.left + 14 + TextWidth(knapptext, 0, (short)strlen(knapptext)) + 24), (short)(botten + 28));
+			knappen(&tur, knapptext, 0);
+			farg(0x000000); radbryt(turtext, (short)(tur.right + 8), (short)(kort.right - 14), (short)(tur.top + 9));
+			botten = tur.bottom;
 		}
-		else if (ev.what == updateEvt) { BeginUpdate((WindowPtr)ev.message); EndUpdate((WindowPtr)ev.message); }
+		SetRect(&kor, (short)((kort.left + kort.right) / 2 - 50), (short)(kort.bottom - 30), (short)((kort.left + kort.right) / 2 + 50), (short)(kort.bottom - 10));
+		knappen(&kor, gk, 1);
+		/* "Mer om huset" (details i hud.js): byter till den längre texten och tillbaka */
+		SetRect(&mer, (short)(kort.left + 14), (short)(kort.bottom - 28), (short)(kort.left + 14 + TextWidth(mt, 0, (short)strlen(mt)) + 24), (short)(kort.bottom - 12));
+		ruta(&mer, merOppen ? 0xd8d8d8 : 0xc0c0c0);
+		farg(merOppen ? 0x808080 : 0xffffff); MoveTo(mer.left, (short)(mer.bottom - 1)); LineTo(mer.left, mer.top); LineTo((short)(mer.right - 1), mer.top);
+		farg(merOppen ? 0xffffff : 0x404040); MoveTo((short)(mer.left + 1), (short)(mer.bottom - 1)); LineTo((short)(mer.right - 1), (short)(mer.bottom - 1)); LineTo((short)(mer.right - 1), (short)(mer.top + 1));
+		farg(0x000000); MoveTo((short)(mer.left + 6), (short)(mer.bottom - 4)); DrawText(merOppen ? "-" : "+", 0, 1);
+		MoveTo((short)(mer.left + 16), (short)(mer.bottom - 4)); DrawText(mt, 0, (short)strlen(mt));
+		/* KÖR!/TILLBAKA med Enter, mellanslag, Esc eller ett klick på knappen */
+		while (svar < 0)
+		{
+			if (!WaitNextEvent(everyEvent, &ev, 2, NULL)) continue;
+			if (ev.what == keyDown)
+			{
+				char c = (char)(ev.message & charCodeMask);
+				if (c == '\r' || c == 3 || c == ' ' || c == 0x1B) svar = 0;
+			}
+			else if (ev.what == mouseDown)
+			{
+				Point p = ev.where;
+				GlobalToLocal(&p);
+				if (PtInRect(p, &kor)) svar = 0;
+				else if (hjalp && !merOppen && PtInRect(p, &tur)) svar = 1;
+				else if (PtInRect(p, &mer)) svar = 2;
+			}
+			else if (ev.what == updateEvt) { BeginUpdate((WindowPtr)ev.message); EndUpdate((WindowPtr)ev.message); }
+		}
+		if (svar != 2) break;
+		/* växla: spelet bakom ritas om först, så att den förra rutan inte blir kvar */
+		svar = -1; merOppen = !merOppen;
+		if (start_rita_om) start_rita_om();
 	}
 	farg(0x000000);
 	InvalRect(&win->portRect);

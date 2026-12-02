@@ -85,10 +85,10 @@ int startParty(void)
 	c = makePerson(SORT_VIS, V_LOBBY, x, 0);
 	c->cargo.kind = LAST_TARTA; c->cargo.kg = 25; c->cake = 1;
 	folk_add(c);
-	setTrip(c, f, 0, 0);
+	setTrip(c, f, "Levererar t\214rtan till firmafesten", 0);
 	S.party.cake = c->id;
 	logg(LOGG_ALERT, -1, -1, "Firmafest hos {0} p\214 {1}! {2} kollegor \212r p\214 v\212g dit med ballonger, och t\214rtan kommer med bud", vaningsdata[f].namn, vaning_et(f), taltext(ng));
-	incidentStarted();
+	incidentStarted(f);
 	return 1;
 }
 int setPartyMode(int mode)
@@ -164,10 +164,15 @@ void partyTick(double dt)
 			S.party.popped++;
 			pev(who, "POFF! Ballongen sm\212llde i d\232rren");
 			fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "POFF!", 0xff5d52, 1.2, 14);
+			logg(LOGG_MOVE, e->id, who->id, "POFF! {0}s ballong sm\212llde i d\232rren p\214 {1}", pnamn(who), e->name);
 			if (who->harPartyBag) who->cargo = who->partyBag; else { who->cargo.kind = LAST_INGEN; who->cargo.kg = 0; }
 			who->harPartyBag = 0;
 		}
-		else fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "BOING!", 0xffe14d, 1, 14);
+		else
+		{
+			fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "BOING!", 0xffe14d, 1, 14);
+			logg(LOGG_MOVE, e->id, -1, "Ballongerna fastnade i d\232rren p\214 {0} \320 den glider upp igen", e->name);
+		}
 	}
 	if (S.party.ph == PF_ON && S.t >= S.party.endAt)
 	{
@@ -179,7 +184,7 @@ void partyTick(double dt)
 			if (!p) continue;
 			p->party = 0;
 			if (p->state == P_OFFICE) { double r = s_rand(FE_, 0.5, 6); if (r < p->timer) p->timer = r; }
-			else if (p->state == P_WAIT || p->state == P_TOQUEUE) setTrip(p, p->home, 0, 0);
+			else if (p->state == P_WAIT || p->state == P_TOQUEUE) setTrip(p, p->home, "Festen \212r slut \320 tillbaka till jobbet", 0);
 		}
 	}
 	if (S.party.ph == PF_HOME)

@@ -13,5 +13,6 @@ void val_las(Val *v);          /* förra gångens val (standardvärdena om filen
 void val_spara(const Val *v);
 void start_uppstart(WindowPtr win);                                /* DOS-svart, en tangent hoppar över */
 int start_valkomst(WindowPtr win, int hjalp, const char *guide);   /* 1 = spelaren bad guiden visa runt */
+extern void (*start_rita_om)(void);   /* ritar om fönstret bakom rutan (main.c) */
 
 #endif

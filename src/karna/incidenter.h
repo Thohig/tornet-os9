@@ -9,7 +9,8 @@ void incidenter_init(void);
 Strom *incStrom(void);
 void planIncidents(double from);
 void incidentTick(double dt);
-void incidentStarted(void);
+void incidentStarted(int floor);   /* floor -1 = ingen våning */
+extern void (*sim_incident)(int floor);
 void incidentOver(int type);
 int panoCandidate(Hiss *e);
 void startFire(int f);
@@ -70,6 +71,7 @@ int startLeak(void);
 int startLeakAt(int f);            /* -1 = slumpad */
 int leak_kalla(int f);
 int chaosOn(void);
+double chaos_t0(void);
 int orderHeist(void);
 int heist_vantar(void);
 const char *heistBlock(void);
@@ -117,7 +119,7 @@ int startTunnel(void);
 void tunnelTick(double dt);
 void tunnelReset(void);
 void tunnelChiefTick(int on);
-void toStreet(Person *p);
+void toStreet(Person *p, const char *why);
 
 /* hund.c (dog.js) */
 void hund_init(void);

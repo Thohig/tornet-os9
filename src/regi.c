@@ -6,7 +6,6 @@
  *
  * Tagningarna poängsätts (shots), straffas om de nyss visats (rate) och klipps när den gamla har stått HOLD
  * sekunder, när något brådskande bryter ut (urgent) eller när det nya är CUT_OVER poäng bättre.
- * Det som inte finns i C-versionen än (Stadsturen, ambulansen, helikoptern, flytten) har inga tagningar.
  */
 #include <math.h>
 #include <stdio.h>
@@ -16,6 +15,12 @@
 #include "karna/incidenter.h"
 #include "rita.h"
 #include "regi.h"
+
+int balk_regi(double *y, int *aktiv, const char **namn);   /* takskena.c */
+int moveOn(void);
+Person *crewPersonPublic(int i);
+int atPostPublic(Person *p);
+static int glesnar(void);
 
 #define HOLD 16.0
 #define MIN_HOLD 10.0
@@ -270,15 +275,93 @@ static void carShots(int lowering)
 		if (e->hot) add(K("hot", k), 45, TG_HISS, k, Tx("{0} \212r \232verhettad", e->name), 0);
 		if (e->overloadFlash > 1) add(K("over", k), 50, TG_HISS, k, Tx("\205verlast i {0}", e->name), 0);
 		if (S.storm.finns && e->facade) add("storm", 55, TG_HISS, k, Tx("{0} i stormen", e->name), 0);
+		if (moveOn() && e->freight) add("move", 35, TG_HISS, k, Tx("Flyttgubbarna"), 0);
 		if (e->mode == M_SERVICE) add(K("svc", k), 12, TG_HISS, k, Tx("Service p\214 {0}", e->name), 0);
 		if (n >= 4 && fabs(e->v) > 0.5) add(K("full", k), 14 + n * 1.5, TG_HISS, k, Tx("{0} med {1} pers", e->name, taltext(n)), 0);
 	}
 }
 
 /* ---------- allt som är värt att titta på just nu ---------- */
+int heli_lage(void);
+int ambulans_regi(int *f, const char **namn);
+int crew_postvaning(int crewId);
+int crewAlarm(void);
+int liftLoadItem(void);
 int trainHere(void);
 int liv_truck(double *x, int *state);
 void gondol_info(double *y, int *crew, int *scrub);
+
+/* en text med liten (gemen) respektive stor första bokstav, Mac Roman (toLowerCase och cap i JS) */
+static const char *gemen(const char *s)
+{
+	static char b[2][96];
+	static int k;
+	char *d = b[k = !k];
+	int i;
+	for (i = 0; s && s[i] && i < 95; i++)
+	{
+		unsigned char c = (unsigned char)s[i];
+		d[i] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c == 0x81 ? 0x8C : c == 0x80 ? 0x8A : c == 0x85 ? 0x9A : c);
+	}
+	d[i] = 0;
+	return d;
+}
+static const char *mobelnamn(const char *s)
+{
+	static char b[64];
+	int n = 0, i;
+	for (i = 0; s[i] && n < 63; i++) { if (s[i] == '(' && s[i + 1] == '!' && s[i + 2] == ')') { i += 2; continue; } b[n++] = s[i]; }
+	while (n > 0 && b[n - 1] == ' ') n--;
+	b[n] = 0;
+	if (b[0] >= 'a' && b[0] <= 'z') b[0] = (char)(b[0] - 32);
+	else if ((unsigned char)b[0] == 0x8C) b[0] = (char)0x81; else if ((unsigned char)b[0] == 0x8A) b[0] = (char)0x80; else if ((unsigned char)b[0] == 0x9A) b[0] = (char)0x85;
+	return b;
+}
+#define BUS_NAME "Stadsturen"
+/* Stadsturen: bussen, guiden och gruppen på takterrassen (shots i director.js, efter chefens beslut) */
+static void tourShots(void)
+{
+	if (S.tour.finns)
+	{
+		Person *gd = personById(S.tour.guide);
+		if (S.tour.ph == TB_IN) add("bus", 62, TG_GATAN, 0, Tx("{0} kommer", BUS_NAME), 0);
+		else if (S.tour.ph == TB_OUT)
+		{
+			char utan[24];
+			if (S.tour.nmissed) sprintf(utan, " utan %d", S.tour.nmissed); else utan[0] = 0;
+			add("bus", 56, TG_GATAN, 0, Tx("{0} \214ker{1}", BUS_NAME, utan), 0);
+		}
+		else if (S.tour.ph == TB_BACK && S.tour.honked)
+			add("bus", 66, TG_GATAN, 0, Tx("{0} tutar \320 {1} \212r inte ombord", BUS_NAME, taltext(S.tour.n0 - S.tour.nlost - S.tour.aboard)), 0);
+		if (gd && gd->guide && !gd->dead && gd->state != P_OFFICE && visible(gd)) add("guide", 46, TG_PERSON, gd->id, Tx("{0} leder {1}", name1(gd), BUS_NAME), 0);
+		if (S.tour.ph == TB_AT && S.tour.si < S.tour.nstops && S.tour.stops[S.tour.si] == V_ROOF && V_ROOF >= 0)
+			add("tourRoof", 36, TG_VANING, V_ROOF, Tx("{0} p\214 takterrassen", BUS_NAME), 0);
+	}
+}
+/* ambulansen och helikoptern */
+static void besokShots(void)
+{
+	int i, f;
+	const char *namn;
+	if (ambulans_regi(&f, &namn))
+	{
+		Person *amb = 0;
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *p = S.people[i];
+			if (!p->medic || p->dead || !visible(p)) continue;
+			if (p->cargo.kind == LAST_BAR || p->cargo.kind == LAST_BARP) { amb = p; break; }
+			if (!amb) amb = p;
+		}
+		if (amb) add("medic", 90, TG_PERSON, amb->id, Tx("Ambulansen"), 0);
+		else add("medicF", 80, TG_VANING, f, Tx("{0} har svimmat", namn), 0);
+	}
+	if (heli_lage() && V_ROOF >= 0)
+	{
+		if (heli_lage() == 2) add("heliP", 14, TG_VANING, V_ROOF, Tx("Helikoptern v\212ntar p\214 taket"), 0);
+		else add("heli", 75, TG_VANING, V_ROOF, heli_lage() == 1 ? Tx("Helikoptern landar") : Tx("Helikoptern lyfter"), 0);
+	}
+}
 
 static void shots(void)
 {
@@ -288,11 +371,13 @@ static void shots(void)
 	warnShots();
 	/* driftchefen fattar ett beslut: kontrollrummet en stund (utom medan en hiss nödsänks) */
 	if (S.chiefOn && chef_say.dec && S.t < chef_say.until && S.t - chef_say.t0 < 3 && !lowering)
-		add("chief", 88, TG_VANING, V_CONTROL, Tx("{0}: {1}", chef_namn(hour()), T_str(&chef_say.text)), S.t - chef_say.t0 < 1);
+		add("chief", 88, TG_VANING, V_CONTROL, Tx("{0}: {1}", chef_say_vem(), T_str(&chef_say.text)), S.t - chef_say.t0 < 1);
+	tourShots();
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_ASSEMBLY) ute++;
 	if (ute >= 4) add("assembly", 40 + (ute < 20 ? ute : 20), TG_VANING, V_LOBBY, Tx("{0} p\214 \214tersamlingsplatsen", taltext(ute)), 0);
 	if (S.storm.finns && DEF(S.storm.struck) && S.t - S.storm.struck < 3) add("strike", 97, TG_VANING, V_ROOF, Tx("Blixten sl\214r ner!"), 1);
 	if (DEF(S.powerBack) && S.t - S.powerBack < 4) add("relight", 66, TG_VANING, V_LOBBY, Tx("Str\232mmen \212r tillbaka"), 0);
+	besokShots();
 	fireShots();
 	incShots();
 	/* personalen: arbetsledaren från hissjouren, fikat i personalrummet */
@@ -302,7 +387,13 @@ static void shots(void)
 		if (p->dead) continue;
 		if (p->role == ROLL_ARBETSLEDARE && visible(p)) { add(K("crew", p->id), 38, TG_PERSON, p->id, Tx("{0} fr\214n hissjouren", p->name), 0); continue; }
 		if (p->crewId < 0) continue;
-		if (p->state == P_OFFICE && p->onBreak && p->floor == V_BREAK) add(K("brk", p->id), 24, TG_VANING, V_BREAK, Tx("{0} fikar i personalrummet", p->name), 0);
+		{
+			int moving = p->state != P_OFFICE && visible(p), pf = crew_postvaning(p->crewId);
+			if (moving && p->goal == pf && crewAlarm() && personal[p->crewId].urgent) add(K("crew", p->id), 64, TG_PERSON, p->id, Tx("{0} skyndar tillbaka till kontrollrummet", p->name), 0);
+			else if (moving && p->leaving) add(K("crew", p->id), 30, TG_PERSON, p->id, Tx("{0} {1} g\214r hem \320 passet \212r slut", "", p->name), 0);
+			else if (moving && p->onBreak) add(K("crew", p->id), 22, TG_PERSON, p->id, Tx("{0}: {1}", p->name, gemen(p->breakWhy ? oversatt(p->breakWhy) : "")), 0);
+			else if (p->state == P_OFFICE && p->onBreak && p->floor == V_BREAK && V_BREAK >= 0) add(K("brk", p->id), 24, TG_VANING, V_BREAK, Tx("{0} fikar i personalrummet", p->name), 0);
+		}
 	}
 	if (S.techCall.finns && S.t < S.techCall.until)
 	{
@@ -323,6 +414,12 @@ static void shots(void)
 			double since = tid - cleanerShown, s = 20 + since / 3;
 			add("cleaner", (s < 60 ? s : 60) + (S.storm.finns ? 10 : 0), TG_PUTSARE, 0, S.storm.finns ? Tx("Putsaren i bl\214sten") : Tx("F\232nsterputsaren"), 0);
 		}
+	}
+	/* hissbalken: möbeln som hänger utanför fasaden, och panoramahissen när den kör flyttlasset */
+	{
+		double by; int aktiv; const char *mn;
+		if (moveOn() && balk_regi(&by, &aktiv, &mn)) add("hoist", 78, TG_BALK, 0, Tx("{0} i hissbalken", mn ? mobelnamn(oversatt(mn)) : "Flyttlasset"), 0);
+		if (liftLoadItem() >= 0) for (k = 0; k < HISSAR; k++) if (S.elevators[k].mode == M_LIFT) add("liftload", 40, TG_HISS, k, Tx("Flyttlass i {0}", S.elevators[k].name), 0);
 	}
 	/* folket: repliker, VIP, sura, stamgäster och köer */
 	memset(ko, 0, sizeof(ko));
@@ -375,6 +472,7 @@ static int shotY(const Tagning *s, double *y)
 {
 	if (s->sort == TG_VANING) return folj_y(-1, -1, (int)s->id, y);
 	if (s->sort == TG_GATAN) { *y = K_GROUND_Y - 24; return 1; }
+	if (s->sort == TG_BALK) { int aktiv; const char *n; balk_regi(y, &aktiv, &n); return aktiv; }
 	if (s->sort == TG_PUTSARE) { double gy; int crew, scrub; gondol_info(&gy, &crew, &scrub); *y = gy - 30; return crew || (S.gondola.finns && S.gondola.ph == GO_STUCK); }
 	if (s->sort == TG_HISS) return s->id >= 0 && s->id < HISSAR && folj_y((int)s->id, -1, -1, y);
 	{
@@ -434,6 +532,7 @@ void regi_tick(double dt, int paus)
 	}
 	/* tagningen följer med: texten och var det händer */
 	if (nu.nyckel[0] && cur && cur != &nu) { double t0 = nu.t0; nu = *cur; nu.t0 = t0; }
+	if (glesnar() >= 0) nu.why = Tx("{0} med {1} pers", S.elevators[nu.id].name, taltext(S.elevators[nu.id].npass));
 }
 
 int regi_y(double *y) { return nu.nyckel[0] && shotY(&nu, y); }
@@ -498,7 +597,28 @@ double regi_slowmo(double dt, int paus)
 }
 
 /* ---------- bildproducenten (crewNow i director.js) ---------- */
-const char *regi_vem(void) { double h = hour(); return h >= 22 || h < 6 ? "Siv" : "Ludde"; }
+/* bevakaren som har passet (crewOnDuty): byter skift med driftchefen, men vid skiftbytet är det den som faktiskt
+ * sitter vid skärmen */
+static int producent(void)
+{
+	int i, n = 0, p[2] = { -1, -1 }, sched;
+	for (i = 0; i < PERSONAL && n < 2; i++) if (personal[i].post == POST_PRODUCER) p[n++] = i;
+	if (n < 2) return p[0];
+	sched = hour() >= personal[p[1]].from ? p[1] : p[0];
+	if (atPostPublic(crewPersonPublic(sched))) return sched;
+	for (i = 0; i < 2; i++) if (atPostPublic(crewPersonPublic(p[i]))) return p[i];
+	return sched;
+}
+const char *regi_vem(void) { int i = producent(); return i >= 0 ? personal[i].namn : "Ludde"; }
+/* är bevakaren borta från skärmen (rast, på väg)? då sköter kameran sig själv (awayFromDesk) */
+static Person *borta(void)
+{
+	int i = producent();
+	Person *p = i >= 0 ? crewPersonPublic(i) : 0;
+	return p && !atPostPublic(p) ? p : 0;
+}
+/* den fullsatta hissen som glesnar medan kameran följer den: antalet, eller -1 om tagningen inte är en sådan */
+static int glesnar(void) { return !strncmp(nu.nyckel, "full", 4) && nu.sort == TG_HISS ? S.elevators[nu.id].npass : -1; }
 
 static const struct { const char *nyckel; const char *t[4]; } THOUGHTS[] = {
 	{ "warn", { "N\212got \212r p\214 g\214ng \320 b\212st att vara d\212r f\232rst.", "Den d\212r siffran gillar jag inte\311", "Kaffet f\214r v\212nta." } },
@@ -508,6 +628,10 @@ static const struct { const char *nyckel; const char *t[4]; } THOUGHTS[] = {
 	{ "assembly", { "Alla ute? R\212knar huvuden\311", "Fullt p\214 \214tersamlingsplatsen." } },
 	{ "strike", { "Oj! Det sm\212llde i hela huset.", "Blixten \320 s\214g ni det?!" } },
 	{ "relight", { "Ljuset \212r tillbaka. Puh.", "V\214ning f\232r v\214ning t\212nds det igen." } },
+	{ "medic", { "Ambulansen \320 fri v\212g, tack.", "H\214ller VIP-l\214set under uppsikt." } },
+	{ "medicF", { "N\214gon har svimmat \320 ambulansen \212r larmad.", "Hj\212lpen \212r p\214 v\212g." } },
+	{ "heli", { "Helikoptern! Alltid lika m\212ktigt.", "Vem kommer med helikopter en vardag?" } },
+	{ "heliP", { "Helikoptern st\214r och v\212ntar p\214 sin VIP.", "Piloten l\212ser tidningen i cockpit." } },
 	{ "crew", { "Kollegorna i farten.", "D\212r g\214r en av v\214ra egna." } },
 	{ "brk", { "Fika i personalrummet \320 det unnar jag dem.", "N\214gon har tagit sista kanelbullen." } },
 	{ "call", { "Teknikern ringer jouren \320 det blir en l\214ng dag.", "Hissjouren igen\311" } },
@@ -524,16 +648,21 @@ static const struct { const char *nyckel; const char *t[4]; } THOUGHTS[] = {
 	{ "pano", { "Fast p\214 fasaden \320 med utsikt, i alla fall.", "Firas ner? Jag skulle aldrig v\214ga.", "Sakta, sakta\311", "Det h\212r blir tv." } },
 	{ "over", { "\205verlast! N\214gon f\214r ta n\212sta.", "Summern tjuter \320 det \212r alltid n\214gon med en kartong." } },
 	{ "storm", { "Panoramahissen svajar i bl\214sten.", "Inte f\232r de h\232jdr\212dda i dag." } },
+	{ "move", { "Flyttgubbarna \320 bara de inte repar d\232rren.", "Soffan g\214r aldrig in. Den g\214r aldrig in." } },
 	{ "svc", { "Nattservice. Lugnt och sk\232nt.", "Teknikern sm\232rjer och skruvar." } },
-	{ "full", { "Fullsatt hiss \320 tr\214ngt d\212r inne." } },
+	{ "full", { "Fullsatt hiss \320 tr\214ngt d\212r inne.", "Sardinburk p\214 v\212g {dir}." } },
 	{ "train", { "Nu v\212ller de in fr\214n perrongen.", "Tunnelbanan i tid, f\232r en g\214ngs skull." } },
 	{ "truck", { "Leveransbilen vid lastkajen.", "Paket till hela huset igen." } },
 	{ "cleaner", { "F\232nsterputsaren \320 han \212r min favorit.", "Lite lugn och ro d\212r ute p\214 fasaden." } },
+	{ "hoist", { "M\232beln dinglar utanf\232r fasaden\311", "F\232rsiktigt med balken nu!" } },
+	{ "liftload", { "Flyttlasset \214ker panoramahissen.", "Lastl\212ge \320 inga turister i den hissen nu." } },
 	{ "say", { "Vad s\212ger hen nu d\214?", "Den h\212r vill jag h\232ra.", "Stamg\212sterna \212r b\212st." } },
 	{ "vip", { "VIP p\214 v\212g \320 l\214set \212r p\214.", "N\214gon viktig. Se upptagen ut." } },
 	{ "sur", { "Den d\212r har v\212ntat l\212nge. Inte bra.", "Sur min. Smart borde skicka en hiss." } },
 	{ "cast", { "D\212r \212r ju en stamg\212st!", "K\212nner igen den d\212r." } },
 	{ "q", { "K\232! Var \212r hissarna?", "Det klumpar ihop sig h\212r." } },
+	{ "lobby", { "Lugnt i entr\216n.", "Inget s\212rskilt h\212nder \320 fint." } },
+	{ "ride", { "Jag f\232ljer en hiss en stund.", "Bara rutin." } },
 	{ 0, { 0 } }
 };
 static char tankeKey[24];
@@ -542,7 +671,16 @@ const char *regi_tanke(void)
 {
 	char key[24], bas[16];
 	int i, n;
+	static char b[120];
+	Person *bo;
 	if (!nu.nyckel[0]) return oversatt("Sk\212rmarna, sk\212rmarna\311");
+	n = glesnar();
+	if (n >= 0 && n < 4) return oversatt(n == 0 ? "Tom nu \320 alla klev av." : n == 1 ? "Nu \212r det bara en kvar d\212r inne." : "Det glesnade fort.");
+	if ((bo = borta()) != 0)
+	{
+		if (bo->onBreak && bo->breakWhy) { snprintf(b, sizeof(b), "(%s)", oversatt(bo->breakWhy)); return b; }
+		return oversatt("(p\214 v\212g tillbaka till sk\212rmen)");
+	}
 	sprintf(key, "%.15s|%ld", nu.nyckel, (long)(nu.t0 * 10));
 	if (strcmp(key, tankeKey))
 	{
@@ -559,16 +697,28 @@ const char *regi_tanke(void)
 				break;
 			}
 	}
-	return oversatt(tankeNu);
+	{
+		const char *s = oversatt(tankeNu), *d = strstr(s, "{dir}");
+		if (d && nu.sort == TG_HISS)
+		{
+			snprintf(b, sizeof(b), "%.*s%s%s", (int)(d - s), s, oversatt(S.elevators[nu.id].dir < 0 ? "ned\214t" : "upp\214t"), d + 5);
+			return b;
+		}
+		return s;
+	}
 }
 const char *regi_gor(void)
 {
 	static Text t;
+	Person *bo;
 	if (!nu.nyckel[0]) return oversatt("Letar efter n\214got att visa");
+	if (glesnar() < 0 || glesnar() >= 4)
+		if ((bo = borta()) != 0) return oversatt(bo->onBreak ? "p\214 rast \320 kameran sk\232ter sig sj\212lv" : "borta fr\214n sk\212rmen \320 kameran sk\232ter sig sj\212lv");
 	if (nu.sort == TG_HISS) t = Tx("F\232ljer hiss {0}", S.elevators[nu.id].name);
 	else if (nu.sort == TG_PERSON) { Person *p = personById(nu.id); t = Tx("F\232ljer {0}", p ? name1(p) : "n\214gon"); }
 	else if (nu.sort == TG_VANING) t = Tx("Visar v\214ning {0}", fl((int)nu.id));
 	else if (nu.sort == TG_PUTSARE) t = Tx("Zoomar in p\214 fasaden");
+	else if (nu.sort == TG_BALK) t = Tx("F\232ljer hissbalken");
 	else t = Tx("Visar v\214ning {0}", fl(V_LOBBY));
 	return T_str(&t);
 }

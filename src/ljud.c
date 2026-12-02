@@ -17,6 +17,8 @@
 #include "ljud.h"
 #include "musikdata.h"
 
+double chaos_t0(void);   /* kaos.c: när Murphys lag började (-1 = ingen) */
+
 #define SR ((double)LJUD_SR)
 #define BLOCK 32
 #define MAXROSTER 112
@@ -475,7 +477,7 @@ static double onGrid(double now, const Rutnat *g, double lat)
 static struct { double lvl, next; int harNext, step; } slot[STYCKEN];
 static double hushUntil, sLastNow;
 static int primed;
-static double heardWarn = -1, heardBrigade = -1;
+static double heardWarn = -1, heardBrigade = -1, heardChaos = -1;
 static long heardInc = -1;
 static int heardTrain;
 int trainHere(void);
@@ -553,11 +555,12 @@ static void updateScore(int live, int house, double stationY, const LjudVy *v)
 	if (!live || !primed)
 	{
 		heardWarn = S.warn.finns ? S.warn.t0 : -1; heardInc = S.lastInc.finns ? S.lastInc.id : -1;
-		heardBrigade = S.brigade.finns ? S.brigade.t0 : -1; heardTrain = trainHere();
+		heardBrigade = S.brigade.finns ? S.brigade.t0 : -1; heardTrain = trainHere(); heardChaos = chaos_t0();
 		primed = live;
 	}
 	if (live)
 	{
+		if (chaos_t0() >= 0 && chaos_t0() != heardChaos) { heardChaos = chaos_t0(); cue(C_CHAOS, now + 0.05); }   /* Murphys lag */
 		if (S.warn.finns && S.warn.t0 != heardWarn) { heardWarn = S.warn.t0; cue(C_WARN, now + 0.05); }
 		if (S.lastInc.finns && S.lastInc.id != heardInc) { heardInc = S.lastInc.id; cue(C_CLEAR, now + 0.05); }
 		if (S.brigade.finns && S.brigade.t0 != heardBrigade) { heardBrigade = S.brigade.t0; hushUntil = now + HUSH_S; cue(C_BRIGADE, now + 0.6); }

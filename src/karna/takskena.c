@@ -3,6 +3,7 @@
  * taget. Hissbalken som hissar flyttlass ner till terrassen kommer med flyttdagen (besok.c).
  */
 #include <math.h>
+#include <string.h>
 
 #include "karna.h"
 
@@ -61,7 +62,7 @@ void hoistReset(void)
 int cleanerParked(void) { return C.parked; }
 double *cleanerYp(void) { return &C.y; }
 void cleanerNoScrub(void) { C.scrub = 0; }
-void cleanerRecall(void) { C.recall = 1; }
+int cleanerRecall(void) { int ny = !C.recall; C.recall = 1; return ny; }   /* (1 = nyss beordrad upp) */
 int gondolaBusy(void) { return balkFas != 0 || moveNeedsRail(); }
 void satt_balkfas(int fas) { balkFas = fas; }
 int hoistHalt(void);
@@ -94,8 +95,8 @@ void hoistTick(double dt)
 	C.crew = aboard;
 	C.parked = fabs(C.y - PARK_Y) < 1e-6;
 	C.scrub = aboard && !gondolaStuck() && !C.recall && scrub && !needRail && fabs(C.y - plan) < 1;
-	if (needRail && aboard && !C.waiting) C.waiting = 1;
-	if (!needRail && C.waiting) C.waiting = 0;
+	if (needRail && aboard && !C.waiting) { C.waiting = 1; logg(LOGG_MOVE, -1, -1, "F\232nsterputsaren hissas upp och parkerar \320 hissbalken beh\232ver takskenan"); }
+	if (!needRail && C.waiting) { C.waiting = 0; logg(LOGG_MOVE, -1, -1, "Takskenan \212r ledig \320 putsaren kan forts\212tta putsa"); }
 	balkTick(dt, work, C.parked);
 	liftTick();
 }
@@ -128,17 +129,50 @@ enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPE
 
 int liftLoadItem(void) { return liftItem; }
 double liftLoadKg(void) { return liftItem >= 0 ? moveItemKg(liftItem) : 0; }
+const char *moveItemNamn(int i);
+int moveItemAt(int st);
+int moveStHatch(void);
+/* hissbalken för regissören: 1 = ett lass sänks eller hakas på (lower/hook), med namnet (0 = okänt);
+ * y = balken, *aktiv = den jobbar (phase !== 'idle') */
+int balk_regi(double *y, int *aktiv, const char **namn)
+{
+	int it = B.item >= 0 ? B.item : moveItemAt(moveStHatch());
+	*y = B.y - 10; *aktiv = balkFas != BA_IDLE; *namn = it >= 0 ? moveItemNamn(it) : 0;
+	return balkFas == BA_LOWER || balkFas == BA_HOOK;
+}
 
-void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_INGEN; liftItem = -1; liftT = 0; }
+static int balkHalted;   /* (H.halted: orsaken förra steget, 0 = ingen) */
+void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_INGEN; liftItem = -1; liftT = 0; balkHalted = 0; }
 
+int moveFloor(void);
+int moveTruckLoads(int *loads);
+static const char *CapB(const char *s)
+{
+	static char b[2][48];
+	static int k;
+	char *d = b[k = !k];
+	strncpy(d, s ? s : "", 47); d[47] = 0;
+	if (d[0] >= 'a' && d[0] <= 'z') d[0] = (char)(d[0] - 32);
+	else if ((unsigned char)d[0] == 0x8C) d[0] = (char)0x81; else if ((unsigned char)d[0] == 0x8A) d[0] = (char)0x80; else if ((unsigned char)d[0] == 0x9A) d[0] = (char)0x85;
+	return d;
+}
 void balkTick(double dt, int work, int parked)
 {
+	int halt = !S.power ? 1 : S.fire.finns ? 2 : windAt() > WIND_STOP ? 3 : 0;
+	if (halt != balkHalted)
+	{
+		static const char *const VARFOR[4] = { "", "str\232mavbrott", "brand", "bl\214st" };
+		if (halt && balkFas != BA_IDLE)
+			logg(LOGG_ALERT, -1, -1, "Hissbalken stannar \320 {0}{1}", VARFOR[halt], B.item >= 0 ? T_in(Tx(" ({0} h\212nger kvar)", moveItemNamn(B.item))) : "");
+		else if (!halt && balkHalted && balkFas != BA_IDLE) logg(LOGG_MOVE, -1, -1, "Hissbalken k\232r igen");
+		balkHalted = halt;
+	}
 	if (balkFas == BA_IDLE)
 	{
-		if (work && parked) { balkFas = BA_RIG; B.t = 0; }
+		if (work && parked) { balkFas = BA_RIG; B.t = 0; logg(LOGG_ALERT, -1, -1, "Hissbalken sv\212ngs ut \232ver fasaden p\214 {0} \320 de tyngsta m\232blerna ska ut genom lastluckan", vaning_et(moveFloor())); }
 		return;
 	}
-	if (!S.power || S.fire.finns || windAt() > WIND_STOP) return;   /* (står still – lasten hänger kvar där den är) */
+	if (halt) return;   /* (står still – lasten hänger kvar där den är) */
 	if (balkFas == BA_RIG) { B.t += dt; if (B.t >= RIG_T) balkFas = BA_FETCH; return; }
 	if (balkFas == BA_FETCH)
 	{
@@ -158,13 +192,18 @@ void balkTick(double dt, int work, int parked)
 		if (next < 0) { balkFas = BA_FETCH; return; }
 		moveSetSt(next, moveStHoist()); B.item = next; balkFas = BA_LOWER;
 		fx(966 + 16, B.y - 20,   /* (TOWER_X1[TOP] i config.js) */ "H\201LL I!", 0xffd23f, 1.4, 0);
+		logg(LOGG_MOVE, -1, -1, "{0} lyfts ut genom lastluckan p\214 {1} och s\212nks ner mot terrassen", CapB(moveItemNamn(next)), vaning_et(moveFloor()));
 		return;
 	}
 	if (balkFas == BA_LOWER)
 	{
 		double ty = K_FLOOR_Y(V_SEAM_F);
 		B.y = approach(B.y, ty, HOIST_V * dt);
-		if (B.y == ty) { moveSetSt(B.item, moveStTerrace()); B.item = -1; balkFas = BA_FETCH; }
+		if (B.y == ty)
+		{
+			logg(LOGG_MOVE, -1, -1, "{0} st\214r p\214 terrassen \320 rullas \232ver till panoramahissen", CapB(moveItemNamn(B.item)));
+			moveSetSt(B.item, moveStTerrace()); B.item = -1; balkFas = BA_FETCH;
+		}
 		return;
 	}
 	if (balkFas == BA_UNRIG)
@@ -172,7 +211,7 @@ void balkTick(double dt, int work, int parked)
 		B.y = approach(B.y, PARK_Y, HOOK_V * dt);
 		if (B.y != PARK_Y) return;
 		B.t += dt;
-		if (B.t >= RIG_T) balkFas = BA_IDLE;
+		if (B.t >= RIG_T) { balkFas = BA_IDLE; logg(LOGG_MOVE, -1, -1, "Hissbalken f\212lls in \320 takskenan \212r ledig igen"); }
 	}
 }
 
@@ -206,6 +245,7 @@ void liftTick(void)
 	setMode(P, M_LIFT);
 	P->liftWant = 0; P->parkTarget = SAKNAS; P->sleep = 0; P->target = SAKNAS;
 	liftLage = P->door > 0 ? LI_CLOSEE : LI_UP; liftT = 0;
+	logg(LOGG_ALERT, P->id, -1, "{0} g\214r i lastl\212ge \320 k\232r upp till terrassen och h\212mtar flyttlasset", P->name);
 }
 
 static int oppna(Hiss *e, double dt)
@@ -239,7 +279,7 @@ void liftStep(Hiss *e, double dt)
 		liftT += dt;
 		if (liftT < LOAD_TT) return;
 		x = moveItemAt(moveStTerrace());
-		if (x >= 0) { moveSetSt(x, moveStLift()); liftItem = x; liftLage = LI_CLOSET; return; }
+		if (x >= 0) { moveSetSt(x, moveStLift()); liftItem = x; liftLage = LI_CLOSET; logg(LOGG_MOVE, e->id, -1, "{0} rullas in i {1} p\214 terrassen", CapB(moveItemNamn(x)), e->name); return; }
 		if ((moveItemAt(moveStHoist()) >= 0 || moveItemAt(moveStHatch()) >= 0) && liftT < 40) return;
 		liftLage = LI_CLOSET;
 		return;
@@ -253,15 +293,23 @@ void liftStep(Hiss *e, double dt)
 	case LI_UNLOAD:
 		liftT += dt;
 		if (liftT < UNLOAD_T) return;
-		if (liftItem >= 0) moveHoisted(liftItem);
+		if (liftItem >= 0)
+		{
+			int loads, tr;
+			moveHoisted(liftItem);
+			tr = moveTruckLoads(&loads);
+			logg(LOGG_MOVE, e->id, -1, "{0} rullas ut genom entr\216n till flyttbilen ({1}/{2})", CapB(moveItemNamn(liftItem)), taltext(tr), taltext(loads));
+		}
 		liftItem = -1;
 		if (moveItemAt(moveStTerrace()) >= 0 || moveItemAt(moveStHoist()) >= 0) { liftLage = LI_CLOSEE; return; }
 		liftLage = LI_INGEN;
 		restoreElevator(e);
+		logg(LOGG_MOVE, e->id, -1, "{0} g\214r i vanlig trafik igen", e->name);
 		return;
 	}
 }
 
 /* för grafiken: gondolen och hissbalken */
 void gondol_info(double *y, int *crew, int *scrub) { *y = C.y; *crew = C.crew; *scrub = C.scrub; }
+int balk_halted(void) { return balkHalted; }   /* (H.halted: 0 = kör, 1 ström, 2 brand, 3 blåst) */
 int balk_info(double *y, double *t, int *item) { *y = B.y; *t = B.t; *item = B.item; return balkFas; }

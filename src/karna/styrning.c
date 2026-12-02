@@ -5,6 +5,8 @@
  * blir exakt lika.
  */
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "karna.h"
@@ -188,7 +190,28 @@ int outReason(Hiss *e)
 	if (e->zoneLock) return UT_ZONE;
 	return UT_INGEN;
 }
+/* hur orsaken skrivs i loggen och i dagböckerna (outText i dispatch.js): "Hiss L1 …" */
+const char *outText(int r)
+{
+	static const char *const MODE[9] = { 0, "kallas ner av brandlarmet", "\212r l\214st (brand)", "n\232ds\212nks", "\212r str\232ml\232s", "k\232r ett flyttlass", "gick s\232nder", "\212r p\214 service", "fick linbrott" };
+	if (r >= UT_MODE + 100 && (r - UT_MODE) / 100 < 9) return MODE[(r - UT_MODE) / 100];
+	switch (r)
+	{
+	case UT_HOT: return "har \232verhettad motor";
+	case UT_WIND: return "st\212ngs f\232r vinden";
+	case UT_OFF: return "\212r ur drift";
+	case UT_HOLD: return "ska p\214 service";
+	case UT_LIFTWANT: return "ska k\232ra ett flyttlass";
+	case UT_ZONE: return "sp\212rras av branden";
+	case UT_HIJACK: return "\212r kapad av r\214narna";
+	case UT_WET: return "st\214r still \320 det rinner vatten i schaktet";
+	}
+	return 0;
+}
+const char *outTextMode(int m) { return m > 0 && m < 9 ? outText(UT_MODE + 100 * m) : 0; }
 int benched(Hiss *e) { return e->off || e->windLock || e->hot || e->hijack || e->wetLock; }
+static double personCost(Hiss *e, Person *p);
+double personCostPublic(Hiss *e, Person *p) { return personCost(e, p); }   /* (panelens kostnadsrad, costLine) */
 int operational(Hiss *e) { return S.power && !outReason(e) && !e->sleep; }
 int servesNow(Hiss *e, Person *p) { return !outReason(e) && !(e->vipLock && !prio(p)) && canTake(e, p); }
 int outLong(Hiss *e) { return e->mode == M_BROKEN || e->mode == M_SNAPPED || e->mode == M_SERVICE || e->hold || benched(e); }
@@ -387,8 +410,14 @@ void dispatchPerson(Person *p)
 	Hiss *cands[HISSAR], *chosen;
 	int nc = 0, k, harAndra = 0;
 	double best;
+	char info[160];
+	Text why;
 	if (crashed()) return;   /* Hiss-O-Matic har kraschat: ingen fördelar hissarna */
-	if (!allowedFor(p, p->floor) || !allowedFor(p, p->dest)) { toStairs(p, 0); return; }
+	if (!allowedFor(p, p->floor) || !allowedFor(p, p->dest))
+	{
+		toStairs(p, S.fire.finns && S.fire.mode == FM_RECALL ? "Brand\214terkallning \320 alla hissar avst\212ngda, tar trapporna" : "Hissarna k\232r inte hit pga branden \320 tar trapporna");
+		return;
+	}
 	for (k = 0; k < HISSAR; k++)
 	{
 		Hiss *e = &S.elevators[k];
@@ -417,26 +446,48 @@ void dispatchPerson(Person *p)
 			nc = m;
 		}
 	}
-	if (!nc) { if (!p->noLiftNoted) p->noLiftNoted = 1; return; }
+	if (!nc)
+	{
+		if (!p->noLiftNoted) { p->noLiftNoted = 1; pev(p, liftsAvailable() ? "Alla hissar \212r fulla \320 v\212ntar p\214 att n\214gon f\214r plats" : "Inga hissar g\214r just nu\311"); }
+		return;
+	}
 	p->noLiftNoted = 0;
-	if (S.strategy == STRAT_RANDOM) chosen = cands[s_pick(ST_, nc)];
+	if (S.strategy == STRAT_RANDOM)
+	{
+		chosen = cands[s_pick(ST_, nc)];
+		strcpy(info, "slumpen avg\232r!"); why = Tx("slumpvis vald");
+	}
 	else if (S.strategy == STRAT_NEAREST)
 	{
+		long dist;
 		chosen = cands[0];
 		for (k = 1; k < nc; k++)
 			if (fabs(cands[k]->pos - posOf(cands[k], p->floor)) < fabs(chosen->pos - posOf(chosen, p->floor))) chosen = cands[k];
+		dist = labs(jsround(chosen->pos - posOf(chosen, p->floor)));
+		{ Text t = Tx("n\212rmast ({0} v\214n bort)", taltext(dist)); snprintf(info, sizeof(info), "%s", T_in(t)); }
+		why = Tx("n\212rmast, {0} v\214ningar bort", taltext(dist));
 	}
 	else
 	{
+		double c0[HISSAR];
+		int n = 0, ds[64], ns, j, redan = 0;
 		chosen = cands[0];
-		best = personCost(cands[0], p);
+		best = c0[0] = personCost(cands[0], p);
 		for (k = 1; k < nc; k++)
 		{
-			double c = personCost(cands[k], p);
+			double c = c0[k] = personCost(cands[k], p);
 			if (c < best) { best = c; chosen = cands[k]; }
 		}
+		info[0] = 0;
+		for (k = 0; k < nc && n < (int)sizeof(info) - 24; k++) n += sprintf(info + n, "%s%s:%lds", k ? " " : "", cands[k]->name, jsround(c0[k]));
+		ns = stopFloors(chosen, ds);
+		for (j = 0; j < ns; j++) if (ds[j] == p->dest) redan = 1;
+		why = redan ? Tx("{0}{1}", T_in(Tx("billigast \320 h\212mtning + resa ~ {0}s", taltext(jsround(best)))), T_in(Tx(", ska redan till {0}", vaning_et(p->dest))))
+			: Tx("billigast \320 h\212mtning + resa ~ {0}s", taltext(jsround(best)));
 	}
 	p->assigned = chosen->id; chosen->parkTarget = SAKNAS; predict(p, chosen);
+	pev(p, "Systemet ger mig hiss {0} ({1})", chosen->name, T_in(why));
+	{ char a[8]; strcpy(a, vaning_et(p->floor)); logg(LOGG_ASSIGN, chosen->id, p->id, "{0} {1}->{2} \341 hiss {3} \341 {4}", pnamn(p), a, vaning_et(p->dest), chosen->name, info); }
 	rebuildPicks();
 }
 
@@ -447,6 +498,7 @@ void requestRide(Person *p)
 {
 	int k;
 	Hiss *open = 0;
+	pev(p, "T\212nker: jag ska till {0} {1}", vaning_et(p->dest), p->dir > 0 ? "^" : p->dir < 0 ? "v" : "\245");
 	if (!keyed(p))
 	{
 		if (!S.hasLearnToday) emptyLearn();
@@ -458,6 +510,8 @@ void requestRide(Person *p)
 	{
 		p->retypeAt = S.t + s_rand(ST_, 2, 4);
 		S.stats.wrongPress++;
+		pev(p, "Slog in fel v\214ning p\214 terminalen \320 sl\214r in igen");
+		logg(LOGG_BUTTON, -1, p->id, "{0} slog in fel v\214ning p\214 {1} och b\232rjar om", pnamn(p), vaning_et(p->floor));
 		return;
 	}
 	for (k = 0; k < HISSAR; k++)
@@ -469,7 +523,11 @@ void requestRide(Person *p)
 	}
 	if (open && allowed(p->dest) && allowedDest(open, p))
 	{
+		char a[8];
 		p->assigned = open->id;
+		pev(p, "Hiss {0} st\214r redan \232ppen h\212r och ska \214t r\212tt h\214ll \320 f\214r den direkt", open->name);
+		strcpy(a, vaning_et(p->floor));
+		logg(LOGG_ASSIGN, open->id, p->id, "{0} {1}->{2} \341 {3} st\214r redan h\212r", pnamn(p), a, vaning_et(p->dest), open->name);
 		rebuildPicks();
 		return;
 	}
@@ -500,13 +558,15 @@ void reoptimize(void)
 		if (best && bc < cc * 0.6 && cc - bc > 6)
 		{
 			p->assigned = best->id; best->parkTarget = SAKNAS; predict(p, best);
+			pev(p, "Omf\232rdelning! {0} -> {1} ({2}s -> {3}s)", cur->name, best->name, taltext(jsround(cc)), taltext(jsround(bc)));
+			logg(LOGG_REOPT, best->id, p->id, "{0} flyttas {1}->{2} ({3}s -> {4}s)", pnamn(p), cur->name, best->name, taltext(jsround(cc)), taltext(jsround(bc)));
 			rebuildPicks();
 		}
 	}
 }
 
 /* parkeringsvåningen (parkFloor); learned = 1 om det inlärda tog över */
-static int parkFloor(Hiss *e, double h, int *learned)
+static int parkFloor(Hiss *e, double h, int *learned, const char **why)
 {
 	const Hissdata *d = e->def;
 	int plan, lf;
@@ -514,23 +574,24 @@ static int parkFloor(Hiss *e, double h, int *learned)
 	if (S.strategy == STRAT_PEAK)
 	{
 		int m = trafficMode(h);
-		if (m == RUSH_UPP && meetTrain(e)) return V_STATION;
-		if (m == RUSH_UPP) return e->home;
-		if (m == RUSH_NED && !e->freight) return e->maxF;
+		if (m == RUSH_UPP && meetTrain(e)) { *why = "UPP-l\212ge \320 t\214get kommer, m\232ter det vid perrongen"; return V_STATION; }
+		if (m == RUSH_UPP) { *why = "UPP-l\212ge \320 tillbaka till entr\216n direkt"; return e->home; }
+		if (m == RUSH_NED && !e->freight) { *why = "NED-l\212ge \320 v\212ntar h\232gst upp i zonen"; return e->maxF; }
 	}
-	if (h >= 20 || h < 6.5) return e->home;
-	if (h < 10.3) plan = e->home;
-	else if (h >= 11.2 && h < 13.4) plan = d->park[1] >= 0 ? d->park[1] : e->home;
-	else if (h >= 15.5) plan = d->park[2] >= 0 ? d->park[2] : e->home;
-	else plan = d->park[0] >= 0 ? d->park[0] : e->home;
+	if (h >= 20 || h < 6.5) { *why = "kv\212ll/natt \320 vila hemma"; return e->home; }
+	if (h < 10.3) { plan = e->home; *why = "morgonrusning \320 v\212nta vid entr\216n"; }
+	else if (h >= 11.2 && h < 13.4) { plan = d->park[1] >= 0 ? d->park[1] : e->home; *why = "lunchrusning"; }
+	else if (h >= 15.5) { plan = d->park[2] >= 0 ? d->park[2] : e->home; *why = "hemg\214ng \320 v\212nta h\232gt upp"; }
+	else { plan = d->park[0] >= 0 ? d->park[0] : e->home; *why = "j\212mn f\232rdelning \232ver huset"; }
 	lf = learnedFloor(e, h);
-	if (lf != SAKNAS && lf != plan && demand(lf, h) >= 2 * demand(plan, h) + 2) { *learned = 1; return lf; }
+	if (lf != SAKNAS && lf != plan && demand(lf, h) >= 2 * demand(plan, h) + 2) { *learned = 1; *why = "l\212rt sig: brukar bli k\232 h\212r s\214 h\212r dags"; return lf; }
 	return plan;
 }
 
 void maybePark(Hiss *e)
 {
 	int z, f, target, learned;
+	const char *why = "";
 	if (benched(e) || e->indep || e->medicHold || e->zoneLock || e->hold || e->sleep) return;
 	if (S.strategy == STRAT_ECO)
 	{
@@ -540,18 +601,23 @@ void maybePark(Hiss *e)
 		e->idleTime = 0;
 		h = hour(); f0 = (int)jsround(e->pos);
 		lf = h < 20 && h >= 6.5 ? learnedFloor(e, h) : SAKNAS;
-		if (lf != SAKNAS && lf > f0) { e->parkTarget = lf; S.stats.learnedParks++; }
+		if (lf != SAKNAS && lf > f0)
+		{
+			e->parkTarget = lf; S.stats.learnedParks++;
+			logg(LOGG_PARK, e->id, -1, "{0} parkerar upp\214t p\214 {1} (l\212rt sig att det brukar bli k\232 d\212r \320 tom hiss upp\214t \214termatar el)", e->name, vaning_et(lf));
+		}
 		return;
 	}
 	if (S.strategy != STRAT_SMART && S.strategy != STRAT_PEAK) return;
 	if (e->idleTime < (S.strategy == STRAT_PEAK && S.peakMode == RUSH_UPP ? 0.5 : 3)) return;
-	z = parkFloor(e, hour(), &learned);
+	z = parkFloor(e, hour(), &learned, &why);
 	f = (int)jsround(e->pos);
 	target = allowedPos(e, z) && har(e->stops, z) ? z : e->home;
 	if (target != f)
 	{
 		e->parkTarget = target;
 		if (learned) S.stats.learnedParks++;
+		logg(LOGG_PARK, e->id, -1, "{0}{1} parkerar p\214 {2} ({3})", "", e->name, vaning_et(target), why);
 	}
 	e->idleTime = 0;
 }

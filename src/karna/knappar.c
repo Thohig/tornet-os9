@@ -139,7 +139,7 @@ void pressHallButton(Person *p)
 void buttonWaitTick(Person *p, double dt)
 {
 	int i, k;
-	if (!allowed(p->floor) || !allowed(p->dest)) { toStairs(p, 0); return; }
+	if (!allowed(p->floor) || !allowed(p->dest)) { toStairs(p, S.fire.finns && S.fire.mode == FM_RECALL ? "Brand\214terkallning \320 alla hissar avst\212ngda, tar trapporna" : "Hissarna k\232r inte hit pga branden \320 tar trapporna"); return; }
 	if (p->bank <= 0) { pressHallButton(p); return; }   /* (0 = GRUPP_INGEN: ingen grupp än) */
 	{
 		int live = 0;
@@ -189,11 +189,15 @@ void buttonWaitTick(Person *p, double dt)
 /* antinuisance: fler våningsknappar än rimligt för så få passagerare – alla rensas och trycks igen */
 static void antiNuisance(Hiss *e)
 {
-	int i;
+	int i, n;
 	if (e->ncarCalls < e->npass + 3) return;
+	n = e->ncarCalls;
 	e->ncarCalls = 0;
-	for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
-	S.stats.nuisance++;
+	{
+		for (i = 0; i < e->npass; i++) carCallsAdd(e, posOf(e, e->passengers[i]->dest));
+		S.stats.nuisance++;
+		logg(LOGG_BUTTON, e->id, -1, "{0}: {1} knappar men bara {2} ombord \320 rensar och l\214ter alla trycka igen", e->name, taltext(n), taltext(e->npass));
+	}
 }
 /* efter påstigning: rätt knapp trycks alltid – ibland också fel, och barn trycker på allt */
 void carButtonMistakes(Person *p, Hiss *e)
@@ -206,6 +210,7 @@ void carButtonMistakes(Person *p, Hiss *e)
 		for (f = 0; f < V_FLOORS; f++) if (AHEAD(f)) carCallsAdd(e, f);
 		S.stats.kidPresses++;
 		pev(p, "Trycker p\214 ALLA knappar! Hihi!");
+		logg(LOGG_BUTTON, e->id, p->id, "{0} trycker p\214 alla knappar i {1}", pnamn(p), e->name);
 		fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 24, "PIP PIP PIP!", 0xffe14d, 1.4, 16);
 		for (i = 0; i < e->npass; i++) { Person *q = e->passengers[i]; if (q != p && !q->child && q->mood < 1) q->mood = 1; }
 	}
@@ -219,6 +224,7 @@ void carButtonMistakes(Person *p, Hiss *e)
 			carCallsAdd(e, near[0]);
 			S.stats.wrongPress++;
 			pev(p, "Kom \214t {0} ocks\214 \320 oj", vaning_et(near[0]));
+			logg(LOGG_BUTTON, e->id, p->id, "{0} kom \214t fel knapp i {1} ({2})", pnamn(p), e->name, vaning_et(near[0]));
 		}
 	}
 #undef AHEAD
@@ -252,7 +258,9 @@ static int assignCalls(int reopt)
 		{
 			double cc = callCost(cur, c);
 			if (!(bc < cc * 0.6 && cc - bc > 6)) continue;
+			logg(LOGG_REOPT, best->id, -1, "Anropet {0} p\214 {1} flyttas {2}->{3}", c->d > 0 ? "^" : c->d < 0 ? "v" : "\245", vaning_et(c->f), cur->name, best->name);
 		}
+		else logg(LOGG_ASSIGN, best->id, -1, "{0} tar anropet {1} p\214 {2} (~{3}s)", best->name, c->d > 0 ? "^" : c->d < 0 ? "v" : "\245", vaning_et(c->f), taltext(jsround(bc)));
 		c->car = best->id; best->parkTarget = SAKNAS; changed = 1;
 	}
 	return changed;

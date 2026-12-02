@@ -580,16 +580,18 @@ static void taket(double h, double anim)
 /* ---------- gondolen ---------- */
 static void gondolen(double anim)
 {
-	double gyw;
+	double gyw, wind;
 	int crew, scrub, i;
-	long wall = X(UX1 + 7), ay = Y(ROOF_Y - 10), ax0 = wall - 4, ax1 = wall + 26, gx, gw = 22, gy;
+	long wall = X(UX1 + 7), ay = Y(ROOF_Y - 10), ax0 = wall - 4, ax1 = wall + 26, gx, gw = 22, gy, sway;
 	Person *hasse = 0;
 	if (!HAS_TOWER) return;
 	gondol_info(&gyw, &crew, &scrub);
+	wind = S.storm.finns ? windAt() : 0;
 	R(ax0, ay - 8, 2, 9, INK); R(ax0, ay - 1, ax1 - ax0 + 2, 3, INK); R(ax0 + 1, ay, ax1 - ax0, 1, PAL_steel);
-	gx = wall + 3; gy = Y(gyw);
+	sway = jr(sin(anim * 2.6) * wind * 6);   /* (gondolen svajar i stormen, linorna snett från armen) */
+	gx = wall + 3 + sway; gy = Y(gyw);
 	if (gy < -20 || ay > yta->h + 20) return;
-	line(gx + 3, ay + 2, gx + 3, gy - 12, 0x3a3f4a); line(gx + gw - 4, ay + 2, gx + gw - 4, gy - 12, 0x3a3f4a);
+	line(gx + 3 - sway, ay + 2, gx + 3, gy - 12, 0x3a3f4a); line(gx + gw - 4 - sway, ay + 2, gx + gw - 4, gy - 12, 0x3a3f4a);
 	if (crew)
 		for (i = 0; i < S.npeople; i++)
 		{
@@ -606,8 +608,8 @@ static void gondolen(double anim)
 	else if (hasse)
 	{
 		long bob = scrub ? jr(sin(anim * 5)) : 0;
-		rita_person(hasse, gx + 4, gy - PERSON_H + 1 + bob, 0, 0, -1, 0, sin(anim * 0.9 + hasse->id * 1.7) > 0.985);
-		if (scrub)
+		rita_person(hasse, gx + 4, gy - PERSON_H + 1 + bob, 0, 0, -1, wind > 0.5 ? 1 : 0, sin(anim * 0.9 + hasse->id * 1.7) > 0.985);
+		if (scrub && wind < 0.5)
 		{
 			long sy = gy - 16 + jr(sin(anim * 4) * 6);
 			line(gx + 6, gy - 11, wall + 1, sy, 0x8a5a2b); R(wall, sy - 3, 2, 7, INK); R(wall + 1, sy - 2, 1, 5, 0x36c5d6);
@@ -628,6 +630,7 @@ static void gondolen(double anim)
 }
 
 /* ---------- hissbalken, lastluckorna och terrassens lass ---------- */
+int balk_halted(void);
 static void hissbalken(double anim)
 {
 	double hy_w, ht;
@@ -684,7 +687,7 @@ static void hissbalken(double anim)
 		for (x = bx0 + 3; x < tip - 2; x += 6) R(x, ay - 12, 2, 2, INK);
 		R(tip - 2, ay - 10, 5, 5, INK); R(tip - 1, ay - 9, 3, 3, PAL_steel);
 		if (out < 1) return;
-		hy = Y(hy_w); hx = tip;
+		hy = Y(hy_w); hx = tip + jr(sin(anim * 2.1) * (S.storm.finns ? windAt() : 0) * 8);   /* (kroken svänger i blåsten) */
 		if (hy < -60 || ay > yta->h + 60) return;
 		line(tip - 1, ay - 7, hx - 1, hy - 8, 0x3a3f4a); line(tip + 1, ay - 7, hx + 1, hy - 8, 0x3a3f4a);
 		R(hx - 2, hy - 9, 5, 4, INK); R(hx - 1, hy - 8, 3, 2, PAL_steel);
@@ -700,6 +703,7 @@ static void hissbalken(double anim)
 				rita_lastfigur(fig, lx, ly, 1);
 			}
 		}
+		if (balk_halted() && sin(anim * 5) > -0.2) etikett(balk_halted() == 3 ? "VINDSTOPP" : "STOPP", hx, hy - 24, 0xff5d52, 0xffffff, MITTEN);
 	}
 	(void)anim;
 }

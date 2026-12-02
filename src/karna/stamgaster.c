@@ -22,10 +22,38 @@ static const Repliker *rader(int stamgast, int nyckel)
 }
 
 /* speak: pratbubblan syns i 8 s; v = värdet för {n} eller {who} i repliken */
+/* repliken ifylld (på svenska) till dagboken och loggen: {…} byts mot värdena (åtskilda av \037) */
+static void fyll(char *ut, int max, const char *mall, const char *v)
+{
+	int k = 0;
+	const char *m;
+	for (m = mall; *m && k < max - 1; m++)
+	{
+		const char *e = *m == '{' ? strchr(m, '}') : 0;
+		if (e)
+		{
+			int nr = m[1] >= '0' && m[1] <= '9' ? m[1] - '0' : 0;
+			const char *q = v ? v : "";
+			while (nr > 0 && *q) { if (*q++ == '\037') nr--; }
+			while (*q && *q != '\037' && k < max - 1) ut[k++] = *q++;
+			m = e;
+			continue;
+		}
+		ut[k++] = *m;
+	}
+	ut[k] = 0;
+}
 void speak_v(Person *p, const char *text, const char *v)
 {
 	p->sayText = text; p->sayUntil = S.t + 8;
 	strncpy(p->sayV, v ? v : "", sizeof(p->sayV) - 1); p->sayV[sizeof(p->sayV) - 1] = 0;
+	if (text)
+	{
+		char s[160];
+		fyll(s, sizeof(s), text, p->sayV);
+		pev(p, "S\212ger: \042{0}\042", s);
+		logg(LOGG_PERSON, -1, p->id, "{0}: \042{1}\042", p->name, s);
+	}
 }
 void speak(Person *p, const char *text) { speak_v(p, text, 0); }
 /* två värden ({0} och {1}), åtskilda av \037 i sayV */
@@ -114,8 +142,15 @@ void spawnCast(int c)
 	for (i = 0; i < pl->n; i++) if (pl->p[i].staff) { p->homeSpot = i; break; }
 	p->leaveAt = s->leaveAt; p->lunchAt = s->lunchAt; p->lunched = 0; p->cups = 0;
 	if (p->look.acc == 1) { p->cargo.kind = LAST_PORTFOLJ; p->cargo.kg = 3; }
-	setTripDefault(p, p->home, 0);
+	{ Text t = Tx("Till jobbet \320 {0}", p->title ? p->title : ""); setTripDefault(p, p->home, T_str(&t)); }
 	S.people[S.npeople++] = p;
+	pev(p, "Kliver in i entr\216n som vanligt \341 {0}", p->title ? p->title : "");
+	{
+		char kort[64];
+		const char *t = p->title ? p->title : "", *d = strstr(t, " \320");
+		snprintf(kort, sizeof(kort), "%.*s", d ? (int)(d - t) : (int)strlen(t), t);
+		logg(LOGG_PERSON, -1, p->id, "* {0} kommer till jobbet ({1})", p->name, kort);
+	}
 }
 
 void castSchedule(void)
@@ -175,9 +210,13 @@ void castBoard(Person *p, Hiss *e)
 		int n = 0, i;
 		for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) others[n++] = e->passengers[i];
 		if (!n || s_rng(RE_) > 0.7) return;
-		sayVarde = others[s_pick(RE_, n)]->name;
-		S.stats.chats++;
-		say(p, REPLIK_CHAT, 0);
+		{
+			Person *who = others[s_pick(RE_, n)];
+			sayVarde = who->name;
+			S.stats.chats++;
+			say(p, REPLIK_CHAT, 0);
+			pev(who, "Majken pratar med mig i hissen");
+		}
 	}
 	if (p->quirk == EGEN_BUS && s_rng(RE_) < 0.4) say(p, REPLIK_RIDE, 0);
 }
@@ -239,8 +278,10 @@ double politeHold(Hiss *e, int f)
 	e->politeTrip = e->trips;
 	if (s_rng(RE_) > 0.5) return 0;
 	e->heldTrip = e->trips; S.stats.holds++;
-	(void)s_pick(RE_, 3);   /* pick(HOLD_LINES) */
-	speak(p, 0);
+	{
+		static const char *const HOLD_LINES[3] = { "V\212nta, jag h\214ller d\232rren!", "Spring, vi v\212ntar!", "Det finns plats!" };
+		speak(p, HOLD_LINES[s_pick(RE_, 3)]);
+	}
 	return 1.5;
 }
 

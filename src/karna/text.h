@@ -28,11 +28,13 @@ typedef struct { char nyckel[12]; int inc, hiss, info; double t, h; Text text, s
 #define BESLUT_MAX 60
 void beslut(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say);
 void beslut_info(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say);
+void beslut_av(const char *who, const char *nyckel, int inc, int hiss, Text text, Text skal, Text say);   /* (o.who: polisens insatsledare) */
+const char *chef_say_vem(void);               /* vem repliken är från: who eller driftchefen i tjänst */
 const Beslut *beslut_rad(int i);              /* 0 = det senaste */
 const Beslut *beslut_nu(const char *nyckel);  /* beslutet som gäller för nyckeln, eller 0 */
 void beslut_slut(const char *nyckel);         /* incidenten är över: beslutet gäller inte längre */
 const char *chef_namn(double h);              /* driftchefen i tjänst (Gun-Britt eller Rune) */
-typedef struct { Text text; double t0, until; int dec; } ChefSay;
+typedef struct { Text text; double t0, until; int dec; char who[16]; } ChefSay;   /* who: någon annan än chefen (insatsledaren), "" = chefen */
 extern ChefSay chef_say;                      /* repliken i kontrollrummet (until <= S.t: ingen) */
 void beslut_tom(void);
 int har_beslut(const char *nyckel);           /* finns ett beslut som gäller (chefens eller spelarens)? */
@@ -42,7 +44,7 @@ void spelaren_valde(const char *nyckel, int inc, int hiss, Text text);
 void chef_tillbaka(const char *nyckel);
 
 /* loggen: sort som i JS (log(text, kind)), hiss = korgens färg (-1 = ingen), pid = personen (-1 = ingen) */
-enum { LOGG_SYS, LOGG_ALERT, LOGG_CHIEF, LOGG_PERSON, LOGG_CAR, LOGG_PARK, LOGG_MOVE, LOGG_BUTTON };
+enum { LOGG_SYS, LOGG_ALERT, LOGG_CHIEF, LOGG_PERSON, LOGG_CAR, LOGG_PARK, LOGG_MOVE, LOGG_BUTTON, LOGG_ASSIGN, LOGG_REOPT };
 #define LOGG_MAX 120
 typedef struct { double t, h; int sort, hiss; long pid, nr; Text text, skal; char vem[16]; } Logg;   /* skal/vem: chefens beslut */
 void logg(int sort, int hiss, long pid, const char *mall, ...);
@@ -53,9 +55,11 @@ void logg_tom(void);
 extern long logg_nr;
 
 /* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning; kind = INC_* eller NOTIS_* */
-enum { NOTIS_DAG = 100, NOTIS_INFO };
+enum { NOTIS_DAG = 100, NOTIS_INFO, NOTIS_FLYTT, NOTIS_AMBULANS };   /* (de två sista: bara dygnets händelser) */
 #define NOTIS_MAX 8
-typedef struct { long id; int kind; Text title, text; double t0; int floor, car; char stangd; } Notis;
+typedef struct { long id; int kind; Text title, text; double t0; int floor, car; char stangd; int act; long actArg; } Notis;
+enum { NA_INGEN, NA_PERSON, NA_SERVICE, NA_GARDAGEN };   /* notisens knapp (act i notice): följ, beställ service, gårdagen */
+void notis_knapp(int act, long arg);           /* knappen på notisen som just lades till */
 void notis(int kind, Text title, Text text, int floor, int car);
 const Notis *notis_rad(int i);                /* 0 = den senaste som inte är stängd; 0 om den inte finns */
 void notis_stang(long id);

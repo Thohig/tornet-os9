@@ -43,8 +43,8 @@ extern const char *const h_lagen[3];
 /* last som personen bär (Cargo) */
 enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, LAST_VERKTYGSLADA, LAST_PIZZA,
 	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET,
-	LAST_VASKA, LAST_BAR, LAST_BARP };
-typedef struct { int kind; double kg; const char *figur; } Last;   /* figur: flyttlassets figur (BOHAG.sprite) */
+	LAST_VASKA, LAST_BAR, LAST_BARP, LAST_GULD };
+typedef struct { int kind; double kg; const char *figur; int namnKind; char namn[32]; } Last;   /* figur: flyttlassets figur (BOHAG.sprite); namn: cargo.name när det inte är sortens vanliga (gäller bara så länge kind == namnKind) */
 
 /* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
 typedef struct { Plats p; char aktiv; } Egenplats;
@@ -64,7 +64,7 @@ typedef struct Person {
 	Utseende look;
 	struct Hiss *car; int assigned; char leaving; double rideStart;
 	const Plats *spot; Egenplats egen;
-	const char *why; int trips; double totalWait, totalRide;
+	const char *why; char whyBuf[80]; int trips; double totalWait, totalRide;   /* (why pekar på whyBuf: setTrip kopierar texten) */
 	double patience, kg; Last cargo; int exitFloor; double fit; int space; char polite;
 	/* valfria (undefined i JS) */
 	int role; const char *title, *task; char vip, child; int quirk; int cast; int crewId;
@@ -91,6 +91,7 @@ typedef struct Person {
 	/* bara grafiken (landPos i render.js): var personen syntes förra bildrutan; har = 0 är en ny person */
 	struct { char har, vis, fromDoor, win; int state, floor; double vx, x0, vx0; } syn;
 } Person;
+void last_namn(Person *p, const char *namn);   /* sätt lastens namn (cargo.name) för den last personen bär nu */
 
 /* en hämtning: personer på våningen f (korgens läge) som ska åt hållet d (e.pick['3u']) */
 typedef struct { int f, d, n; } Hamtning;
@@ -149,7 +150,7 @@ typedef struct {
 	int occ[V_FLOORS][32];                        /* S.occ: personens id per plats (0 = ledig) */
 	double weatherTemp, weatherCold;
 	double techCallAt;                            /* NaN = null */
-	struct { char finns; long by; double t0, until; int n; } techCall;   /* samtalet till hissjouren (extra tekniker) */
+	struct { char finns; long by; double t0, until; int n, trapped; } techCall;   /* samtalet till hissjouren (extra tekniker); trapped = hissen där folk sitter fast (-1), bara texten */
 	double extraAt;                               /* NaN = null */
 	struct { char finns; int car; double at; } foreman;
 	/* incidenterna (incidents.js, weather.js): dygnets tidtabell, förvarningen, brand, brandkår, strömavbrott, storm */
@@ -183,7 +184,7 @@ typedef struct {
 	/* fönsterputsaren som sitter fast i gondolen (S.gondola); ropeY NaN = inte i repet */
 	struct { char finns, crew, rigged, noted; int ph, how, f, hatchF; long jan; double t0, t1, y0, crewAt, t, ropeY; } gondola;   /* noted: bara texten */
 	/* kuppen på 5:an (S.heist): in → hold → flee → done; gänget, hjälten, borren, polisen och flyktvägen */
-	struct { char finns, police, signal, caught, tied, trainStop; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
+	struct { char finns, police, signal, caught, tied, trainStop; char heroWho[24]; int steps; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
 		long gang[8], hero, idFrom; double t0, vanX, heroT, holdT, policeAt, drill, drillOff, fleeT, stormAt, talkT; } heist;
 	/* Stadsturen (S.tour): bussen, rutten (stops, si), gruppen (members, guide) och avgången; ph: TB_* */
 	struct { char finns, honked, hurried; int ph, stops[3], nstops, si, nmem, n0, nlost, nmissed, aboard; long members[16], guide;
@@ -242,6 +243,7 @@ extern void (*sim_dygnsslut)(void);     /* anropas just före skiftet (hooks.day
 extern long sim_igarDag;
 extern Siffror sim_igar;
 int trainHere(void);
+int trainIsDone(void);
 void rollDay(void);
 /* spelarens extra händelser (EXTRA_TRIGGERS i actions.js) */
 int vipNow(void);
@@ -298,6 +300,7 @@ void setTripDefault(Person *p, int goal, const char *why);   /* leaving = goal =
 void updatePerson(Person *p, double dt);
 void arriveOnFloor(Person *p);
 void toStairs(Person *p, const char *why);
+const char *dutyWhyPublic(int kind, int f);
 int legDest(int from, int goal, Person *p);
 int liftsAvailable(void);
 int elevatorAllows(const Hissdata *d, Person *p);
@@ -332,7 +335,7 @@ int openFloors(double h, int *ut);
 int arriveByCar(Person *p, int parked);
 void leaveBuilding(Person *p);
 void backFromAssembly(Person *p);
-int fireReturn(Person *p);
+int fireReturn(Person *p, const char *why);
 void resNext(Person *p, double h, Nasta *n);
 const Plats *homeSpot(Person *p);
 int autoPlats(int autoId, int *floor, double *x);  /* bilens våning och x, 0 om den är borta */
@@ -371,7 +374,6 @@ void chiefTick(double dt);
 /* ---------- hissar.c ---------- */
 void makeElevator(Hiss *e, int i);
 void updateElevator(Hiss *e, double dt);
-void releaseCalls(Hiss *e);
 int posOf(Hiss *e, int f);
 
 const char *last_text(Person *p);   /* lastens namn (bara texterna) */
@@ -389,8 +391,8 @@ int moveTo(Hiss *e, int target, double vmax, double dt);
 double vmaxOfPublic(Hiss *e);
 void liftStep(Hiss *e, double dt);
 void bounceBoarders(Hiss *e);
-void exitOne(Hiss *e, Person *p, int pf);
-void exitAll(Hiss *e, int f);
+void exitOne(Hiss *e, Person *p, int pf, const char *why);
+void exitAll(Hiss *e, int f, const char *why);
 double shaftCX(int i);
 
 /* ---------- styrning.c ---------- */
@@ -407,7 +409,11 @@ int allowedPos(Hiss *e, int g);
 int allowedDest(Hiss *e, Person *p);
 int benched(Hiss *e);
 int outReason(Hiss *e);
+const char *outText(int r);                         /* orsaken i text ("gick sönder" …) */
+const char *outTextMode(int m);
+void releaseCallsWhy(Hiss *e, const char *why);
 int operational(Hiss *e);
+double personCostPublic(Hiss *e, Person *p);
 int servesNow(Hiss *e, Person *p);
 int outLong(Hiss *e);
 int costBased(void);
@@ -468,7 +474,14 @@ int unlockedFloor(void);
 long visning_lineN(void);
 const Text *visning_line(void);
 long visning_host(void);
+long visning_guest(void);
+void visning_tell(long hero, Text t);   /* guiden är hjälten i kuppen: repliken byts (tell i heist.js) */
 int visning_stop(void);
+int visning_prick(int i);
+int visning_nstopp(void);
+int visning_ringer(long id);
+enum { VF_FOLJ = 1, VF_STYR = 2, VF_FRAMKALLA = 4, VF_LANKAR = 8, VF_HANDELSER = 16, VF_SKYLT = 32 };
+int visning_fokus(void);
 int visning_fas(void);
 const char *visning_stopTitle(void);
 const char *guideName(void);

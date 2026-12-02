@@ -61,12 +61,19 @@ void act_slumpen(int v)
 		if (v) memcpy(&S.warn, &W, sizeof(W));
 		else if (harW && wc != SAKNAS) S.elevators[wc].creak = 0;
 	}
+	{
+		static const char *const NAMN[4] = { "Av", "Lugnt", "Normalt", "Kaos" };
+		if (!v) logg(LOGG_SYS, -1, -1, "Slumpen: {0}{1}", NAMN[v], " \320 inga fler incidenter av sig sj\212lva i dag");
+		else if (S.nincPlan == 1) logg(LOGG_SYS, -1, -1, "Slumpen: {0}{1}", NAMN[v], " \320 en incident kvar i dagens tidtabell");
+		else logg(LOGG_SYS, -1, -1, "Slumpen: {0}{1}", NAMN[v], T_in(Tx(" \320 {0} incidenter kvar i dagens tidtabell", taltext(S.nincPlan))));
+	}
 }
 void act_chef(int on)
 {
 	int i;
 	if (S.chiefOn == !!on) return;
 	S.chiefOn = (char)!!on;
+	logg(LOGG_CHIEF, -1, -1, on ? "{0} g\214r tillbaka till kontrollbordet \320 huset sk\232ter sig sj\212lvt" : "{0} g\214r p\214 rast \320 alla beslut v\212ntar p\214 dig", chef_namn(hour()));
 	for (i = 0; i < S.npeople; i++) { Person *p = S.people[i]; if (p->crewId >= 0 && p->state == P_OFFICE && p->role == ROLL_DRIFTCHEF) p->timer = 0; }
 }
 void act_tillbaka(const char *nyckel) { chef_tillbaka(nyckel); }
@@ -244,7 +251,7 @@ int act_framkalla(int typ)
 	case INC_FIRE: if (S.fire.finns) return 0; startFire(-1); return 1;
 	case INC_POWER: if (!S.power) return 0; startOutage(); return 1;
 	case INC_FAULT: return triggerFault(0);
-	case INC_STORM: if (!startStorm()) return 0; incidentStarted(); return 1;
+	case INC_STORM: if (!startStorm()) return 0; incidentStarted(-1); return 1;
 	case INC_HEAT: return triggerHeat(0);
 	case INC_CABLE: return triggerCable(0);
 	case INC_PANO: return triggerPano();

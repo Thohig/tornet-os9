@@ -23,8 +23,18 @@ void rita_liv(Rityta *yta, double anim, double dt, int follow_hiss, long follow_
 extern long rita_synlig;
 extern int rita_brickor;   /* namnbrickor på alla (tangenten T) */   /* bredden av bilden som syns i fönstret (bubblor och banderoller håller sig inom den) */
 
-/* vad som finns i punkten (wx, wy) i världen: 1 = en hiss (*hiss), 2 = en person (*person), 3 = en våning (*vaning), 0 = inget */
+/* vad som finns i punkten (wx, wy) i världen: 2 = en person (*person), 1 = en hiss (*hiss), 4 = en våningskorridor
+ * (*vaning), 3 = en våning (*vaning), 0 = inget */
 int rita_traff(double wx, double wy, int *hiss, long *person, int *vaning);
+/* musen över bilden (S.hover och S.hoverDoor i input.js), satt av main.c varje bildruta: personen (-1 = ingen) och
+ * korridoren (-1 = ingen); rita_sparad = personen som spåras (S.sel) */
+extern long rita_hover_person, rita_sparad;
+extern int rita_hover_dorr;
+/* porträttet i panelen: personens figur framifrån med kontur (färger, -1 = genomskinligt) */
+#define PORTRATT_B 12
+#define PORTRATT_H 24
+struct Person;
+void rita_portratt(struct Person *p, long ut[PORTRATT_H][PORTRATT_B]);
 
 /* var kameran ska titta (världens y) för det som följs; 0 om det inte finns längre */
 int folj_y(int hiss, long person, int vaning, double *y);

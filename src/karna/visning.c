@@ -36,7 +36,7 @@ enum { U_COME, U_OPEN };
 typedef struct { int finns, kind, f, hold, at, car; char k[24], title[32]; } Omvag;
 static struct
 {
-	int finns, ph, si, now, sub, kickiSaid, paused, nlog, nseen, nseenStops;
+	int finns, ph, si, now, sub, kickiSaid, paused, nlog, nseen, nseenStops, settMask;   /* settMask: stoppen som visats (seenStops) */
 	long host, guest, kicki;
 	double t0, goT, stay, callAt, callUntil;
 	struct { int finns, f, ph; long by; char who[24]; } unlock;
@@ -52,7 +52,21 @@ int touringNow(void) { return V.finns && (V.ph == VP_GO || V.ph == VP_AT); }
 long visning_lineN(void) { return V.lineN; }
 const Text *visning_line(void) { return V.lineN ? &V.line : 0; }
 long visning_host(void) { return V.finns ? V.host : -1; }
+long visning_guest(void) { return V.finns ? V.guest : -1; }
+void visning_tell(long hero, Text t) { if (V.finns && V.host == hero) { V.line = t; V.lineN++; } }
 int visning_stop(void) { return V.finns ? V.si : -1; }
+/* prickarna i panelen (tour-dots i intro.js): 2 = stoppet har visats, 1 = här nu, 0 = kvar */
+int visning_prick(int i) { return !V.finns ? 0 : (V.settMask >> i & 1) ? 2 : i == V.si && !V.detour.finns ? 1 : 0; }
+int visning_ringer(long id) { return V.finns && V.host == id && V.ph == VP_CALL && S.t < V.callUntil; }   /* (guiden ringer efter en vikarie) */
+int visning_nstopp(void) { return 6; }   /* (NSTOPS) */
+/* panelens block som lyfts fram vid stoppet (focus och spot i STOPS): VF_* */
+int visning_fokus(void)
+{
+	static const int F[6] = { VF_FOLJ, VF_SKYLT, 0, VF_STYR, VF_FRAMKALLA, VF_FRAMKALLA | VF_STYR | VF_LANKAR };
+	if (!V.finns || V.ph != VP_AT) return 0;
+	if (V.detour.finns) return VF_HANDELSER | VF_FOLJ;
+	return V.si >= 0 && V.si < 6 ? F[V.si] : 0;
+}
 void visningReset(void) { V.finns = 0; }
 
 /* ---------- guiderna ---------- */
@@ -152,6 +166,7 @@ static const char *startUnlock(int f)
 	k->keys = f; V.unlock.by = k->id; strncpy(V.unlock.who, k->name, 23); V.unlock.who[23] = 0;
 	if (k->state == P_OFFICE) k->timer = 0;
 	pev(k, "Ska l\214sa upp {0} \214t rundvisningen", placeName(f));
+	logg(LOGG_PERSON, -1, k->id, "{0} ({1}) l\214ser upp {2} \214t rundvisningen", k->name, called ? "jourvaktm\212stare" : roll_namn[k->role], placeName(f));
 	if (called) return T_in(Tx("{0} har st\212ngt nu \320 jag ringer jourvaktm\212staren, som har nycklarna.", Place(f)));
 	return T_in(Tx("{0} har st\212ngt nu \320 jag ringer {1}, som har nycklarna.", Place(f), k->name));
 }
@@ -436,6 +451,7 @@ int orderVisning(int now)
 	notis(NOTIS_INFO, Tx("Rundvisning best\212lld"), Tx("{0} visar runt. {1}", personal[c].namn,
 		startable(h, 0) ? "Hon ringer efter en vikarie till disken och b\232rjar sedan." : h < personal[c].from ? T_in(Tx("Hon b\232rjar n\212r hon kommer till disken kl {0}.", taltext((long)floor(personal[c].from))))
 		: "Hon b\232rjar s\214 fort hon sitter i receptionen."), V_LOBBY, -1);
+	logg(LOGG_SYS, -1, -1, "En rundvisning \212r best\212lld hos {0} i receptionen", personal[c].namn);
 	return 1;
 }
 void nextVisning(void) { if (V.finns && V.ph == VP_AT) V.stay = 0; }
@@ -463,7 +479,7 @@ static Person *spawnGuest(void)
 	g->walkPhase = 1; g->speedMul = 1; g->depth = -2; g->patience = 30; g->kg = 75; g->fit = 0; g->space = 9; g->polite = 1;
 	g->guest = 1; g->touring = 1; g->title = "G\212st p\214 rundvisning (du)";
 	folk_add(g);
-	setTrip(g, V_LOBBY, 0, 0);
+	{ Text t = Tx("Rundvisning med {0}", guideName()); setTrip(g, V_LOBBY, T_str(&t), 0); }
 	pev(g, "Kliver in i entr\216n \341 ska g\214 p\214 rundvisning med {0}", guideName());
 	return g;
 }
@@ -487,7 +503,7 @@ static void toStop(const char *say)
 		if (p->state != P_OFFICE) continue;
 		p->x = p->spot ? p->spot->x : p->x;
 		releaseSpot(p);
-		setTrip(p, f, 0, 0);
+		{ char w[64]; snprintf(w, sizeof(w), "Rundvisning: %s", V.detour.finns ? detourTitle(&V.detour) : STOP_TITLE[V.si]); setTrip(p, f, w, 0); }
 	}
 	if (say && say[0]) line(Tx("{0}", say));
 }
@@ -504,6 +520,14 @@ static void arrived(void)
 		s = talkS(&V.line, 0);
 		V.stay = s > DETOUR_MIN ? s : DETOUR_MIN;
 		if (V.nlog < DETOURS) snprintf(V.log[V.nlog++], sizeof(V.log[0]), "%s", detourTitle(d));
+		{
+			char gem[40];
+			int k;
+			const char *t = detourTitle(d);
+			for (k = 0; t[k] && k < 39; k++) { unsigned char c = (unsigned char)t[k]; gem[k] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c == 0x81 ? 0x8C : c == 0x80 ? 0x8A : c == 0x85 ? 0x9A : c); }
+			gem[k] = 0;
+			logg(LOGG_PERSON, -1, V.host, "Rundvisningen: {0} visar {1}", guideName(), gem);
+		}
 		return;
 	}
 	{
@@ -511,8 +535,9 @@ static void arrived(void)
 		const char *txt = stopText(V.si);
 		if (u && V.unlock.by != V.host) line(Tx("{0}{1}", T_in(Tx("Tack, {0}, f\232r att du l\214ste upp! ", V.unlock.who)), txt));
 		else line(Tx("{0}", txt));
-		V.nseenStops++;
+		V.nseenStops++; V.settMask |= 1 << V.si;
 		V.stay = talkS(&V.line, V.si == 1);   /* (driftcentralens text har regissörens 🎬 i JS) */
+		logg(LOGG_PERSON, -1, V.host, "Rundvisningen: {0} ({1})", STOP_TITLE[V.si], vaning_et(stopF(V.si)));
 	}
 }
 static int nextStop(int from) { int i = from; while (i < NSTOPS - 1 && stopF(i) < 0) i++; return i; }
@@ -525,7 +550,7 @@ static void finish(const char *how)
 	if (g)
 	{
 		g->touring = 0;
-		if (g->state == P_OFFICE && !g->evac) { releaseSpot(g); setTrip(g, g->exitFloor, 0, 1); }
+		if (g->state == P_OFFICE && !g->evac) { releaseSpot(g); setTrip(g, g->exitFloor, "Tackar f\232r rundvisningen och g\214r", 1); }
 	}
 	if (b) { b->touring = 0; if (b->timer > 1) b->timer = 1; }
 	if (V.nseenStops)
@@ -573,6 +598,7 @@ void visningTick(double dt)
 		if (V.sub)
 		{
 			speak_v(b, "Hej, {0} p\214 Tornet \320 kan ni skicka en vikarie till disken?", b->name);
+			logg(LOGG_PERSON, -1, b->id, "{0} ringer Kontorsservice: {1} ska sk\232ta receptionen under rundvisningen", b->name, "Kicki");
 			V.line = Tx("Hej! Jag ringer bara efter en vikarie till disken \320 sedan g\214r vi."); V.lineN++;
 		}
 		else
@@ -657,7 +683,7 @@ void visningTick(double dt)
 		for (i = 0; i < n; i++)
 		{
 			Person *p = gr[i];
-			if (p->state == P_OFFICE && !there(p, f) && !p->evac && !inFireZone(f)) { releaseSpot(p); setTrip(p, f, 0, 0); }
+			if (p->state == P_OFFICE && !there(p, f) && !p->evac && !inFireZone(f)) { char w[64]; snprintf(w, sizeof(w), "Rundvisning: %s", d->finns ? detourTitle(d) : STOP_TITLE[V.si]); releaseSpot(p); setTrip(p, f, w, 0); }
 		}
 		if (!d->finns && !V.unlock.finns && closedStop(f, h)) line(Tx("{0}", startUnlock(f)));
 		if (V.unlock.finns && !d->finns && V.unlock.f == f && V.unlock.ph != U_OPEN)

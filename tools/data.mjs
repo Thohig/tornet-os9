@@ -34,7 +34,7 @@ function enumOf(name, prefix, values) {
   h.push(`/* ${name} */`, `enum { ${prefix}_INGEN = 0, ${list.map((v, i) => `${prefix}_${cid(v)} = ${i + 1}`).join(', ')} };`);
   h.push(`extern const char *const ${prefix.toLowerCase()}_namn[${list.length + 1}];`, '');
   c.push(`const char *const ${prefix.toLowerCase()}_namn[${list.length + 1}] = { "", ${list.map(cstr).join(', ')} };`);
-  return v => (v === undefined || v === null ? `${prefix}_INGEN` : `${prefix}_${cid(v)}`);
+  return Object.assign(v => (v === undefined || v === null ? `${prefix}_INGEN` : `${prefix}_${cid(v)}`), { list });
 }
 
 // ---------- Konstanter ----------
@@ -69,12 +69,12 @@ if (tempos[0][0] !== 'lang') throw new Error('TEMPO_LANG ska vara först');
 const tags = [...new Set(C.FL.flatMap(f => f.tags))];
 h.push('/* våningarnas taggar som bitar */', tags.map((t, i) => `#define TAG_${cid(t)} 0x${(1 << i).toString(16)}UL`).join('\n'), '');
 const tema = enumOf('våningens tema', 'TEMA', C.FL.map(f => f.theme));
-h.push('typedef struct { const char *etikett; const char *namn; const char *kort; int tema; unsigned long tags; double oppnar, stanger; char lit, open; int variant; } Vaningsdata;');
+h.push('typedef struct { const char *etikett; const char *namn; const char *kort; const char *besok; int tema; unsigned long tags; double oppnar, stanger; char lit, open; int variant; } Vaningsdata;');
 h.push('extern const Vaningsdata vaningsdata[V_FLOORS];', '');
 c.push('const Vaningsdata vaningsdata[V_FLOORS] = {');
 for (const f of C.FL) {
   const mask = f.tags.reduce((m, t) => m | (1 << tags.indexOf(t)), 0);
-  c.push(`\t{ ${cstr(f.label)}, ${cstr(f.name)}, ${cstr(f.short ?? f.name)}, ${tema(f.theme)}, 0x${mask.toString(16)}UL, ${f.hours ? num(f.hours[0]) : '-1.0'}, ${f.hours ? num(f.hours[1]) : '-1.0'}, ${bool(f.lit)}, ${bool(f.open)}, ${f.variant ?? -1} },`);
+  c.push(`\t{ ${cstr(f.label)}, ${cstr(f.name)}, ${cstr(f.short ?? f.name)}, ${f.visit ? cstr(f.visit) : '0'}, ${tema(f.theme)}, 0x${mask.toString(16)}UL, ${f.hours ? num(f.hours[0]) : '-1.0'}, ${f.hours ? num(f.hours[1]) : '-1.0'}, ${bool(f.lit)}, ${bool(f.open)}, ${f.variant ?? -1} },`);
 }
 c.push('};', '');
 
@@ -191,6 +191,42 @@ h.push(`#define BOENDETYPER ${typer.length}`, 'typedef struct { const char *typ;
 c.push('const Boendetyp boendetyper[BOENDETYPER] = {');
 for (const [typ, ids] of typer) c.push(`\t{ "${typ}", { ${[...ids.map(i => bohag.findIndex(([k]) => k === i)), -1].join(', ')} } },`);
 c.push('};', '');
+
+// ---------- Repliker i bilden: personalens (CREW lines) och småpratet från rummen (GAGS i pixfolk.js) ----------
+// (småpratets listor står i gränssnittet, pixfolk.js, och läses ur källtexten: modulen går inte att importera i Node)
+const rader = (rows, max) => `{ ${[...rows.slice(0, max - 1).map(cstr), '0'].join(', ')} }`;
+h.push('/* personalens repliker (CREW lines): [personal][0 = på posten, 1 = på rasten], 0 sist */', '#define PERSONAL_RADER 8',
+  'extern const char *const personal_rader[PERSONAL][2][PERSONAL_RADER];', '');
+c.push('const char *const personal_rader[PERSONAL][2][PERSONAL_RADER] = {');
+for (const w of C.CREW) c.push(`\t{ ${rader(w.lines?.post ?? [], 8)}, ${rader(w.lines?.break ?? [], 8)} },`);
+c.push('};', '');
+{
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(join(tornet, 'src/pixfolk.js'), 'utf8');
+  const block = name => {
+    const i = src.indexOf(`const ${name} = `);
+    if (i < 0) throw new Error(`${name} saknas i pixfolk.js`);
+    let j = src.indexOf('=', i) + 1, d = 0, k = j;
+    for (; k < src.length; k++) { const ch = src[k]; if (ch === '{' || ch === '[') d++; else if (ch === '}' || ch === ']') { d--; if (!d) break; } }
+    return new Function(`return ${src.slice(j, k + 1)}`)();
+  };
+  const GAGS = block('GAGS'), ROLE = block('ROLE_GAGS'), DUTY = block('DUTY_GAGS'), STUCK = block('STUCK_GAGS');
+  const temor = ['', ...tema.list], ROLL_NAMN = ['', ...roll.list];
+  h.push(`#define TEMA_ANTAL ${temor.length}`, `#define ROLL_ANTAL ${ROLL_NAMN.length}`);
+  h.push('/* småpratet från rummen (GAGS i pixfolk.js): per tema (TEMA_*), kontorets vanliga, per roll (ROLL_*), vaktmästaren på',
+    ' * uppdrag (DUTY_*: 0 = inget, 1 läckan, 2 rulltrappan, 3 hunden, 4 gondolen) och fönsterputsaren som sitter fast; 0 sist */',
+    '#define GAG_RADER 8', 'extern const char *const gag_tema[TEMA_ANTAL][GAG_RADER];', 'extern const char *const gag_vanlig[GAG_RADER];',
+    'extern const char *const gag_roll[ROLL_ANTAL][GAG_RADER];', 'extern const char *const gag_uppdrag[5][GAG_RADER];', 'extern const char *const gag_fast[GAG_RADER];',
+    'extern const char gag_roll_har[ROLL_ANTAL];   /* rollen har en lista (även tom) – annars kontorets */', '');
+  c.push('const char *const gag_tema[TEMA_ANTAL][GAG_RADER] = {');
+  for (const th of temor) c.push(`\t${rader((th && GAGS[th]) || [], 8)},   /* ${th || '-'} */`);
+  c.push('};', `const char *const gag_vanlig[GAG_RADER] = ${rader(GAGS._, 8)};`);
+  c.push('const char *const gag_roll[ROLL_ANTAL][GAG_RADER] = {');
+  for (const r of ROLL_NAMN) c.push(`\t${rader((r && ROLE[r]) || [], 8)},   /* ${r || '-'} */`);
+  c.push('};', `const char gag_roll_har[ROLL_ANTAL] = { ${ROLL_NAMN.map(r => (r in ROLE ? 1 : 0)).join(', ')} };`);
+  c.push(`const char *const gag_uppdrag[5][GAG_RADER] = { ${rader([], 8)}, ${rader(DUTY.leak, 8)}, ${rader([], 8)}, ${rader(DUTY.dog, 8)}, ${rader(DUTY.gondola, 8)} };`);
+  c.push(`const char *const gag_fast[GAG_RADER] = ${rader(STUCK, 8)};`, '');
+}
 
 h.push('#endif', '');
 writeFileSync(new URL('../src/karna/data.h', import.meta.url), h.join('\n'));

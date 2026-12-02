@@ -13,7 +13,7 @@
 #define SVC_MAX 2
 #define WARM_AT 0.8
 
-static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief; } C;
+static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief, heistWait, heistPlan, heistSignal; char seenBroken[HISSAR], seenMedic, seenCall; } C;
 
 int crewAlarm(void);
 void startFan(Hiss *e);
@@ -179,6 +179,61 @@ static void strategyTick(double dt)
 	}
 }
 
+/* kuppen: polisens insatsledare (INSATS i chief.js) – vänta ut dem (strömmen klipps inte), gå in via garaget */
+int heistChoice(int vad);
+static void heistChiefTick(void)
+{
+	static const char *const INSATS = "Insatsledaren";
+	if (!chef_fri("heist")) return;
+	if (!C.heistWait)
+	{
+		C.heistWait = 1;
+		heistChoice(KH_WAIT); heistChoice(KH_GARAGE);
+		beslut_av(INSATS, "heist", INC_HEIST, -1, Tx("Vi v\212ntar ut dem \320 str\232mmen stannar p\214"), Tx("klipper vi str\232mmen sl\212pper valvets magnetl\214s, och det \212r precis vad de vill"), Tx("Ingen klipper str\232mmen!"));
+	}
+	else if (!C.heistPlan && S.t - S.heist.policeAt > 12)
+	{
+		C.heistPlan = 1;
+		beslut_av(INSATS, "heist", INC_HEIST, -1, Tx("Insatsstyrkan g\214r in via garaget"), Tx("sk\214pbilen st\214r vid lastkajen \320 utan den kommer de ingenstans"), Tx("Vi tar dem vid lastkajen."));
+	}
+	else if (S.heist.signal && !C.heistSignal)
+	{
+		Person *h = personById(S.heist.hero);
+		C.heistSignal = 1;
+		beslut_av(INSATS, "heist", INC_HEIST, -1, Tx("Ljussignal fr\214n taket \320 vi g\214r in tidigare"), Tx("{0} vet var de \212r", h ? h->name : "n\214gon"), Tx("Vi har kontakt \320 snart g\214r vi in!"));
+	}
+}
+
+/* det chefen ser på skärmarna och berättar (watchTick, inga beslut) */
+int ambulans_regi(int *f, const char **namn);
+static void watchTick(void)
+{
+	int k, f;
+	const char *namn;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		int broken = e->mode == M_BROKEN || e->mode == M_SNAPPED;
+		char nyckel[12];
+		sprintf(nyckel, "b%d", k);
+		if (broken && !C.seenBroken[k])
+		{
+			C.seenBroken[k] = 1;
+			if (e->mode == M_SNAPPED) beslut_info(nyckel, -1, k, Tx("Linbrott i {0}!", e->name), Tx("f\214ngapparaten h\214ller \320 teknikern larmas f\232r utrymning genom takluckan"), Tx("Linbrott i {0}!", e->name));
+			else if (e->hasFault && e->fault.trapped) beslut_info(nyckel, -1, k, Tx("{0} st\214r mellan tv\214 v\214ningar", e->name), Tx("{0} sitter fast \320 teknikern g\214r f\232re allt annat", taltext(e->npass)), Tx("{0} st\214r mellan tv\214 v\214ningar", e->name));
+			else beslut_info(nyckel, -1, k, Tx("{0} \212r trasig", e->name), Tx("teknikern \212r larmad \320 trafiken tar de andra hissarna"), Tx("{0} \212r trasig", e->name));
+		}
+		else if (!broken && C.seenBroken[k]) C.seenBroken[k] = 0;
+	}
+	if (ambulans_regi(&f, &namn))
+	{
+		if (!C.seenMedic) { C.seenMedic = 1; beslut_info("medic", -1, -1, Tx("Ambulansen f\214r f\232rtur"), Tx("{0} har svimmat p\214 {1} \320 en hiss reserveras \214t b\214ren", namn, vaning_et(f)), Tx("Ambulansen f\214r f\232rtur")); }
+	}
+	else C.seenMedic = 0;
+	if (S.techCall.finns && !C.seenCall) { C.seenCall = 1; beslut_info("call", -1, -1, Tx("Hissjouren skickar en extra tekniker"), Tx("{0} trasiga hissar st\214r i k\232", taltext(S.techCall.n)), Tx("Hissjouren skickar en extra tekniker")); }
+	if (!S.techCall.finns) C.seenCall = 0;
+}
+
 void chiefTick(double dt)
 {
 	int a = crewAlarm();
@@ -194,8 +249,9 @@ void chiefTick(double dt)
 		for (k = 0; k < HISSAR; k++) if (!S.elevators[k].hot && !S.elevators[k].fan) { sprintf(nyckel, "heat%d", k); beslut_slut(nyckel); }
 	}
 	panoChiefDone();
-	/* kuppen: polisens insatsledare bestämmer (standardvalen: vänta och gå in via garaget) och chefen sitter bunden;
+	/* kuppen: polisens insatsledare bestämmer (heistChiefTick: vänta ut dem och gå in via garaget) och chefen sitter bunden;
 	 * på rast tar chefen inga beslut – registrets beslut rensas ändå när incidenten är över */
+	if (S.heist.finns && S.heist.police && S.heist.ph != KU_DONE) heistChiefTick();
 	if (heistTied() || !S.chiefOn) { gondolaChiefTick(0); dogChiefTick(0); leakChiefTick(0); crashChiefTick(0); tunnelChiefTick(0); panicChiefTick(0); partyChiefTick(0); rulltrappaChiefTick(0); return; }
 	stormChief();
 	fireTick_();
@@ -213,4 +269,5 @@ void chiefTick(double dt)
 	panicChiefTick(1);
 	partyChiefTick(1);
 	rulltrappaChiefTick(1);
+	watchTick();
 }

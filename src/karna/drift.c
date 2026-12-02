@@ -90,6 +90,9 @@ void maybeStumble(Hiss *e, Person *p)
 		e->stumbleNoted = S.t;
 		logg(LOGG_ALERT, e->id, p->id, "{0} snubblade p\214 tr\232skeln i {1} (niv\214fel {2} cm, slitage {3} %)", pnamn(p), e->name, taltext(cm), taltext(jsround(e->wear * 100)));
 		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 30, "OJ!", 0xffe14d, 1.2, 0);
+		notis(NOTIS_INFO, Tx("Snubbel i hiss {0}", e->name), Tx("{0} snubblade p\214 tr\232skeln p\214 {1}: korgen stod {2} cm {3}. Linorna i {4} \212r slitna ({5} %) och t\232jer sig n\212r folk kliver p\214 och av.",
+			p->name, vaning_et(e->floor), taltext(cm), e->level < 0 ? "f\232r l\214gt" : "f\232r h\232gt", e->name, taltext(jsround(e->wear * 100))), e->floor, e->id);
+		notis_knapp(NA_SERVICE, e->id);
 	}
 }
 
@@ -113,7 +116,7 @@ void breakDown(Hiss *e, int what)
 	bounceBoarders(e);
 	{
 		int n = e->npass;
-		if (n) exitAll(e, e->floor);
+		if (n) { Text t = Tx("Hiss {0} gick s\232nder ({1})", e->name, FEL_TEXT[what]); exitAll(e, e->floor, T_str(&t)); }
 		e->ncarCalls = 0;
 		S.stats.faults++;
 		logg(LOGG_ALERT, e->id, -1, "{0} gick s\232nder p\214 {1}: {2}{3}", e->name, vaning_et(e->floor), FEL_TEXT[what], n ? T_in(Tx(" \320 {0} passagerare kliver ut", taltext(n))) : "");
@@ -207,7 +210,7 @@ void snapCable(Hiss *e)
 	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "PANG!", 0xff2d55, 1.6, 0);
 	rerouteStranded();
 	rebuildPicks();
-	incidentStarted();
+	incidentStarted(-1);
 	foremanFor(e, S.t + 25);
 }
 
@@ -339,7 +342,7 @@ static void evacStep(Hiss *e, Person *t)
 	if (p)
 	{
 		if (p->role == ROLL_HISSTEKNIKER) { p->offDuty = 1; p->job = SAKNAS; p->goal = p->exitFloor; p->leaving = 1; }
-		exitOne(e, p, e->snap.exitF);
+		{ Text t = Tx("Ute ur hiss {0} genom takluckan", e->name); exitOne(e, p, e->snap.exitF, T_str(&t)); }
 		e->snap.out++; e->snap.nextOut = S.t + e->snap.climb;
 		pev(p, "Kl\212ttrade ut genom takluckan och uppf\232r stegen till {0} \320 efter {1} s", vaning_et(e->snap.exitF), taltext(jsround(S.t - e->snap.t0)));
 	}
@@ -620,11 +623,13 @@ static void callExtra(Person *t, Hiss **queued, int n)
 			k += snprintf(names + k, sizeof(names) - k, "%s%s", i ? ", " : "", queued[i]->name);
 			if (k >= (int)sizeof(names)) k = sizeof(names) - 1;
 		}
+		S.techCall.trapped = stuck ? stuck->id : -1;
 		what = stuck ? T_in(Tx("folk sitter fast i {0}", stuck->name)) : T_in(Tx("{0} trasiga hissar st\214r i k\232 ({1})", taltext(n), names));
 		pev(t, "Ringer hissjouren: {0} \320 ber om en extra tekniker", what);
 		logg(LOGG_ALERT, -1, t->id, "{0} ringer hissjouren \320 {1}, en extra tekniker skickas", pnamn(t), what);
 		notis(NOTIS_INFO, Tx("Teknikern ringer in en kollega"), Tx("{0} lagar {1}, men {2}. Hen ringer hissjouren, som skickar en extra tekniker. Kollegan tar de k\232ade hissarna och \214ker hem n\212r k\232n \212r tom.",
 			t->name, S.elevators[t->job].name, stuck ? T_in(Tx("folk sitter fast i {0} och kan inte v\212nta", stuck->name)) : T_in(Tx("{0} trasiga hissar till st\214r i k\232 ({1})", taltext(n), names))), -1, -1);
+		notis_knapp(NA_PERSON, t->id);
 	}
 }
 
@@ -850,7 +855,7 @@ static void crankTick(Hiss *e, double dt)
 	{
 		int n = e->npass;
 		double down = S.t - e->fault.t0;
-		exitAll(e, e->floor);
+		exitAll(e, e->floor, "Utsl\212ppt ur hissen f\232r hand");
 		e->fault.trapped = 0;
 		logg(LOGG_ALERT, e->id, -1, "{0} nedvevad till {1} \320 {2} ute", e->name, vaning_et(e->floor), taltext(n));
 		if (e->fault.crank.fire)
@@ -890,7 +895,7 @@ int startStorm(void)
 /* spelaren: blixten slår ner – pågår en storm direkt, annars drar ett oväder in och slår ner strax */
 int strikeNow(void)
 {
-	if (!S.storm.finns) { if (!startStorm()) return 0; incidentStarted(); S.storm.strikeAt = S.t + 4; }
+	if (!S.storm.finns) { if (!startStorm()) return 0; incidentStarted(-1); S.storm.strikeAt = S.t + 4; }
 	else if (!DEF(S.storm.struck)) S.storm.strikeAt = S.t + 0.5;
 	else return 0;
 	logg(LOGG_ALERT, -1, -1, "\201skan mullrar \320 blixten \212r p\214 v\212g");

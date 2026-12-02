@@ -103,7 +103,7 @@ int startLeakAt(int f)
 	}
 	logg(LOGG_ALERT, -1, -1, "Ett vattenr\232r har spruckit p\214 {0}{1} \320 vattnet rinner ned\214t", vaning_et(S.leak.src), "");
 	fx(380, 0, "PLASK!", 0x3f7cff, 1.6, 0);
-	incidentStarted();
+	incidentStarted(S.leak.src);
 	noteCars();
 	return 1;
 }

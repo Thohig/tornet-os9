@@ -81,7 +81,7 @@ extern const Tempo tempon[TEMPON];
 enum { TEMA_INGEN = 0, TEMA_STATION = 1, TEMA_GARAGE = 2, TEMA_DOCK = 3, TEMA_LOBBY = 4, TEMA_DENTIST = 5, TEMA_GAME = 6, TEMA_AD = 7, TEMA_LAW = 8, TEMA_BANK = 9, TEMA_SKY = 10, TEMA_RADIO = 11, TEMA_AEROBIC = 12, TEMA_SERVER = 13, TEMA_SPA = 14, TEMA_LAB = 15, TEMA_APARTMENTS = 16, TEMA_ROOF = 17 };
 extern const char *const tema_namn[18];
 
-typedef struct { const char *etikett; const char *namn; const char *kort; int tema; unsigned long tags; double oppnar, stanger; char lit, open; int variant; } Vaningsdata;
+typedef struct { const char *etikett; const char *namn; const char *kort; const char *besok; int tema; unsigned long tags; double oppnar, stanger; char lit, open; int variant; } Vaningsdata;
 extern const Vaningsdata vaningsdata[V_FLOORS];
 
 /* hissgrupp */
@@ -175,5 +175,21 @@ extern const Bohag bohag[BOHAG_ANTAL];
 #define BOENDETYPER 6
 typedef struct { const char *typ; int mobler[6]; } Boendetyp;
 extern const Boendetyp boendetyper[BOENDETYPER];
+
+/* personalens repliker (CREW lines): [personal][0 = på posten, 1 = på rasten], 0 sist */
+#define PERSONAL_RADER 8
+extern const char *const personal_rader[PERSONAL][2][PERSONAL_RADER];
+
+#define TEMA_ANTAL 18
+#define ROLL_ANTAL 23
+/* småpratet från rummen (GAGS i pixfolk.js): per tema (TEMA_*), kontorets vanliga, per roll (ROLL_*), vaktmästaren på
+ * uppdrag (DUTY_*: 0 = inget, 1 läckan, 2 rulltrappan, 3 hunden, 4 gondolen) och fönsterputsaren som sitter fast; 0 sist */
+#define GAG_RADER 8
+extern const char *const gag_tema[TEMA_ANTAL][GAG_RADER];
+extern const char *const gag_vanlig[GAG_RADER];
+extern const char *const gag_roll[ROLL_ANTAL][GAG_RADER];
+extern const char *const gag_uppdrag[5][GAG_RADER];
+extern const char *const gag_fast[GAG_RADER];
+extern const char gag_roll_har[ROLL_ANTAL];   /* rollen har en lista (även tom) – annars kontorets */
 
 #endif
