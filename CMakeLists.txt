@@ -24,6 +24,7 @@ add_application(Tornet
     src/rita_tak.c
     src/rita_inc.c
     src/rita_text.c
+    src/regi.c
     ${KARNA}
     src/mac/tornet.r
     CREATOR "TrnT"

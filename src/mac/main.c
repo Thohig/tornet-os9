@@ -40,6 +40,7 @@
 #include "karna/karna.h"
 #include "panel.h"
 #include "../kort.h"
+#include "../regi.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -63,6 +64,8 @@ static int ljus = -1;      /* nattsteget som bakgrunden ritades för */
 static int folj_hiss = -1, folj_vaning = -1;
 static long folj_person = -1;
 static int minut = -1;
+static int regi_aktiv = 1;   /* regissören har kameran (VIEW.auto) */
+static double regi_fri;      /* verkliga sekunder sedan spelaren tog kameran */
 
 /* bildfrekvensen (loggas en gång i minuten) */
 static long bilder, steg;
@@ -229,11 +232,19 @@ static void rulla_till(short y)
 
 /* manuell rullning: kameran slutar följa */
 static void sluta_folja(void) { folj_hiss = -1; folj_person = -1; folj_vaning = -1; minut = -1; }
+/* spelaren tar kameran: regissören pausar (tar den igen när spelaren släpper den, regi_tillbaka) */
+static void manuellt(void) { sluta_folja(); regi_aktiv = 0; regi_fri = 0; }
+static void byt_regi(void)
+{
+	regi_pa = !regi_pa;
+	regi_aktiv = regi_pa; regi_fri = 0;
+	if (regi_pa) { sluta_folja(); regi_borja(); }
+}
 
 static pascal void lista_steg(ControlHandle c, short del)
 {
 	short sida = synliga_rader() - 16;
-	sluta_folja();
+	manuellt();
 	switch (del)
 	{
 	case kControlUpButtonPart: rulla_till(rulla - 8); break;
@@ -283,7 +294,8 @@ static void titel(void)
 	minut = m;
 	klockstrang(hour(), ut);
 	n = snprintf(s, sizeof(s), "Tornet \320 %s \245 %s%s", ut, paus ? "paus" : FART[fart], "");
-	if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer %s", S.elevators[folj_hiss].name);
+	if (regi_aktiv) n += snprintf(s + n, sizeof(s) - n, " \245 %s", oversatt("Regiss\232ren"));
+	else if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer %s", S.elevators[folj_hiss].name);
 	else if (folj_person >= 0)
 	{
 		int i;
@@ -317,12 +329,33 @@ static void framat(double dt)
 }
 
 /* kameran följer det man klickat på */
-static void kameran(void)
+static void kameran(double dt)
 {
 	double y;
 	short mal, nu;
-	if (folj_hiss < 0 && folj_person < 0 && folj_vaning < 0) return;
-	if (!folj_y(folj_hiss, folj_person, folj_vaning, &y)) { sluta_folja(); return; }
+	if (!regi_aktiv && regi_pa)
+	{
+		regi_fri += dt;
+		if (regi_tillbaka(regi_fri, folj_hiss >= 0 || folj_person >= 0, paus)) { sluta_folja(); regi_aktiv = 1; regi_borja(); logga("regiss\232ren tar kameran igen"); }
+	}
+	if (regi_aktiv)
+	{
+		const Tagning *t0 = regi_tagning(), *t1;
+		regi_tick(dt, paus);
+		t1 = regi_tagning();
+		if (t1 && t1 != t0) minut = -1;
+		if (!regi_y(&y)) return;
+		/* (som i director.js: kameran rör sig bara när tagningen hamnar utanför mittenbandet, eller följer en hiss) */
+		{
+			double top = (rulla + synliga_rader() * 0.3) * PX, bot = (rulla + synliga_rader() * 0.7) * PX;
+			if (!(t1 && (t1->sort == TG_HISS || regi_klipp())) && y >= top && y <= bot) return;
+		}
+	}
+	else
+	{
+		if (folj_hiss < 0 && folj_person < 0 && folj_vaning < 0) return;
+		if (!folj_y(folj_hiss, folj_person, folj_vaning, &y)) { sluta_folja(); return; }
+	}
 	mal = (short)(y / PX - synliga_rader() / 2);
 	nu = (short)(rulla + (mal - rulla) * 0.2);
 	if (nu == rulla && mal != rulla) nu += mal > rulla ? 1 : -1;
@@ -386,7 +419,7 @@ static void klick_i_bilden(Point p)
 	int hiss = -1, vaning = -1;
 	long person = -1;
 	int vad = rita_traff(wx, wy, &hiss, &person, &vaning);
-	sluta_folja();
+	manuellt();
 	if (vad == 1) folj_hiss = hiss;
 	else if (vad == 2) folj_person = person;
 	else if (vad == 3) folj_vaning = vaning;
@@ -407,14 +440,15 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_STYRLOGIK) act_styrlogik(k->arg);
 	else if (k->handling == PK_SLUMPEN) act_slumpen(k->arg);
 	else if (k->handling == PK_CHEF) act_chef(k->arg);
-	else if (k->handling == PK_VISA_HISS) { sluta_folja(); folj_hiss = k->arg; }
-	else if (k->handling == PK_VISA_VANING) { sluta_folja(); folj_vaning = k->arg; }
+	else if (k->handling == PK_VISA_HISS) { manuellt(); folj_hiss = k->arg; }
+	else if (k->handling == PK_VISA_VANING) { manuellt(); folj_vaning = k->arg; }
+	else if (k->handling == PK_REGI) byt_regi();
 	panel_t = 0;
 }
 static void panel_nu(void)
 {
 	PanelLage L;
-	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person;
+	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person; L.regi = regi_aktiv;
 	panel_rita(win, &L);
 }
 
@@ -454,7 +488,7 @@ static void klick(EventRecord *ev)
 		del = FindControl(p, win, &c);
 		if (c == lista)
 		{
-			sluta_folja();
+			manuellt();
 			if (del == kControlIndicatorPart)
 			{
 				TrackControl(c, p, NULL);
@@ -478,13 +512,14 @@ static void tangent(EventRecord *ev)
 	case ' ': if (ev->what == keyDown) { paus = !paus; minut = -1; } break;
 	case '1': case '-': if (ev->what == keyDown) byt_fart(-1); break;
 	case '2': case '+': if (ev->what == keyDown) byt_fart(1); break;
-	case 0x1B: sluta_folja(); break;                                  /* Esc */
-	case 0x1E: sluta_folja(); rulla_till(rulla - 16); break;          /* pil upp */
-	case 0x1F: sluta_folja(); rulla_till(rulla + 16); break;          /* pil ner */
-	case 0x0B: sluta_folja(); rulla_till(rulla - sida); break;        /* Page Up */
-	case 0x0C: sluta_folja(); rulla_till(rulla + sida); break;        /* Page Down */
-	case 0x01: sluta_folja(); rulla_till(0); break;                   /* Home */
-	case 0x04: sluta_folja(); rulla_till(BILD_H); break;              /* End */
+	case 'a': case 'A': if (ev->what == keyDown) byt_regi(); break;
+	case 0x1B: manuellt(); break;                                  /* Esc */
+	case 0x1E: manuellt(); rulla_till(rulla - 16); break;          /* pil upp */
+	case 0x1F: manuellt(); rulla_till(rulla + 16); break;          /* pil ner */
+	case 0x0B: manuellt(); rulla_till(rulla - sida); break;        /* Page Up */
+	case 0x0C: manuellt(); rulla_till(rulla + sida); break;        /* Page Down */
+	case 0x01: manuellt(); rulla_till(0); break;                   /* Home */
+	case 0x04: manuellt(); rulla_till(BILD_H); break;              /* End */
 	}
 }
 
@@ -554,7 +589,7 @@ int main(void)
 	anpassa_fonstret(1);
 	SetPort(win);
 	lista = NewControl(win, &win->portRect, "\p", true, 0, 0, 0, kControlScrollBarProc, 0);
-	folj_vaning = V_LOBBY;   /* (börjar vid entrén) */
+	folj_vaning = V_LOBBY;   /* (rullar dit första bildrutan; sedan klipper regissören) */   /* (bÃ¶rjar vid entrÃ©n) */
 	rulla = (short)((FLOOR_Y(V_LOBBY) - FLOOR_H / 2) / PX - synliga_rader() / 2);
 	placera_lista();
 	ShowWindow(win);
@@ -594,7 +629,7 @@ int main(void)
 			forra = nu;
 			if (!paus) { framat(dt); anim += dt * FARTER[fart]; ram_dt += dt * FARTER[fart]; }
 			if (nattsteg(hour()) != ljus) rita_bakgrunden();
-			kameran();
+			kameran(dt);
 			titel();
 			visa();
 			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; }

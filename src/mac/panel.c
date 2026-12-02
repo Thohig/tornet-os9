@@ -11,6 +11,7 @@
 #include <math.h>
 
 #include "panel.h"
+#include "../regi.h"
 #include "../karna/drift.h"
 #include "../kort.h"
 
@@ -119,6 +120,25 @@ static void block_slut(short y0)
 }
 
 /* ---------- blocken ---------- */
+/* regissören (crewNow i director.js): knappen, vem som klipper, vad som visas och vad hen tänker */
+static void regin(const PanelLage *L)
+{
+	char s[400];
+	const Tagning *t = L->regi ? regi_tagning() : 0;
+	const char *rn = oversatt("Regiss\232ren");
+	short w = bredd(rn, (int)strlen(rn)) + 10;
+	knapp(KANT + 4, w, rn, PK_REGI, 0, regi_pa);
+	if (L->regi) snprintf(s, sizeof(s), "\245 LIVE \341 %s", regi_vem());
+	else snprintf(s, sizeof(s), "%s", oversatt(regi_pa ? "Du har kameran" : "Fri kamera \320 du scrollar sj\212lv"));
+	TextFace(bold);
+	skriv(KANT + 8 + w, y + 11, s, L->regi ? 0xc81e3a : 0x404040);
+	TextFace(normal);
+	y += 17;
+	if (t) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t->why), 0x000000);
+	if (L->regi) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, regi_tanke(), 0x606060);
+	else if (regi_pa) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("S\212g till n\212r jag ska ta \232ver bilden igen (A)."), 0x606060);
+}
+
 static const char *const FART[4] = { "1/4", "1/2", "1x", "2x" };
 static void huvud(const PanelLage *L)
 {
@@ -137,6 +157,7 @@ static void huvud(const PanelLage *L)
 	for (i = 0; i < 4; i++) knapp(KANT + 42 + i * 30, 28, FART[i], PK_FART, i, !L->paus && L->fart == i);
 	knapp(PANEL_B - KANT - 34, 30, sprak_en ? "SV" : "EN", PK_SPRAK, 0, 0);
 	y += 17;
+	regin(L);
 	block_slut(y0);
 }
 
