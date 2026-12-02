@@ -1,7 +1,9 @@
 # Steg 7: prov på en riktig Mac
 
 En PowerMac G4 med Mac OS 9.2.2, skärmen 1024×768 i 32 bitar, nådd över ssh via reläet (testbänken system9ssh).
-Första provet gjordes 2026-12-02 med utgåva 0.9c.
+Första provet gjordes 2026-12-02 med utgåva 0.9c. Rättelsen av farten nedan kom med 0.9d, och textskylten,
+kontrollpanelens namn och Tornet vilas ikon med 0.9e. Farten efter rättelsen är mätt med
+ett utvecklingsbygge; 0.9d och 0.9e är inte installerade på G4:an än.
 
 ## Resultat 2026-12-02
 
@@ -33,8 +35,10 @@ Första provet gjordes 2026-12-02 med utgåva 0.9c.
 
 ## Hur provet gjordes
 
-- `mac9 --relay --seconds N` bygger, installerar och kör. Första starten på en ny Mac visar välkomstrutan, så
-  spelet står stilla tills någon trycker KÖR! (Retur).
+- `mac9 g4 --relay --seconds N` bygger, installerar och kör i *Test Apps*. Första starten på en ny Mac visar
+  välkomstrutan, så spelet står stilla tills någon trycker KÖR! (Retur). G4:an är lånad: fråga ägaren först.
+- Var utgåvan och utvecklingsbyggena ligger, och hur en utgåva installeras och aliaset görs om, står under
+  *Ordningen på Macarna* i `docs/utveckla.md`.
 - Filerna från releasen skickades med `rx` och `debinhex -` och öppnades med `open` (Findern väljer program).
   Kontrollpanelen öppnas via Findern med AppleScript (`osa`), eftersom SevenTTY:s `run` inte tar typen APPC.
 - Vakten (`appe`) går inte att starta över ssh. En kopia med typen APPL startades med `run`, och *Prova* skickades

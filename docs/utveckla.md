@@ -26,7 +26,7 @@ får, så `.hqx` kan föras över och packas upp på Macen som en spelare gör.
 Ett vanligt bygge (`cmake --build build`, `mac9`) är ett utvecklingsbygge och heter till exempel `0.9 utv 7a0fec0`
 efter den commit det byggdes ur, med ett `+` när arbetskatalogen har ändringar som inte är committade. Namnet står
 i Visa info, i loggens första rad och i fönstrets titel. `cmake/version.cmake` skriver versionen vid varje bygge.
-Bara `tools/slapp.sh` bygger utgåvor (`-DTORNET_UTGAVA=ON`), och de heter som taggen: `0.9d`.
+Bara `tools/slapp.sh` bygger utgåvor (`-DTORNET_UTGAVA=ON`), och de heter som taggen: `0.9e`.
 
 ## Ordningen på Macarna
 
