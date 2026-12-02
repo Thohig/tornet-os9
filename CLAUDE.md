@@ -18,6 +18,8 @@ beskriver bygget och planen. Upprepa inte README, hänvisa dit.
 - Utgåvor släpps med `tools/slapp.sh` (0.9a, 0.9b … tills användaren säger att 1.0 är redo). `--prova` går bra,
   men fråga innan skriptet körs utan det: det taggar, pushar och publicerar.
 - Efter varje push till `main`: fråga om en ny utgåva ska släppas, med en rekommendation och skälet till den.
+  Hämta först taggarna (`git fetch --tags origin`) och utgå från den senaste releasen på GitHub
+  (`gh release list`), eftersom en annan session kan ha släppt en utan att den här kopian vet om det.
   Rekommendera en utgåva när spelet eller skärmsläckaren har ändrats sedan förra taggen (`src/`, `CMakeLists.txt`
   eller verktygen som bygger filerna), annars att vänta. Släpp som utkast, byt releasetexten mot en kort lista för spelare och
   publicera sedan.
