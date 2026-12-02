@@ -63,8 +63,8 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 2 | Kärnan: ett lugnt dygn i C, exakt som JS för samma frö (plan och läge i `docs/steg2.md`) ✓ |
 | 3 | Kärnan och skalet tillsammans: huset lever, följa, paus och hastighet ✓ |
 | 4 | Incidenterna: 100 normala och 30 kaosdygn exakt som JS, och i bilden (plan och läge i `docs/steg4.md`) ✓ |
-| 5 | Driftchefen, regissören, HUD:en, svenska och engelska |
-| 6 | Ljud, musik och tal |
+| 5 | Driftchefen, regissören, HUD:en, svenska och engelska (plan och läge i `docs/steg5.md`) – kvar: rundvisningen och Stadsturen |
+| 6 | Ljud, musik och tal (läge i `docs/steg6.md`) – ljudet och musiken ✓, talet kommer med rundvisningen |
 | 7 | Prov på G4:an, fart, en färdig version |
 
 Allt utom mobilläget ska med. Fönstret är byggt för 800×600 eller mer.

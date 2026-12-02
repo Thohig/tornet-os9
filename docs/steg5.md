@@ -33,8 +33,11 @@ engelskan är vald och sätter in värdena. Det som visas ur kärnan:
 | b | Panelen: tid och fart, driftradion, incidentkorten med chefens rad, följa hiss och person | första version |
 | c | Spelarens åtgärder: incidentkortens val, Framkalla, styrlogik, slumpen och inställningarna | klar |
 | d | I bilden: repliker, tankebubblor, chefens pratbubbla, skall, platsbokningen så att text inte krockar | klar |
-| e | Regissören: den automatiska kameran, och att följa det som händer | |
-| f | Engelska: språkknappen; dygnets sammanfattning | |
+| e | Regissören: den automatiska kameran, och att följa det som händer | klar |
+| f | Engelska: språkknappen; dygnets sammanfattning | klar |
+| g | Husets larm, informationsrutorna, dagböckerna | klar |
+| h | Alla styrlogiker, fler händelser att framkalla, Murphys lag | klar |
+| i | Rundvisningen (visning.js, intro.js) och Stadsturen (tour.js) | kvar |
 
 Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta vara lika.
 
@@ -57,3 +60,25 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
   tankebubblorna grupperade ("→E H1 x4"), pratbubblorna (flyttas uppåt eller bryts på två rader), korgarnas
   repliker, stamgästernas namnbrickor och chefens pratbubbla vid kontrollbordet. Skyltarna på korgarna och
   våningsskyltarna bokar sin plats först. UTM: 29,9 bilder/s, ritningen 4,5 ms.
+- **e:** `src/regi.c` är regissören (director.js): tagningarna poängsätts som i JS (förvarningarna, driftchefens beslut,
+  incidenterna, hissarna, folket), straffas om de nyss visats och klipps efter `HOLD`/`MIN_HOLD`/`CUT_OVER`. Kameran i
+  main.c följer tagningen; klick, rullning och tangenter pausar regissören, och den tar tillbaka kameran efter 25 s
+  eller när något nytt brådskande bryter ut (`regi_tillbaka`). Bildproducenten (Ludde eller Siv) och vad hen tänker
+  står i panelen; knappen Regissören och tangenten A slår av och på. Slowmotion är inte med (den ändrar bara
+  uppspelningen i JS och kräver en annan tidsstyrning i main.c).
+- **f:** All text i bilden går genom `oversatt_bild` (som `tr` i pixart.js): hela mallar, och skyltar i versaler ur
+  en egen tabell (`sprak_versal` i `src/sprak_en.h`, 1 175 mallar). Skyltar med siffror (TÅG OM 9 MIN, banderollen vid
+  brand) byggs med mallar. Gårdagens sammanfattning (summary.js) visas i panelen när dygnet är slut: betyget,
+  resorna, väntan, energin, felen, säkerheten och dygnets händelser. Dygnsskiftet är fortfarande hårt (ett nytt
+  dygn börjar från början) – det mjuka skiftet (`rollDay`) är inte porterat.
+- **g:** Larmraderna (`log(…, 'alert')`) i alla porterade moduler, informationsrutorna (`notice`, `incidentOver` med
+  sammanfattning, stängs med knappen) och dygnets händelser (`dayEvent`). Texter i texter (`sv` i `sv`) är inbäddade
+  (`T_in` i text.c) så att varje del översätts för sig. Dagböckerna (`pev`) sparas kompakt i en ring om 1 600 rader;
+  panelen visar de senaste för den man följer. `tools/textprov.mjs` kollar nu också `pev` och `T_in` (853 mallar).
+- **h:** Energisnål (`ecoCost`, parkeringen uppåt) och Knappar (knappar.c: hallknapparna, felknappar, barn,
+  antinuisance, anropens fördelning) är porterade; alla sex styrlogikerna är lika JS (`./tools/provfron.sh 1 4 kaos
+  buttons`). Framkalla har också blixt, ambulans, flytt, VIP, tågstörning, kyla, värmebölja och Murphys lag (kaos.c).
+- **Kvar (i):** rundvisningen med Berit och Kicki (visning.js, 560 rader, med omvägarna `detour` från varje incident
+  och nycklarna i `roleNext`), guidens röst (intro.js, talsyntesen – Speech Manager på Macen) och Stadsturen
+  (tour.js: turistbussen, guiden med flaggan). Kaosknappens turistbuss hoppas över tills dess.
+
