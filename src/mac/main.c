@@ -505,6 +505,11 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_NOTIS) { if (k->arg < 0) panel_notis_oppna(-(long)k->arg); else notis_stang(k->arg); }
 	else if (k->handling == PK_GARDAGEN) panel_stang_gardagen();
 	else if (k->handling == PK_KORT_VIK) panel_kort_oppna(k->nyckel);
+	else if (k->handling == PK_VY) panel_vy(k->arg);
+	else if (k->handling == PK_FILTER) panel_filter(k->arg);
+	else if (k->handling == PK_PERSON) { manuellt(); folj_person = k->arg; }
+	else if (k->handling == PK_INST) { if (k->arg / 10 == 2) sprak_en = k->arg % 10; else act_installning(k->arg / 10, k->arg % 10); }
+	else if (k->handling == PK_GARDAGEN_VISA) panel_visa_gardagen();
 	panel_t = 0;
 }
 static void panel_nu(void)

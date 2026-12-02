@@ -148,6 +148,11 @@ void act_flyttvag(int r)
 	spelaren_valde("move", -1, -1, Tx("Flytten: {0}", oversatt(TEXT[r])));
 }
 void act_filtar(int on) { setMoveBlankets(on); }
+void act_installning(int nyckel, int v)
+{
+	if (nyckel == 0 && v >= 0 && v <= 2) S.mistakes = v;
+	else if (nyckel == 1 && (v == 0 || v == 1)) S.maint = v;
+}
 void act_blast(int c)
 {
 	if (!moveExists()) return;

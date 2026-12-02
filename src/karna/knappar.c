@@ -120,15 +120,18 @@ void pressHallButton(Person *p)
 		p->fixAt = S.t + s_rand(KN_, 2, 6);
 		S.stats.wrongPress++;
 		pev(p, "Trycker {0} vid {1}\311 oj, fel knapp!", pil(-p->dir), name);
+		logg(LOGG_BUTTON, -1, p->id, "{0} tryckte {1} i st\212llet f\232r {2} p\214 {3}", pnamn(p), pil(-p->dir), pil(p->dir), vaning_et(p->floor));
 		return;
 	}
 	fresh = press(g, p->floor, p->dir);
 	if (fresh) pev(p, "Trycker p\214 {0} vid {1}", pil(p->dir), name);
+	if (fresh) logg(LOGG_BUTTON, -1, p->id, "{0} {1} trycker p\214 {2} ({3})", pil(p->dir), pnamn(p), vaning_et(p->floor), name);
 	else pev(p, "Knappen {0} vid {1} lyser redan \320 v\212ntar", pil(p->dir), name);
 	if (s_rng(KN_) < mistakeRate(0.06) && hasButton(g, p->floor, -p->dir) && press(g, p->floor, -p->dir))
 	{
 		S.stats.wrongPress++;
 		pev(p, "Trycker p\214 b\214da knapparna \320 f\232r s\212kerhets skull");
+		logg(LOGG_BUTTON, -1, p->id, "{0} trycker p\214 b\214da knapparna p\214 {1}", pnamn(p), vaning_et(p->floor));
 	}
 }
 

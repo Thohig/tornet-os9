@@ -9,11 +9,13 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <stdlib.h>
 
 #include "panel.h"
 #include "../regi.h"
 #include "../karna/drift.h"
 #include "../kort.h"
+#include "../ritintern.h"
 
 #define RAD 11            /* radhöjden */
 #define KANT 4
@@ -52,6 +54,16 @@ static void skriv(short x, short yb, const char *s, unsigned long c)
 	DrawText(s, 0, (short)strlen(s));
 }
 static short bredd(const char *s, int n) { return TextWidth(s, 0, (short)n); }
+static void klipp_panel(short x, short y0, short w, short h)
+{
+	Rect r;
+	RgnHandle g = NewRgn();
+	SetRect(&r, x, y0, x + w, y0 + h);
+	RectRgn(g, &r);
+	SetClip(g);
+	DisposeRgn(g);
+}
+static void klipp_panel_av(void) { klipp_panel(0, 0, PANEL_B, 2000); }
 
 /* en text radbruten i bredden w; returnerar raderna den tog */
 static int stycke(short x, short w, const char *s, unsigned long c)
@@ -199,6 +211,7 @@ static void rundvisningen(const PanelLage *L)
 }
 
 static const char *const FART[4] = { "1/4", "1/2", "1x", "2x" };
+static void lankar(void);
 static void huvud(const PanelLage *L)
 {
 	short y0 = y;
@@ -217,6 +230,9 @@ static void huvud(const PanelLage *L)
 	knapp(PANEL_B - KANT - 34, 30, sprak_en ? "SV" : "EN", PK_SPRAK, 0, 0);
 	y += 17;
 	regin(L);
+	y += 2;
+	lankar();
+	y += 16;
 	block_slut(y0);
 }
 
@@ -409,16 +425,394 @@ static void installningar(void)
 	block_slut(y0);
 }
 
+/* ---------- vyerna (VIEWS i panels.js): Register, Logg, Inställningar och Resultat ----------
+ * En öppen vy tar platsen där Framkalla, styrlogiken och driftradion annars står. Länkarna till vyerna ligger i
+ * huvudblocket överst (i JS längst ner – men där täcker Control Strip panelen på en skärm som är 600 hög). */
+enum { VY_INGEN, VY_REGISTER, VY_LOGG, VY_INST, VY_RESULTAT };
+static int vy, rfilter, lfilter;
+void panel_vy(int v) { vy = vy == v ? VY_INGEN : v; }
+void panel_filter(int f) { if (vy == VY_REGISTER) rfilter = f; else lfilter = f; }
+
+static void filterrad(const char *const *namn, int n, int valt)
+{
+	int i;
+	knapprad_borja();
+	for (i = 0; i < n; i++)
+	{
+		const char *s = oversatt(namn[i]);
+		short w = bredd(s, (int)strlen(s)) + 8;
+		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+		knapp(kx, w, s, PK_FILTER, i, valt == i);
+		kx += w + 2;
+	}
+	knapprad_slut();
+	y += 2;
+}
+/* en klickbar yta (raden i registret eller loggen): följ personen */
+static void personyta(short y0, short y1, long pid)
+{
+	Knapp *k;
+	if (pid < 0 || nknappar >= PANEL_KNAPPAR) return;
+	k = &knappar[nknappar++];
+	SetRect(&k->r, KANT, y0, PANEL_B - KANT, y1); k->handling = PK_PERSON; k->arg = (int)pid; k->g = 0; k->nyckel[0] = 0;
+}
+/* gemener i Mac Roman (även Å, Ä och Ö) */
+static void gemener(char *s)
+{
+	for (; *s; s++)
+	{
+		unsigned char c = (unsigned char)*s;
+		if (c >= 'A' && c <= 'Z') *s = (char)(c + 32);
+		else if (c == 0x81) *s = (char)0x8C; else if (c == 0x80) *s = (char)0x8A; else if (c == 0x85) *s = (char)0x9A;
+	}
+}
+/* personens läge (stateInfo i describe.js): etiketten för personalen på sin plats, och färgen */
+static unsigned long lage(Person *p, const char **etikett)
+{
+	*etikett = 0;
+	if (p->dead) return 0x8d96c9;
+	switch (p->state)
+	{
+	case P_TOQUEUE: return 0x9fb3ff;
+	case P_WAIT: return p->mood == 2 ? 0xff5d52 : 0xffe14d;
+	case P_BOARDING: case P_RIDE: return p->car ? hissdata[p->car->id].farg : 0xffffff;
+	case P_EXITING: return 0x7cf06b;
+	case P_STAIRS: case P_INSTAIRS: return 0x22c55e;
+	case P_OFFICE:
+		if (p->crewId >= 0 && p->spot)
+		{
+			int post = p->spot->post;
+			if (post == POST_CHIEF) { *etikett = "VID KONTROLLBORDET"; return 0x2a5db0; }
+			if (post == POST_PRODUCER) { *etikett = "VID BEVAKNINGEN"; return 0x2a5db0; }
+			if (post == POST_RECEPTION) { *etikett = "I RECEPTIONEN"; return 0xbd6d91; }
+			if (post == POST_GONDOLA) { *etikett = "I GONDOLEN"; return 0x2a5db0; }
+			if (post == POST_TERRACE) { *etikett = "P\201 TERRASSEN"; return 0xff8c42; }
+			if (p->onBreak)
+			{
+				int w = p->breakWhere;
+				*etikett = w == MAL_CAFE ? "RAST I SKY CAF\203" : w == MAL_KIOSK ? "LUNCH I KIOSKEN" : w == MAL_PLATFORM ? "P\201 PERRONGEN"
+					: w == MAL_VENDING ? "VID AUTOMATEN" : w == MAL_ROOF ? "RAST P\201 TAKET" : "FIKAR";
+				return 0xbd913b;
+			}
+			*etikett = p->spot->brk ? "I PERSONALRUMMET" : "ST\201R OCH V\200NTAR";
+			return p->spot->brk ? 0xbd913b : 0xb388ff;
+		}
+		return 0xb388ff;
+	case P_AWAY: return 0x8d96c9;
+	case P_ASSEMBLY: return 0xff8c42;
+	case P_INCAR: return 0x94a3b8;
+	case P_ROPE: return 0xff8c42;
+	}
+	return 0xffffff;
+}
+static int ordning(int st)
+{
+	switch (st)
+	{
+	case P_WAIT: return 0; case P_TOQUEUE: return 1; case P_BOARDING: return 2; case P_RIDE: case P_ROPE: return 3;
+	case P_STAIRS: case P_INSTAIRS: case P_PLATFORM: return 4; case P_EXITING: return 5; case P_OFFICE: return 6;
+	case P_INCAR: return 7; case P_AWAY: case P_ASSEMBLY: return 8;
+	}
+	return 9;
+}
+static int jamfor_folk(const void *a, const void *b)
+{
+	const Person *p = *(Person *const *)a, *q = *(Person *const *)b;
+	int d = ordning(p->state) - ordning(q->state);
+	if (d) return d;
+	if (p->state == P_WAIT && p->waitStart != q->waitStart) return p->waitStart < q->waitStart ? -1 : 1;
+	return p->id < q->id ? -1 : p->id > q->id;
+}
+static int iRegistret(Person *p)
+{
+	switch (rfilter)
+	{
+	case 1: return p->state == P_WAIT || p->state == P_TOQUEUE;
+	case 2: return p->state == P_RIDE || p->state == P_BOARDING;
+	case 3: return p->state == P_OFFICE || p->state == P_EXITING;
+	case 4: return p->crewId >= 0 || p->role == ROLL_ARBETSLEDARE;
+	}
+	return 1;
+}
+static void registret(const PanelLage *L)
+{
+	static const char *const F[5] = { "Alla", "V\212ntar", "\201ker", "Inne", "Personalen" };
+	static Person *lista[600];
+	int n = 0, i;
+	filterrad(F, 5, rfilter);
+	for (i = 0; i < S.npeople && n < 600; i++) if (iRegistret(S.people[i])) lista[n++] = S.people[i];
+	qsort(lista, (size_t)n, sizeof(lista[0]), jamfor_folk);
+	for (i = 0; i < n && y < ph - RAD - 2; i++)
+	{
+		Person *p = lista[i];
+		const char *et;
+		unsigned long c = lage(p, &et);
+		char var[64], namn[48], t[16];
+		const char *gal = p->car ? p->car->name : "";
+		short y0 = y;
+		t[0] = 0;
+		if (p->state == P_OFFICE && p->crewId >= 0 && et) { strncpy(var, oversatt_bild(et), 40); var[40] = 0; gemener(var); strcat(var, " "); strcat(var, vaning_et(p->floor)); }
+		else if (p->state == P_OFFICE) snprintf(var, sizeof(var), "%s %s", oversatt(p->sleeping ? "sover" : "inne"), vaning_et(p->floor));
+		else if (p->state == P_AWAY) snprintf(var, sizeof(var), "%s", oversatt("borta"));
+		else if (p->state == P_ASSEMBLY) snprintf(var, sizeof(var), "%s", oversatt("ute (brand)"));
+		else if (p->state == P_INCAR) snprintf(var, sizeof(var), "%s %s", oversatt("bil"), vaning_et(p->floor));
+		else if (p->state == P_RIDE || p->state == P_BOARDING) snprintf(var, sizeof(var), "%s >%s", gal, vaning_et(p->dest));
+		else if (p->state == P_WAIT)
+		{
+			char byte[12];
+			byte[0] = 0;
+			if (p->goal != p->dest) snprintf(byte, sizeof(byte), "/%s", vaning_et(p->goal));
+			snprintf(var, sizeof(var), "%s>%s%s %s", vaning_et(p->floor), vaning_et(p->dest), byte, p->assigned != SAKNAS ? S.elevators[p->assigned].name : "?");
+			snprintf(t, sizeof(t), "%lds", (long)jsround(S.t - p->waitStart));
+		}
+		else if (p->state == P_STAIRS || p->state == P_INSTAIRS) snprintf(var, sizeof(var), "%s>%s", oversatt("trappa"), vaning_et(p->dest));
+		else snprintf(var, sizeof(var), "%s>%s", vaning_et(p->floor), vaning_et(p->dest));
+		snprintf(namn, sizeof(namn), "%s%s", p->cast >= 0 ? "* " : "", p->name);
+		if (p->id == L->person) ruta(KANT + 1, y + 1, PANEL_B - KANT - 1, y + RAD + 1, 0xffffff);
+		ruta(KANT + 4, y + 3, KANT + 10, y + 9, c);
+		klipp_panel(KANT + 13, y, 84, RAD + 1);
+		skriv(KANT + 13, y + RAD - 2, namn, 0x000000);
+		klipp_panel(KANT + 100, y, PANEL_B - KANT - 28 - (KANT + 100), RAD + 1);
+		skriv(KANT + 100, y + RAD - 2, var, 0x404040);
+		klipp_panel_av();
+		if (t[0]) skriv(PANEL_B - KANT - 4 - bredd(t, (int)strlen(t)), y + RAD - 2, t, 0x7a2033);
+		y += RAD;
+		personyta(y0, y, p->id);
+	}
+	if (!n) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, "\320", 0x404040);
+}
+static void loggvyn(const PanelLage *L)
+{
+	static const char *const F[5] = { "Allt", "Hissar", "Personer", "Knappar", "F\232ljd" };
+	int i, n = 0;
+	filterrad(F, 5, lfilter);
+	for (i = 0; i < LOGG_MAX && n < 80 && y < ph - RAD - 2; i++)
+	{
+		const Logg *g = logg_rad(i);
+		char s[700];
+		short y0 = y;
+		int ok;
+		if (!g) break;
+		ok = lfilter == 0 || (lfilter == 1 ? g->sort != LOGG_PERSON && g->sort != LOGG_BUTTON : lfilter == 2 ? g->sort == LOGG_PERSON
+			: lfilter == 3 ? g->sort == LOGG_BUTTON : g->pid >= 0 && g->pid == L->person);
+		if (!ok) continue;
+		if (g->vem[0])
+		{
+			const char *w = g->skal.mall ? T_str(&g->skal) : "";
+			if (w[0]) snprintf(s, sizeof(s), "%s %s: %s \320 %s", klocka(g->h), g->vem, T_str(&g->text), w);
+			else snprintf(s, sizeof(s), "%s %s: %s", klocka(g->h), g->vem, T_str(&g->text));
+		}
+		else snprintf(s, sizeof(s), "%s %s", klocka(g->h), T_str(&g->text));
+		if (g->pid >= 0 && g->pid == L->person) ruta(KANT + 1, y + 1, PANEL_B - KANT - 1, y + RAD + 1, 0xffffff);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, g->sort == LOGG_ALERT ? 0x7a2033 : g->sort == LOGG_CHIEF ? 0x2a3f7a
+			: g->sort == LOGG_PERSON ? 0x404040 : g->sort == LOGG_BUTTON ? 0x6b4a2b : 0x000000);
+		personyta(y0, y, g->pid);
+		n++;
+	}
+	if (!n) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, "\320", 0x404040);
+}
+static void etikettrad(const char *s)
+{
+	TextFace(bold);
+	skriv(KANT + 4, y + RAD, oversatt(s), 0x000000);
+	TextFace(normal);
+	y += RAD + 1;
+}
+static void instknapp(const char *s, int nyckel, int v, int pa)
+{
+	const char *t = oversatt(s);
+	short w = bredd(t, (int)strlen(t)) + 10;
+	if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+	knapp(kx, w, t, PK_INST, nyckel * 10 + v, pa);
+	kx += w + 3;
+}
+static void installningsvyn(const PanelLage *L)
+{
+	etikettrad("Felknappar");
+	knapprad_borja();
+	instknapp("Av", 0, 0, S.mistakes == 0); instknapp("Lite", 0, 1, S.mistakes == 1); instknapp("Mycket", 0, 2, S.mistakes == 2);
+	knapprad_slut();
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Hur ofta folk trycker p\214 fel knapp (och barn p\214 alla) \320 syns med styrlogiken Knappar."), 0x606060);
+	etikettrad("Underh\214ll");
+	knapprad_borja();
+	instknapp("Nattservice", 1, 1, S.maint == 1); instknapp("Bara vid fel", 1, 0, S.maint != 1);
+	knapprad_slut();
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Nattservice h\214ller nere slitaget \320 utan den slits hissarna dag f\232r dag och g\214r oftare s\232nder."), 0x606060);
+	etikettrad("Language / Spr\214k");
+	knapprad_borja();
+	instknapp("English", 2, 1, sprak_en); instknapp("Svenska", 2, 0, !sprak_en);
+	knapprad_slut();
+	etikettrad("Visa");
+	knapprad_borja();
+	{
+		const char *lj = oversatt("Ljud"), *mu = oversatt("Musik ");
+		short wl = bredd(lj, (int)strlen(lj)) + 10, wm = bredd(mu, (int)strlen(mu)) + 10;
+		knapp(kx, wl, lj, PK_LJUD, 0, L->ljud); kx += wl + 3;
+		knapp(kx, wm, mu, PK_MUSIK, 0, L->musik); kx += wm + 3;
+	}
+	knapprad_slut();
+	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("N\212r ljudet \212r p\214: husmusiken f\232ljer dygnet (ragtime i rusningen, vals p\214 f\232rmiddagen, jazz till lunch, lounge p\214 kv\212llen, speldosa p\214 natten) med korta inslag n\212r n\214got h\212nder. F\232ljer du en hiss h\232rs i st\212llet kassetten i korgen."), 0x606060);
+}
+/* dagens siffror (STATS i summary.js): grupp, etikett, vikt och format (0 = heltal, 1 = s, 2 = s med en decimal, 3 = kWh) */
+typedef struct { int g; const char *namn; int w, fmt; } Stat;
+static double statv(int i, const Siffror *st)
+{
+	switch (i)
+	{
+	case 0: return st->served; case 1: return st->waitN ? st->waitSum / st->waitN : 0; case 2: return st->waitMax;
+	case 3: return st->rideN ? st->rideSum / st->rideN : 0; case 4: return st->angry; case 5: return st->overloads; case 6: return st->stairs;
+	case 7: return st->stairsChoice; case 8: return st->crowdSkips; case 9: return st->transfers; case 10: return st->upperDeck;
+	case 11: return st->escalator; case 12: return st->trainIn; case 13: return st->trainOut; case 14: return st->wrongPress;
+	case 15: return st->kidPresses; case 16: return st->ghostStops; case 17: return st->nuisance;
+	case 18: return st->energy; case 19: return st->energyRun; case 20: return st->regen; case 21: return st->downSec; case 22: return st->faults;
+	case 23: return st->cables; case 24: return st->repairs; case 25: return st->serviced; case 26: return st->extraTechs; case 27: return st->heatStops;
+	case 28: return st->stormFaults; case 29: return st->relevels; case 30: return st->learnedParks;
+	case 31: return st->incidents; case 32: return st->smoked; case 33: return st->evacuated; case 34: return st->trappedSec; case 35: return st->medical;
+	case 36: return st->moveLoads; case 37: return st->stumbles; case 38: return st->doorFights;
+	case 39: return st->gripes; case 40: return st->cups; case 41: return st->chats; case 42: return st->holds; case 43: return st->closePresses;
+	case 44: return st->carsIn; case 45: return st->deliveries; case 46: return st->vips; case 47: return st->trains;
+	}
+	return 0;
+}
+#define NSTAT 48
+static const Stat STATS[NSTAT] = {
+	{ 0, "Resor klara", 3, 0 }, { 0, "Snittv\212ntan", 3, 2 }, { 0, "L\212ngsta v\212ntan", 3, 1 }, { 0, "Snitt \214ktid", 1, 2 },
+	{ 0, "Arga resen\212rer", 2, 0 }, { 0, "\205verlaster", 1, 0 }, { 0, "Trapp-resor", 1, 0 }, { 0, "\311varav frivilliga ", 1, 0 },
+	{ 0, "Avstod \320 f\232r tr\214ngt", 1, 0 }, { 0, "Hissbyten", 1, 0 }, { 0, "\205vre d\212cket", 1, 0 }, { 0, "Rulltrappan", 1, 0 },
+	{ 0, "Av t\214get ", 1, 0 }, { 0, "P\214 t\214get ", 1, 0 }, { 0, "Felknappar", 1, 0 }, { 0, "Barn p\214 alla knappar", 1, 0 },
+	{ 0, "Sp\232kstopp ", 1, 0 }, { 0, "Bus rensat", 1, 0 },
+	{ 1, "Energi ", 3, 3 }, { 1, "\311varav k\232rning", 1, 3 }, { 1, "\201termatat ", 1, 3 }, { 1, "Stillest\214nd", 3, 1 }, { 1, "Hissfel", 2, 0 },
+	{ 1, "Linbrott", 2, 0 }, { 1, "Lagade", 1, 0 }, { 1, "Servade p\214 natten", 1, 0 }, { 1, "Extra tekniker", 1, 0 },
+	{ 1, "\205verhettade motorer ", 2, 0 }, { 1, "Vajerlarm i storm ", 1, 0 }, { 1, "Niv\214justeringar", 1, 0 }, { 1, "Inl\212rda parkeringar ", 1, 0 },
+	{ 2, "Incidenter", 2, 0 }, { 2, "R\232kexponerade", 2, 0 }, { 2, "Utrymda", 2, 0 }, { 2, "Inst\212ngda", 2, 1 }, { 2, "Ambulans", 1, 0 },
+	{ 2, "Flyttlass ", 1, 0 }, { 2, "Snubblade ", 1, 0 }, { 2, "D\232rren tog emot ", 1, 0 },
+	{ 3, "* Gunnar gn\212llde", 1, 0 }, { 3, "* Kurts kaffekoppar ", 1, 0 }, { 3, "* Majken pratade ", 1, 0 }, { 3, "H\232ll upp d\232rren", 1, 0 },
+	{ 3, "Tryckte p\214 ST\200NG", 1, 0 },
+	{ 4, "Bilar in i garaget", 1, 0 }, { 4, "Paketleveranser", 1, 0 }, { 4, "VIP-bes\232k ", 1, 0 }, { 4, "T\214g vid perrongen", 1, 0 },
+};
+static const char *const GRUPPER[5] = { "Trafiken", "Driften", "Incidenter", "* Folket", "Huset" };
+static void statrad(const char *namn, const char *v)
+{
+	skriv(KANT + 8, y + RAD - 2, namn, 0x000000);
+	TextFace(bold);
+	skriv(PANEL_B - KANT - 6 - bredd(v, (int)strlen(v)), y + RAD - 2, v, 0x000000);
+	TextFace(normal);
+	y += RAD;
+}
+static const char *betyg(double avg, const char **msg);
+static const char *sakerhet(const Siffror *st);
+static struct { int finns, visas; long day; Siffror st; int nh; Handelse h[HANDELSE_MAX]; } gar;
+static void resultatvyn(void)
+{
+	const Siffror *st = &S.stats;
+	char v[32];
+	int g, i, vantar = 0;
+	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) vantar++;
+	sprintf(v, "%d", vantar);
+	statrad(oversatt("V\212ntar nu"), v);
+	for (g = 0; g < 5 && y < ph - 40; g++)
+	{
+		int forsta = 1;
+		for (i = 0; i < NSTAT && y < ph - 40; i++)
+		{
+			double x = statv(i, st);
+			if (STATS[i].g != g || (STATS[i].w < 3 && x <= 0.04)) continue;
+			if (forsta) { TextFace(italic); skriv(KANT + 4, y + RAD, oversatt(GRUPPER[g]), 0x2a3f7a); TextFace(normal); y += RAD + 1; forsta = 0; }
+			if (STATS[i].fmt == 0) sprintf(v, "%ld", (long)jsround(x));
+			else if (STATS[i].fmt == 1) sprintf(v, "%ld s", (long)jsround(x));
+			else if (STATS[i].fmt == 2) sprintf(v, "%s s", taltext1(x));
+			else sprintf(v, "%s kWh", taltext1(x));
+			statrad(oversatt(STATS[i].namn), v);
+		}
+	}
+	/* värmekartan över det styrningen har lärt sig (learnMap): köer per våning och timme 07–19 */
+	if (y < ph - 50)
+	{
+		y += 2;
+		if (!S.hasLearnMem) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("Styrningen l\212r sig var det brukar bli k\232 \320 kartan fylls i fr\214n dag 2."), 0x606060);
+		else
+		{
+			double max = 1;
+			int f, hh, nu = (int)floor(hour() - 6), cellh;
+			skriv(KANT + 4, y + RAD, oversatt("Inl\212rd trafik (k\232 per v\214ning och timme, 07\32019)"), 0x000000);
+			y += RAD + 2;
+			cellh = (ph - 40 - y) / V_FLOORS;
+			if (cellh > 4) cellh = 4;
+			if (cellh >= 2)
+			{
+				for (hh = 7; hh <= 19; hh++) for (f = 0; f < V_FLOORS; f++) if (S.learnMem[hh - 6][f] > max) max = S.learnMem[hh - 6][f];
+				for (f = V_FLOORS - 1; f >= 0; f--)
+				{
+					for (hh = 7; hh <= 19; hh++)
+					{
+						double k = 0.06 + S.learnMem[hh - 6][f] / max * 0.94;
+						short x0 = KANT + 22 + (hh - 7) * 15;
+						ruta(x0, y, x0 + 14, y + cellh, blanda(0xffffff, 0x000080, k));
+						if (nu == hh - 6) ruta(x0, y, x0 + 1, y + cellh, 0xc81e3a);
+					}
+					y += cellh;
+				}
+				y += 2;
+			}
+		}
+	}
+	{
+		double avg = st->waitN ? st->waitSum / st->waitN : 0;
+		const char *msg, *b = st->waitN ? betyg(avg, &msg) : "\320";
+		char rad[120], stj[8];
+		int k, n = !st->waitN ? 0 : avg < 10 ? 5 : avg < 17 ? 4 : avg < 26 ? 3 : avg < 40 ? 2 : 1;
+		for (k = 0; k < 5; k++) stj[k] = (char)(k < n ? 0xA5 : 0xE1);
+		stj[5] = 0;
+		{
+			Text sak = Tx("\341 S\212kerhet: {0}", sakerhet(st));
+			snprintf(rad, sizeof(rad), "Service: %s %s %s", b, st->waitN ? stj : "", T_str(&sak));
+		}
+		TextFace(bold);
+		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+		TextFace(normal);
+	}
+	if (gar.finns && y < ph - 20)
+	{
+		Text t = Tx("Dag {0} i sammanfattning", taltext(gar.day));
+		const char *s = T_str(&t);
+		knapp(KANT + 4, bredd(s, (int)strlen(s)) + 10, s, PK_GARDAGEN_VISA, 0, 0);
+		y += 17;
+	}
+}
+static void vyn(const PanelLage *L)
+{
+	static const char *const RUBRIK[5] = { "", "Register", "Logg", "Inst\212llningar", "Resultat" };
+	short y0 = y;
+	titel(oversatt(RUBRIK[vy]), 0x000080);
+	if (vy == VY_REGISTER) registret(L);
+	else if (vy == VY_LOGG) loggvyn(L);
+	else if (vy == VY_INST) installningsvyn(L);
+	else resultatvyn();
+	block_slut(y0);
+}
+/* länkarna till vyerna (links i panels.js) */
+static void lankar(void)
+{
+	static const char *const NAMN[4] = { "Register", "Logg", "Inst\212llningar", "Resultat" };
+	const char *s[4];
+	short w[4], sum = 0, x = KANT + 2, luft;
+	int i;
+	for (i = 0; i < 4; i++) { s[i] = oversatt(NAMN[i]); w[i] = bredd(s[i], (int)strlen(s[i])); sum += w[i]; }
+	luft = (short)((PANEL_B - 2 * KANT - 4 - sum - 3 * 2) / 4);
+	if (luft > 14) luft = 14;
+	for (i = 0; i < 4; i++) { knapp(x, w[i] + luft, s[i], PK_VY, i + 1, vy == i + 1); x += w[i] + luft + 2; }
+}
+
 /* ---------- gårdagen (summary.js): dygnets betyg, siffror och händelser ---------- */
-static struct { int finns; long day; Siffror st; int nh; Handelse h[HANDELSE_MAX]; } gar;
 void panel_gardagen(void)
 {
 	int i;
 	const Handelse *h;
-	gar.finns = 1; gar.day = S.day; gar.st = S.stats; gar.nh = 0;
+	gar.finns = 1; gar.visas = 1; gar.day = S.day; gar.st = S.stats; gar.nh = 0;
 	for (i = 0; (h = handelse_rad(i)) != 0 && gar.nh < HANDELSE_MAX; i++) gar.h[gar.nh++] = *h;
 }
-void panel_stang_gardagen(void) { gar.finns = 0; }
+void panel_stang_gardagen(void) { gar.visas = 0; }
+void panel_visa_gardagen(void) { if (gar.finns) gar.visas = 1; }
 static const char *betyg(double avg, const char **msg)
 {
 	if (avg < 10) { *msg = "Hissguru! Ingen hann ens titta p\214 klockan."; return "A"; }
@@ -440,7 +834,7 @@ static void gardagen(void)
 	char rad[400];
 	short y0 = y, w;
 	int i;
-	if (!gar.finns) return;
+	if (!gar.finns || !gar.visas) return;
 	{
 		Text t = Tx("Dag {0}", taltext(gar.day));
 		snprintf(rad, sizeof(rad), "%s \341 %s", oversatt("G\214rdagen"), T_str(&t));
@@ -578,6 +972,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	RGBColor svart = { 0, 0, 0 }, vit = { 0xFFFF, 0xFFFF, 0xFFFF };
 	static Kort kort[KORT_MAX];   /* (statisk: korten är för stora för Mac OS 9:s stack) */
 	int n, i;
+	short ph0;
 	GetGWorld(&gammal, &gd);
 	LockPixels(pm);
 	SetGWorld(pg, NULL);
@@ -586,6 +981,12 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	ruta(0, 0, PANEL_B, ph, 0x008080);   /* (skrivbordet bakom blocken) */
 	nknappar = 0;
 	y = KANT;
+	ph0 = ph;
+	{
+		/* (fönstret kan vara lägre än skärmen som bilden är gjord för: panelen slutar vid fönstrets underkant) */
+		short wh = (short)(((GrafPtr)win)->portRect.bottom - ((GrafPtr)win)->portRect.top);
+		if (wh > 100 && wh < ph) ph = wh;
+	}
 	huvud(L);
 	rundvisningen(L);
 	n = kort_bygg(kort, KORT_MAX);
@@ -597,18 +998,22 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	foljer(L);
 	gardagen();
 	notiserna(n > 0);   /* (en incident pågår: rutorna är ihopfällda) */
+	if (vy) vyn(L);
+	else
 	{
 		int beslut = 0;
 		for (i = 0; i < n; i++) if (kort[i].larm || (kort[i].nknapp && strcmp(kort[i].nyckel, "move"))) beslut = 1;   /* (informationsrutorna döljer inte Framkalla) */
 		if (!beslut) { framkalla(); installningar(); }
+		if (y < ph - 30) radion();
 	}
-	if (y < ph - 30) radion();
 	SetGWorld(gammal, gd);
 	SetPort(win);
 	RGBForeColor(&svart); RGBBackColor(&vit);
+	SetRect(&r, 0, 0, PANEL_B, ph);
 	SetRect(&dst, 0, 0, PANEL_B, ph);
 	CopyBits((BitMap *)*pm, &((GrafPtr)win)->portBits, &r, &dst, srcCopy, NULL);
 	UnlockPixels(pm);
+	ph = ph0;
 }
 
 const Knapp *panel_klick(Point p)

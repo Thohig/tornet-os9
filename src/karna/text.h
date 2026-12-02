@@ -42,7 +42,7 @@ void spelaren_valde(const char *nyckel, int inc, int hiss, Text text);
 void chef_tillbaka(const char *nyckel);
 
 /* loggen: sort som i JS (log(text, kind)), hiss = korgens färg (-1 = ingen), pid = personen (-1 = ingen) */
-enum { LOGG_SYS, LOGG_ALERT, LOGG_CHIEF, LOGG_PERSON, LOGG_CAR, LOGG_PARK, LOGG_MOVE };
+enum { LOGG_SYS, LOGG_ALERT, LOGG_CHIEF, LOGG_PERSON, LOGG_CAR, LOGG_PARK, LOGG_MOVE, LOGG_BUTTON };
 #define LOGG_MAX 120
 typedef struct { double t, h; int sort, hiss; long pid, nr; Text text, skal; char vem[16]; } Logg;   /* skal/vem: chefens beslut */
 void logg(int sort, int hiss, long pid, const char *mall, ...);
