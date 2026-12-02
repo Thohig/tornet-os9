@@ -14,6 +14,11 @@
  * men inte när musen ligger i ett hörn satt till "aldrig", när menyraden är dold (helskärmsspel och film), eller när
  * ett program med en skapare i undantagslistan kör (förval QuickTime Player).
  *
+ * Dimning (DrawSprocket, DSpContext_FadeGamma på alla skärmar): när väntetiden har gått tonas skärmen ner under två
+ * sekunder till den valda mörkerhalten. "Före Tornet" väntar sedan tio sekunder, tonar upp och startar Tornet vila;
+ * "i stället för Tornet" stannar mörk. Aktivitet tonar upp genast. Ett "starta nu"-hörn startar Tornet vila utan
+ * dimning. (Status/Control med cscGetGamma direkt mot skärmdrivrutinen hängde UTM, docs/egen-skarmslackare.md.)
+ *
  * Tornet vila avslutar sig själv vid mus eller tangent. Märker vakten aktivitet medan den fortfarande kör efter
  * två sekunder skickar den aevt/quit (reservavslut).
  *
@@ -30,6 +35,8 @@
 #include <Power.h>
 #include <Gestalt.h>
 #include <ToolUtils.h>
+#include <CodeFragments.h>
+#include <DrawSprocket.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
@@ -41,9 +48,12 @@
 #define HORNZON 3          /* så nära hörnet (punkter) räknas musen som i hörnet */
 #define HORN_TID 60        /* ticks i ett "starta nu"-hörn innan Tornet vila startar */
 #define RESERV_TID 120     /* ticks med aktivitet medan Tornet vila kör innan vakten skickar quit */
+#define TONA_TID 120       /* ticks för att tona ner skärmen */
+#define FORE_TID 600       /* ticks i mörker innan Tornet vila startar ("före Tornet") */
 
 static int klar;
 static VaktPrefs P;
+static int dsp_ok, ljus = 100;   /* DrawSprocket startad; skärmens ljus i procent */
 
 static void logga(const char *fmt, ...)
 {
@@ -189,6 +199,14 @@ static int vilket_horn(Point m)
 	return -1;
 }
 
+/* skärmens ljus i procent av det vanliga (alla skärmar) */
+static void ljusstyrka(int procent)
+{
+	if (!dsp_ok || procent == ljus) return;
+	DSpContext_FadeGamma(NULL, procent, NULL);
+	ljus = procent;
+}
+
 /* ------------------------------------------------------------------ */
 /* Apple-händelser                                                     */
 /* ------------------------------------------------------------------ */
@@ -212,7 +230,8 @@ int main(void)
 	KeyMap tang, tang0;
 	ActivityInfo ai;
 	long pm = 0;
-	int har_pm, vilar = 0, horn = -1, horn_armerat = 1, skickat = 0, aktivitet;
+	int har_pm, vilar = 0, horn = -1, horn_armerat = 1, skickat = 0, aktivitet, dimmar = 0;
+	unsigned long dim_t = 0;
 	const char *skal, *forra_skal = 0;
 	OSErr err;
 
@@ -227,6 +246,13 @@ int main(void)
 	if (har_pm) pm_forra = ai.ActivityTime;
 	logga("=== start (byggd %s %s): Power Manager %s (attr 0x%lx)", __DATE__, __TIME__, har_pm ? "svarar" : "svarar inte", pm);
 	las_prefs();
+	if ((Ptr)DSpStartup != (Ptr)kUnresolvedCFragSymbolAddress)
+	{
+		err = DSpStartup();
+		dsp_ok = err == noErr;
+		logga("DrawSprocket: %d", err);
+	}
+	else logga("DrawSprocket finns inte: ingen dimning");
 
 	senast = logg_t = TickCount();
 	mus0 = LMGetMouseLocation();
@@ -256,6 +282,7 @@ int main(void)
 		if (kor(SKAPARE_VILA, NULL))
 		{
 			if (!vilar) { vilar = 1; skickat = 0; aktiv_t = 0; vila_t = nu; logga("Tornet vila k\x9Ar"); }
+			if (dimmar) { dimmar = 0; ljusstyrka(100); }
 			/* (aktivitet räknas först när Tornet vila har kört en stund: klicket på Prova är ingen väckning) */
 			if (aktivitet && !aktiv_t && nu - vila_t >= RESERV_TID) aktiv_t = nu;
 			if (aktiv_t && !skickat && nu - aktiv_t >= RESERV_TID)
@@ -268,6 +295,31 @@ int main(void)
 			continue;
 		}
 		if (vilar) { vilar = 0; logga("Tornet vila slutade"); senast = nu; horn_armerat = 0; }
+
+		/* dimningen: tona ner, vänta, och sedan Tornet vila ("före") eller stanna mörk ("i stället") */
+		if (dimmar)
+		{
+			unsigned long t = nu - dim_t;
+			int mal = 100 - P.dimniva;
+			if (aktivitet || P.dimning == DIM_AV)
+			{
+				ljusstyrka(100);
+				dimmar = 0;
+				logga("dimningen slutade efter %lu s", t / 60);
+				continue;
+			}
+			ljusstyrka(t < TONA_TID ? 100 - (int)((100 - mal) * (long)t / TONA_TID) : mal);
+			if (P.dimning == DIM_FORE && t >= TONA_TID + FORE_TID)
+			{
+				ljusstyrka(100);
+				dimmar = 0;
+				err = starta_vila();
+				logga("startar Tornet vila (efter dimningen): %d", err);
+				senast = nu;
+				horn_armerat = 0;
+			}
+			continue;
+		}
 
 		/* heta hörn */
 		{
@@ -298,11 +350,20 @@ int main(void)
 			}
 		}
 		forra_skal = 0;
+		if (dsp_ok && P.dimning != DIM_AV && skal[0] == 'v')
+		{
+			dimmar = 1;
+			dim_t = nu;
+			logga("dimmar till %d %% (%s, stilla i %lu s)", 100 - P.dimniva, P.dimning == DIM_FORE ? "f\x9Are Tornet" : "i st\x8Allet f\x9Ar Tornet", (nu - senast) / 60);
+			continue;
+		}
 		err = starta_vila();
 		logga("startar Tornet vila (%s, stilla i %lu s): %d", skal, (nu - senast) / 60, err);
 		senast = nu;
 		horn_armerat = 0;
 	}
+	ljusstyrka(100);
+	if (dsp_ok) DSpShutdown();
 	logga("=== slut");
 	return 0;
 }
