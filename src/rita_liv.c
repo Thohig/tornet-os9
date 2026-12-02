@@ -681,6 +681,46 @@ static void hallText(Person **lista, Syns *syns, int n)
 	}
 }
 
+/* ljudeffekterna (drawFxPx i pixfolk.js): samma effekt på samma våning visas en gång, med "xn" när flera hissar säger
+ * samma sak – annars staplas de och täcker displayerna */
+static void rita_fx(double dt)
+{
+	int i, j, k, gjord[FX_MAX];
+	char s[160];
+	for (i = 0; i < fx_n; i++)
+	{
+		Fx *f = &fx_lista[i];
+		f->life -= dt; f->y -= 30 * dt;
+		if (f->band == -99999) f->band = (int)jsround(f->y / K_FLOOR_H);
+		gjord[i] = 0;
+	}
+	for (i = 0; i < fx_n; i++)
+	{
+		const char *ti;
+		double xs = 0, lv = -1;
+		int n = 0, olika = 0, bast = i;
+		double xr[FX_MAX];
+		if (gjord[i]) continue;
+		ti = T_str(&fx_lista[i].t);
+		strncpy(s, ti, sizeof(s) - 8); s[sizeof(s) - 8] = 0;
+		for (j = i; j < fx_n; j++)
+		{
+			if (gjord[j] || fx_lista[j].band != fx_lista[i].band || strcmp(T_str(&fx_lista[j].t), s)) continue;
+			gjord[j] = 1;
+			xs += fx_lista[j].x;
+			if (fx_lista[j].life > lv) { lv = fx_lista[j].life; bast = j; }
+			for (k = 0; k < olika && xr[k] != jsround(fx_lista[j].x); k++) ;
+			if (k == olika) xr[olika++] = (double)jsround(fx_lista[j].x);
+			n++;
+		}
+		if (fx_lista[bast].life <= 0) continue;
+		if (olika > 1) { char m[8]; sprintf(m, " x%d", olika); strcat(s, m); }
+		rtext_skala(X(xs / n), Y(fx_lista[bast].y) - 6, s, fx_lista[bast].color, MITTEN, INK, fx_lista[bast].size > 24 ? 3 : 2);
+	}
+	for (i = 0, k = 0; i < fx_n; i++) if (fx_lista[i].life > 0) fx_lista[k++] = fx_lista[i];
+	fx_n = k;
+}
+
 /* chefens pratbubbla vid kontrollbordet (drawChiefPx i pixhall.js) */
 static void chefBubbla(void)
 {
@@ -777,6 +817,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	rita_inc_sent(h, dt);
 	rita_taket_och_skenan(h, anim, dt);
 	chefBubbla();
+	rita_fx(dt);
 	rita_inc_banderoller();
 }
 

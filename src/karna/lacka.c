@@ -102,6 +102,7 @@ int startLeakAt(int f)
 		if (p->floor == S.leak.src && p->state == P_OFFICE && !p->role) pev(p, "Ett r\232r har spruckit \320 det forsar ur taket!");
 	}
 	logg(LOGG_ALERT, -1, -1, "Ett vattenr\232r har spruckit p\214 {0}{1} \320 vattnet rinner ned\214t", vaning_et(S.leak.src), "");
+	fx(380, 0, "PLASK!", 0x3f7cff, 1.6, 0);
 	incidentStarted();
 	noteCars();
 	return 1;
@@ -189,7 +190,7 @@ void leakTick(double dt)
 	{
 		Person *p = S.people[i];
 		if (p->dead || p->dog || !wetHas(p->floor) || (p->state != P_TOQUEUE && p->state != P_EXITING) || S.leak.shut) continue;
-		if (s_rng(LK_) < SLIP_K * dt) { S.leak.slips++; S.stats.stumbles++; if (p->mood < 1) p->mood = 1; pev(p, "Halkar p\214 det bl\232ta golvet \320 OJ!"); }
+		if (s_rng(LK_) < SLIP_K * dt) { S.leak.slips++; S.stats.stumbles++; if (p->mood < 1) p->mood = 1; pev(p, "Halkar p\214 det bl\232ta golvet \320 OJ!"); fx(p->x, 0, "OJ!", 0xffe14d, 1.1, 0); }
 	}
 }
 void leakReset(void) { int k; S.leak.finns = 0; for (k = 0; k < HISSAR; k++) S.elevators[k].wetLock = 0; }

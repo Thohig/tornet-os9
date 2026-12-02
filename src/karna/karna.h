@@ -373,6 +373,7 @@ void makeElevator(Hiss *e, int i);
 void updateElevator(Hiss *e, double dt);
 void releaseCalls(Hiss *e);
 int posOf(Hiss *e, int f);
+
 const char *last_text(Person *p);   /* lastens namn (bara texterna) */
 int deckOf(Hiss *e, int f);
 int carCallsHas(Hiss *e, int f);
@@ -430,6 +431,14 @@ void log_(void);   /* (loggen kommer i steg 5) */
 
 #include "incidenter.h"
 #include "text.h"
+/* ljudeffekterna i bilden (S.fx): fx.c lägger till, grafiken räknar ner; texten är en mall (översätts när den ritas) */
+#define FX_MAX 48
+typedef struct { double x, y, life; Text t; unsigned long color; int size, band; } Fx;
+extern Fx fx_lista[FX_MAX];
+extern int fx_n;
+void fx(double x, double y, const char *text, unsigned long color, double life, int size);
+void fx_text(double x, double y, Text t, unsigned long color, double life, int size);
+void fx_tom(void);
 /* panelens informationsrutor (hud.js): 0 = ingen ruta; rad får plats med fyra rader */
 int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss);
 /* flyttkortets val (MOVE_ROUTES, setMoveRoute, setMoveBlankets, setMoveWind i visits.js) */

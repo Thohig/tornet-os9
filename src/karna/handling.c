@@ -174,6 +174,26 @@ int act_framkalla_hiss(int typ, int id)
 	}
 	return 0;
 }
+/* turistbussen (bus i input.js): kommer den inte säger skylten varför, och loggen berättar */
+int act_buss(void)
+{
+	double x = 250 + 200, y = K_FLOOR_Y(V_LOBBY) - 4 - 90;   /* (i hallen: VIEW.x0 + 200, surf(LOBBY) - 90) */
+	int n;
+	if (S.fire.finns) return 0;
+	n = spawnBus();
+	if (n < 0) return 0;
+	if (!n)
+	{
+		double h = busFrom(hour());
+		if (h < 0) fx(x, y, "ST\200NGT \320 KOM IMORGON!", 0xff5d52, 2.5, 24);
+		else fx_text(x, y, Tx("F\205RST KL {0}!", klocka(h)), 0xff5d52, 2.5, 24);
+		if (h < 0) logg(LOGG_SYS, -1, -1, "Bussen v\212nde \320 takterrassen och Sky Caf\216 hinner inte ta emot en tur till i dag");
+		else logg(LOGG_SYS, -1, -1, "Bussen v\212nde \320 takterrassen och Sky Caf\216 \212r st\212ngda, Stadsturen kan komma fr\214n {0}", klocka(h));
+		return 0;
+	}
+	fx(x, y, "TURISTBUSS!", 0xff8c42, 2, 30);
+	return 1;
+}
 /* Framkalla på en viss våning (trig:fire:f och trig:leak:f i JS) */
 int act_framkalla_vaning(int typ, int f)
 {
@@ -187,7 +207,9 @@ long act_besokare(int f)
 	Person *p;
 	if (S.fire.finns || f < 0 || f >= V_FLOORS) return -1;
 	p = spawnVisitor(f, 60 + 60 > K_WAIT_X1 - 20 ? K_WAIT_X1 - 20 : 60 + 60, SAKNAS, 0);   /* (BX0 + 60, inom BX0 + 40 … WAIT_X1 - 20) */
-	return p ? p->id : -1;
+	if (!p) { fx(120, K_FLOOR_Y(f) - 4 - 70, "ST\200NGT!", 0xff5d52, 1.2, 0); return -1; }
+	fx(120, K_FLOOR_Y(f) - 4 - 70, "+1!", 0x7cf06b, 1.2, 0);
+	return p->id;
 }
 /* knappen i Framkalla är grå (trig.off i incui.js) */
 int trig_av(int typ)
@@ -243,7 +265,7 @@ int act_framkalla(int typ)
 	case TRIG_KYLA: return setWeather(1);
 	case TRIG_VARME: return setWeather(0);
 	case TRIG_KAOS: return startChaos();
-	case TRIG_BUSS: return spawnBus() > 0;
+	case TRIG_BUSS: return act_buss();
 	case TRIG_VISNING: return orderVisning(0);
 	}
 	return 0;

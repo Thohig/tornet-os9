@@ -157,6 +157,7 @@ void balkTick(double dt, int work, int parked)
 		next = moveItemAt(moveStHatch());
 		if (next < 0) { balkFas = BA_FETCH; return; }
 		moveSetSt(next, moveStHoist()); B.item = next; balkFas = BA_LOWER;
+		fx(966 + 16, B.y - 20,   /* (TOWER_X1[TOP] i config.js) */ "H\201LL I!", 0xffd23f, 1.4, 0);
 		return;
 	}
 	if (balkFas == BA_LOWER)

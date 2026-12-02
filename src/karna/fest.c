@@ -163,9 +163,11 @@ void partyTick(double dt)
 		{
 			S.party.popped++;
 			pev(who, "POFF! Ballongen sm\212llde i d\232rren");
+			fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "POFF!", 0xff5d52, 1.2, 14);
 			if (who->harPartyBag) who->cargo = who->partyBag; else { who->cargo.kind = LAST_INGEN; who->cargo.kg = 0; }
 			who->harPartyBag = 0;
 		}
+		else fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "BOING!", 0xffe14d, 1, 14);
 	}
 	if (S.party.ph == PF_ON && S.t >= S.party.endAt)
 	{

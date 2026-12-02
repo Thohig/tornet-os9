@@ -46,6 +46,7 @@ int startRulltrappa(void)
 		pev(p, "Rulltrappan tv\212rstannar \320 snubblar till och f\214r g\214 resten");
 	}
 	S.rulltrappa.jan = callEsc()->id;
+	if (S.rulltrappa.stumbled) fx(ESC_FOOT + 70, K_FLOOR_Y(V_LOBBY) - 60, "OJ!", 0xffe14d, 1.2, 0);
 	if (S.rulltrappa.stumbled) logg(LOGG_ALERT, -1, -1, "Rulltrappan tv\212rstannade \320 {0} snubblade till", taltext(S.rulltrappa.stumbled));
 	else logg(LOGG_ALERT, -1, -1, "Rulltrappan tv\212rstannade \320 n\232dstoppet har l\232st ut");
 	incidentStarted();

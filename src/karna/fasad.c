@@ -76,6 +76,7 @@ void panoStick(Hiss *e)
 		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Hiss {0} tv\212rstannade utanp\214 huset \320 vi h\212nger p\214 fasaden! (hydrauliken)", e->name);
 	}
 	logg(LOGG_ALERT, e->id, -1, "{0} sitter fast p\214 fasaden mellan tv\214 v\214ningar \320 {1} inst\212ngda, r\212ddningstj\212nsten larmas", e->name, taltext(e->npass));
+	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "KLONK!", 0xff9f1c, 1.6, 0);
 	rerouteStranded();
 	rebuildPicks();
 	incidentStarted();

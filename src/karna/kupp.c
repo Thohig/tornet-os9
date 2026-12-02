@@ -426,7 +426,11 @@ void heistTick(double dt)
 		n = gangList(g);
 		for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR && there(g[i], BANK)) drillers++;
 		if (!S.power && drillers) { double d = S.heist.drill + dt * drillers / 2.0 / (DRILL_S / 5); S.heist.drill = d < 1 ? d : 1; }
-		else if (drillers && S.t >= S.heist.drillOff) { double d = S.heist.drill + dt * drillers / 2.0 / DRILL_S; S.heist.drill = d < 1 ? d : 1; }
+		else if (drillers && S.t >= S.heist.drillOff)
+		{
+			double d = S.heist.drill + dt * drillers / 2.0 / DRILL_S; S.heist.drill = d < 1 ? d : 1;
+			if (floor(S.t * 0.7) != floor((S.t - dt) * 0.7)) fx(175, K_FLOOR_Y(BANK) - 40, "BRRRRR", 0xffd23f, 1, 12);
+		}
 		if (S.heist.drill >= 1) { flee(); return; }
 	}
 	if (S.heist.police && S.t >= S.heist.stormAt)

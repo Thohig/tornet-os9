@@ -51,6 +51,7 @@ int startCrash(void)
 	S.crash.until = S.t + s_rand(KR_, 110, 160); S.crash.nextLine = S.t + SUPPORT_DT[0];
 	dropAll();
 	logg(LOGG_ALERT, -1, -1, "Hiss-O-Matic 3000 har kraschat! Hissarna g\214r i n\232dl\212ge och stannar p\214 varje v\214ning");
+	fx(380, 0, "FATAL ERROR", 0x3f7cff, 2, 0);
 	incidentStarted();
 	return 1;
 }
@@ -105,6 +106,7 @@ void crashTick(double dt)
 		/* den andra omstarten lyckas alltid (rng dras ändå först) */
 		if (s_rng(KR_) < BOOT_OK || S.crash.boots >= 2) { finish(); return; }
 		S.crash.ph = KR_NOD; S.crash.failed++; S.crash.mode = KR_INGEN;
+		fx(380, 0, "BL\205 SK\200RM", 0x3f7cff, 2, 0);
 		u = S.t + s_rand(KR_, 40, 70);
 		if (u > S.crash.until) S.crash.until = u;
 		for (k = 0; k < HISSAR; k++) S.elevators[k].restartAt = 0;
