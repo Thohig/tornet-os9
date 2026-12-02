@@ -395,6 +395,8 @@ static int nvip;
 static struct { int finns, state; double y; int besok; } heli;
 int heli_syns(void) { return heli.finns; }   /* (tidslinjen i panelen) */
 enum { HELI_LAND, HELI_PARKED, HELI_LEAVE };
+/* helikoptern för regissören: 0 = ingen, 1 = landar, 2 = står på taket, 3 = lyfter */
+int heli_lage(void) { return heli.finns ? heli.state + 1 : 0; }
 
 static const char *const VIP_NAMES[5] = { "VD Gunilla", "Ministern", "Rockstj\212rnan Ziggy", "Arvtagaren", "Astronauten" };
 static void spawnVips(Vipbesok *v)

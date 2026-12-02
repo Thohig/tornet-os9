@@ -156,7 +156,7 @@ static void regin(const PanelLage *L)
 	TextFace(normal);
 	if (t) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t->why), 0x000000);
 	if (L->regi) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, regi_tanke(), 0x606060);
-	else if (regi_pa) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt("S\212g till n\212r jag ska ta \232ver bilden igen (A)."), 0x606060);
+	else if (regi_pa) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(L->paus ? "Pausat. Jag h\212mtar mer kaffe." : "S\212g till n\212r jag ska ta \232ver bilden igen (A)."), 0x606060);
 }
 
 /* rundvisningen (paint i intro.js): guidens replik, var de är och knapparna */

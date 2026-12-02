@@ -78,6 +78,7 @@ static int atPost(Person *p)
 }
 Person *crewPersonPublic(int i) { return crewPerson(i); }
 int atPostPublic(Person *p) { return p && p->crewId >= 0 && atPost(p); }
+int crew_postvaning(int crewId) { return crewId >= 0 && crewId < PERSONAL ? postFloor(personal[crewId].post) : -1; }
 /* driftchefen som har passet (chiefOnDuty): den andra chefen från sitt pass, annars den första */
 int chiefIndexNow(double h)
 {

@@ -13,7 +13,7 @@
 #define SVC_MAX 2
 #define WARM_AT 0.8
 
-static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief; } C;
+static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief, heistWait, heistPlan, heistSignal; } C;
 
 int crewAlarm(void);
 void startFan(Hiss *e);
@@ -179,6 +179,31 @@ static void strategyTick(double dt)
 	}
 }
 
+/* kuppen: polisens insatsledare (INSATS i chief.js) – vänta ut dem (strömmen klipps inte), gå in via garaget */
+int heistChoice(int vad);
+static void heistChiefTick(void)
+{
+	static const char *const INSATS = "Insatsledaren";
+	if (!chef_fri("heist")) return;
+	if (!C.heistWait)
+	{
+		C.heistWait = 1;
+		heistChoice(KH_WAIT); heistChoice(KH_GARAGE);
+		beslut_av(INSATS, "heist", INC_HEIST, -1, Tx("Vi v\212ntar ut dem \320 str\232mmen stannar p\214"), Tx("klipper vi str\232mmen sl\212pper valvets magnetl\214s, och det \212r precis vad de vill"), Tx("Ingen klipper str\232mmen!"));
+	}
+	else if (!C.heistPlan && S.t - S.heist.policeAt > 12)
+	{
+		C.heistPlan = 1;
+		beslut_av(INSATS, "heist", INC_HEIST, -1, Tx("Insatsstyrkan g\214r in via garaget"), Tx("sk\214pbilen st\214r vid lastkajen \320 utan den kommer de ingenstans"), Tx("Vi tar dem vid lastkajen."));
+	}
+	else if (S.heist.signal && !C.heistSignal)
+	{
+		Person *h = personById(S.heist.hero);
+		C.heistSignal = 1;
+		beslut_av(INSATS, "heist", INC_HEIST, -1, Tx("Ljussignal fr\214n taket \320 vi g\214r in tidigare"), Tx("{0} vet var de \212r", h ? h->name : "n\214gon"), Tx("Vi har kontakt \320 snart g\214r vi in!"));
+	}
+}
+
 void chiefTick(double dt)
 {
 	int a = crewAlarm();
@@ -194,8 +219,9 @@ void chiefTick(double dt)
 		for (k = 0; k < HISSAR; k++) if (!S.elevators[k].hot && !S.elevators[k].fan) { sprintf(nyckel, "heat%d", k); beslut_slut(nyckel); }
 	}
 	panoChiefDone();
-	/* kuppen: polisens insatsledare bestämmer (standardvalen: vänta och gå in via garaget) och chefen sitter bunden;
+	/* kuppen: polisens insatsledare bestämmer (heistChiefTick: vänta ut dem och gå in via garaget) och chefen sitter bunden;
 	 * på rast tar chefen inga beslut – registrets beslut rensas ändå när incidenten är över */
+	if (S.heist.finns && S.heist.police && S.heist.ph != KU_DONE) heistChiefTick();
 	if (heistTied() || !S.chiefOn) { gondolaChiefTick(0); dogChiefTick(0); leakChiefTick(0); crashChiefTick(0); tunnelChiefTick(0); panicChiefTick(0); partyChiefTick(0); rulltrappaChiefTick(0); return; }
 	stormChief();
 	fireTick_();

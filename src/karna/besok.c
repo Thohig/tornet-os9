@@ -195,6 +195,7 @@ int moveStHoist(void) { return ST_HOIST; }
 int moveStTerrace(void) { return ST_TERRACE; }
 int moveStLift(void) { return ST_LIFT; }
 double moveItemKg(int i) { return M.finns ? M.items[i].kg : 0; }
+const char *moveItemNamn(int i) { return M.finns ? bohag[M.items[i].key].namn : 0; }
 const char *moveItemFigur(int i) { return M.finns ? bohag[M.items[i].key].sprite : 0; }
 
 static int freightQueue(void)
@@ -500,6 +501,8 @@ enum { AM_CALLED, AM_ONWAY, AM_TRANSPORT, AM_DONE };
 static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; char pname[24]; } A;
 /* ambulanspersonalen är i huset (skylten och blåljuset i entrén) */
 int ambulans_syns(void) { return A.finns && A.state != AM_DONE && A.state != AM_CALLED; }
+/* ambulansen för regissören: larmad och inte klar (S.medic.state !== 'done'), våningen och den som svimmade */
+int ambulans_regi(int *f, const char **namn) { if (!A.finns || A.state == AM_DONE) return 0; *f = A.floor; *namn = A.pname; return 1; }
 /* ambulansen är larmad (finns), när, vart och till vem (tidslinjen i panelen) */
 int ambulans_larm(double *t0, int *f, const char **namn) { if (!A.finns) return 0; *t0 = A.t0; *f = A.floor; *namn = A.pname; return 1; }
 static double medicAt;

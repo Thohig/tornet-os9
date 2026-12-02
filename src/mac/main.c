@@ -233,7 +233,7 @@ static void textskylt(const Rect *bild)
 	}
 	snprintf(rad1, sizeof(rad1), "%s %s  %s", regi_aktiv ? "\245 LIVE" : "||", regi_vem(), show);
 	rad2[0] = 0;
-	if (S.chiefOn && chef_say.dec && S.t < chef_say.until) { snprintf(rad2, sizeof(rad2), "%s: %s", chef_namn(hour()), T_str(&chef_say.text)); n++; }
+	if (S.chiefOn && chef_say.dec && S.t < chef_say.until) { snprintf(rad2, sizeof(rad2), "%s: %s", chef_say_vem(), T_str(&chef_say.text)); n++; }
 	if (bio) n++;
 	TextFont(kFontIDGeneva); TextSize(bio ? 12 : 9); TextFace(bio ? bold : normal);
 	hrad = bio ? 16 : 12;

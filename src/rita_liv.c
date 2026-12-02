@@ -893,7 +893,7 @@ static void rita_fx(double dt)
 static void chefBubbla(void)
 {
 	char s[400];
-	if (!S.chiefOn || !chef_say.until || S.t - chef_say.t0 > 3.5 || chefX < 0) return;
+	if (!S.chiefOn || !chef_say.until || chef_say.who[0] || S.t - chef_say.t0 > 3.5 || chefX < 0) return;
 	snprintf(s, sizeof(s), "%s: \"%s\"", chef_namn(hour()), T_str(&chef_say.text));
 	bubbla(s, chefX, chefY - 14, chef_say.dec ? 0xfff6a8 : 0xffffff, 1);
 }

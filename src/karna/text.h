@@ -28,11 +28,13 @@ typedef struct { char nyckel[12]; int inc, hiss, info; double t, h; Text text, s
 #define BESLUT_MAX 60
 void beslut(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say);
 void beslut_info(const char *nyckel, int inc, int hiss, Text text, Text skal, Text say);
+void beslut_av(const char *who, const char *nyckel, int inc, int hiss, Text text, Text skal, Text say);   /* (o.who: polisens insatsledare) */
+const char *chef_say_vem(void);               /* vem repliken är från: who eller driftchefen i tjänst */
 const Beslut *beslut_rad(int i);              /* 0 = det senaste */
 const Beslut *beslut_nu(const char *nyckel);  /* beslutet som gäller för nyckeln, eller 0 */
 void beslut_slut(const char *nyckel);         /* incidenten är över: beslutet gäller inte längre */
 const char *chef_namn(double h);              /* driftchefen i tjänst (Gun-Britt eller Rune) */
-typedef struct { Text text; double t0, until; int dec; } ChefSay;
+typedef struct { Text text; double t0, until; int dec; char who[16]; } ChefSay;   /* who: någon annan än chefen (insatsledaren), "" = chefen */
 extern ChefSay chef_say;                      /* repliken i kontrollrummet (until <= S.t: ingen) */
 void beslut_tom(void);
 int har_beslut(const char *nyckel);           /* finns ett beslut som gäller (chefens eller spelarens)? */

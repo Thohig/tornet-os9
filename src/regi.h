@@ -4,7 +4,7 @@
 
 #include "karna/text.h"
 
-enum { TG_HISS = 1, TG_PERSON, TG_VANING, TG_PUTSARE, TG_GATAN };   /* tagningens sort (kind i JS) */
+enum { TG_HISS = 1, TG_PERSON, TG_VANING, TG_PUTSARE, TG_GATAN, TG_BALK };   /* tagningens sort (kind i JS) */
 typedef struct { char nyckel[16]; double score; int sort; long id; Text why; int urgent; double t0; } Tagning;
 
 extern int regi_pa;                 /* spelaren vill ha regissören (VIEW.autoWant) */

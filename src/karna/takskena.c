@@ -128,6 +128,17 @@ enum { LI_INGEN, LI_CLOSEE, LI_UP, LI_OPENT, LI_LOAD, LI_CLOSET, LI_DOWN, LI_OPE
 
 int liftLoadItem(void) { return liftItem; }
 double liftLoadKg(void) { return liftItem >= 0 ? moveItemKg(liftItem) : 0; }
+const char *moveItemNamn(int i);
+int moveItemAt(int st);
+int moveStHatch(void);
+/* hissbalken för regissören: 1 = ett lass sänks eller hakas på (lower/hook), med namnet (0 = okänt);
+ * y = balken, *aktiv = den jobbar (phase !== 'idle') */
+int balk_regi(double *y, int *aktiv, const char **namn)
+{
+	int it = B.item >= 0 ? B.item : moveItemAt(moveStHatch());
+	*y = B.y - 10; *aktiv = balkFas != BA_IDLE; *namn = it >= 0 ? moveItemNamn(it) : 0;
+	return balkFas == BA_LOWER || balkFas == BA_HOOK;
+}
 
 void hissbalk_reset(void) { B.y = PARK_Y; B.t = 0; B.item = -1; liftLage = LI_INGEN; liftItem = -1; liftT = 0; }
 
