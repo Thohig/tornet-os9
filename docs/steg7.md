@@ -23,8 +23,9 @@ Första provet gjordes 2026-12-02 med utgåva 0.9c.
   bilder/s** på G4:an (ritningen 58–62 ms per bild), och 29,9 bilder/s i UTM (4,2 ms). Nästa steg för farten är att
   rita och kopiera bara det som ändrats, och att mäta `rita_liv` och 32-bitarskopian närmare. Tornet vila är inte
   omprovad på G4:an efter rättelsen.
-- **Textskylten** visar `√â` när regissören inte har någon tagning: strängen `"É"` i `main.c` är UTF-8 i källfilen.
-  Det ska vara `\311` (…), som i JS.
+- **Textskylten** visade `√â` när regissören inte hade någon tagning (strängen `"É"` i `main.c` var UTF-8). Rättad
+  till `\311` (…), som i JS. Samtidigt fick kontrollpanelen titeln *Tornet skärmsläckare* (förut *Tornet vakt*) och
+  Tornet vila tornets ikon (BNDL för `TrnV` och `ikon.r`).
 - **Musklick via reläet** når inte fram på G4:an: musen flyttar sig, men knappen trycks inte (`click` och `drag`).
   Tangenterna fungerar (`key return` startade spelet från välkomstrutan). Det gäller testbänken, inte Tornet.
 - **Inte provat än:** spelet med tusentals färger, ljudet, musiken och talet, dimningen, vakten som tillägg efter

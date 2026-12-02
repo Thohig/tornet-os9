@@ -9,7 +9,7 @@ resource 'MBAR' (128) { { 128, 129 } };
 
 resource 'MENU' (128) {
 	128, textMenuProc, allEnabled, enabled, apple,
-	{ "Om Tornet vakt...", noIcon, noKey, noMark, plain;
+	{ "Om Tornet sk\$8Armsl\$8Ackare\$C9", noIcon, noKey, noMark, plain;
 	  "-", noIcon, noKey, noMark, plain }
 };
 
@@ -91,7 +91,7 @@ resource 'DITL' (128) {
 };
 
 resource 'DLOG' (128) {
-	{ 60, 40, 314, 460 }, noGrowDocProc, invisible, goAway, 0, 128, "Tornet vakt", centerMainScreen
+	{ 60, 40, 314, 460 }, noGrowDocProc, invisible, goAway, 0, 128, "Tornet sk\$8Armsl\$8Ackare", centerMainScreen
 };
 
 /* Appearance: temats bakgrund och kontroller */

@@ -85,8 +85,13 @@ add_application(TornetVila
     src/beskriv.c
     ${KARNA}
     src/mac/skarmslackare/vila.r
+    src/mac/ikon.r
     CREATOR "TrnV"
 )
+# (Finder läser ikonen bara om hasBundle är satt, som för Tornet)
+add_custom_command(TARGET TornetVila_APPL POST_BUILD
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/bundleflagga.py TornetVila.bin
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_target_properties(TornetVila PROPERTIES COMPILE_OPTIONS "-std=gnu89;-O2;-ffp-contract=off;-Wdeclaration-after-statement;-ffunction-sections;-Wall;-Wno-pointer-sign")
 set_target_properties(TornetVila PROPERTIES LINK_FLAGS "-Wl,-gc-sections")
 target_link_libraries(TornetVila m MenusLib)
