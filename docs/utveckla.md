@@ -47,12 +47,16 @@ och `.hqx` från `dist/<version>/`, och en publicerad utgåva installeras först
 ### Installera en utgåva över ssh
 
 ```bash
-H=dist/0.9d/Tornet-0.9d.hqx
-ssh -F ~/code/system9ssh/ssh_config utm 'rx -t TEXT -c BnHq "HD:Desktop Folder:Installationer och skivavbilder:Tornet-0.9d.hqx"' < $H
+H=dist/0.9e/Tornet-0.9e.hqx
+ssh -F ~/code/system9ssh/ssh_config utm 'rx -t TEXT -c BnHq "HD:Desktop Folder:Installationer och skivavbilder:Tornet-0.9e.hqx"' < $H
 ssh -F ~/code/system9ssh/ssh_config utm 'trash "HD:Applications (Mac OS 9):Tornet:Tornet"'
+ssh -F ~/code/system9ssh/ssh_config utm 'trash "HD:Desktop Folder:Tornet"'
 ssh -F ~/code/system9ssh/ssh_config utm 'debinhex - "HD:Applications (Mac OS 9):Tornet:Tornet"' < $H
 ```
 
-Skrivbordets alias pekar på filen och följer med när den byts ut på samma plats. Om det försvinner görs ett nytt
-i Findern: markera spelet, Kommando-M, och flytta aliaset till skrivbordet med namnet *Tornet*. Flyttas det med
-`mv` över ssh syns det först efter en omstart, och då uppe till vänster under menyraden.
+Aliaset måste göras om vid varje utgåva. Ett alias letar först efter filens ID och först sedan efter sökvägen, så
+ett gammalt alias startar den förra utgåvan ur papperskorgen. Gör det nya i Findern: öppna mappen *Tornet*,
+markera spelet, Kommando-M, dra aliaset till skrivbordet och döp om det till *Tornet* (Retur, skriv, Retur).
+Över ssh går det med `click`, `key` och `drag`. Flytta inte aliaset med `mv`: Findern ser det först efter en
+omstart, och då uppe till vänster under menyraden. Prova med `run -t 12 "HD:Desktop Folder:Tornet"`: loggens
+rad `=== start Tornet <version>` visar vilken utgåva som startade.
