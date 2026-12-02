@@ -239,7 +239,7 @@ static void regin(const PanelLage *L)
 	TextFace(bold);
 	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, L->regi ? 0xc81e3a : 0x404040);
 	TextFace(normal);
-	if (t) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&t->why), 0x000000);
+	if (t) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, regi_visar(t), 0x000000);
 	if (L->regi) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, regi_tanke(), 0x606060);
 	else if (regi_pa) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, oversatt(L->paus ? "Pausat. Jag h\212mtar mer kaffe." : "S\212g till n\212r jag ska ta \232ver bilden igen (A)."), 0x606060);
 }

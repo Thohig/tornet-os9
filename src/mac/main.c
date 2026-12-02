@@ -219,7 +219,7 @@ static void textskylt(const Rect *bild)
 	if (regi_aktiv)
 	{
 		const Tagning *tg = regi_tagning();
-		show = tg ? T_str(&tg->why) : "É";
+		show = tg ? regi_visar(tg) : "É";
 	}
 	else
 	{

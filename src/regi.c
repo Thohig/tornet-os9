@@ -45,7 +45,7 @@ static struct { char nyckel[16]; double v; } seen[64];
 static int nseen;
 static double cleanerShown = -1e9;
 static long lastDay = -1;
-static struct { int finns; double t0, t1, seenT; int floor; } rescues[HISSAR];   /* t1 NaN = sänks fortfarande */
+static struct { int finns; double t0, t1, seenT; int floor; } rescues[HISSAR];   /* t1 NaN = sänks fortfarande; tiderna i speltid (S.t) */
 
 /* grafikens slump (vrand): påverkar aldrig simuleringen */
 static unsigned long vfro = 12345;
@@ -71,7 +71,20 @@ static int visible(Person *p)
 {
 	if (p->dead) return 0;
 	if (p->state == P_RIDE || p->state == P_ROPE) return 1;
-	return p->syn.har && (p->syn.vis || p->syn.win) && p->syn.state == p->state;
+	if (!p->syn.har) return 0;
+	if (p->syn.state == p->state) return p->syn.vis || p->syn.win;
+	/* Regissören går före bilden i bildrutan (main.c), så grafiken har inte sett det nya läget än. Det förra
+	 * gäller en bildruta till, som i landPos: i hallen syns hen fortfarande, i rummet bara vid ett fönster. Annars
+	 * försvann personen varje gång hen bytte läge, och regissören klippte bort tagningen (ambulansen). */
+	switch (p->state)
+	{
+	case P_TOQUEUE: case P_WAIT: case P_BOARDING: case P_EXITING: case P_STAIRS: case P_PLATFORM:
+		return p->syn.vis || p->syn.win || p->syn.state == P_RIDE;
+	case P_OFFICE:
+		return p->spot && p->spot->win;
+	default:
+		return 0;
+	}
 }
 static int floorWithTag(unsigned long tag)
 {
@@ -241,13 +254,13 @@ static void carShots(int lowering)
 	{
 		Hiss *e = &S.elevators[k];
 		int n = e->npass;
-		if (rescues[k].finns && tid - rescues[k].seenT > 1) rescues[k].finns = 0;
-		if (rescues[k].finns) rescues[k].seenT = tid;
+		if (rescues[k].finns && S.t - rescues[k].seenT > 1) rescues[k].finns = 0;
+		if (rescues[k].finns) rescues[k].seenT = S.t;
 		if (e->mode == M_RESCUE)
 		{
 			if (!rescues[k].finns || DEF(rescues[k].t1))
 			{
-				rescues[k].finns = 1; rescues[k].t0 = S.t; rescues[k].floor = e->rescueTarget; rescues[k].t1 = UNDEF; rescues[k].seenT = tid;
+				rescues[k].finns = 1; rescues[k].t0 = S.t; rescues[k].floor = e->rescueTarget; rescues[k].t1 = UNDEF; rescues[k].seenT = S.t;
 			}
 			add(K("rescue", k), 96, TG_HISS, k, e->rs == RS_OPEN ? Tx("D\232rrarna i {0} g\214r upp \320 {1} kliver ut", e->name, taltext(n))
 				: Tx("{0} n\232ds\212nks till {1} \341 {2} inst\212ngda", e->name, fl(e->rescueTarget), taltext(n)), S.t - rescues[k].t0 < 1);
@@ -537,6 +550,13 @@ void regi_tick(double dt, int paus)
 
 int regi_y(double *y) { return nu.nyckel[0] && shotY(&nu, y); }
 const Tagning *regi_tagning(void) { return nu.nyckel[0] ? &nu : 0; }
+/* tagningens text som den visas: utan mellanslaget först, där JS har en ikon (C har inga emoji) */
+const char *regi_visar(const Tagning *t)
+{
+	const char *s = T_str(&t->why);
+	while (*s == ' ') s++;
+	return s;
+}
 int regi_klipp(void) { return tid - klippT < 1.2; }
 
 /* de brådskande tagningarna när regissören senast vilade (resume i director.js) */
@@ -621,7 +641,7 @@ static Person *borta(void)
 static int glesnar(void) { return !strncmp(nu.nyckel, "full", 4) && nu.sort == TG_HISS ? S.elevators[nu.id].npass : -1; }
 
 static const struct { const char *nyckel; const char *t[4]; } THOUGHTS[] = {
-	{ "warn", { "N\212got \212r p\214 g\214ng \320 b\212st att vara d\212r f\232rst.", "Den d\212r siffran gillar jag inte\311", "Kaffet f\214r v\212nta." } },
+	{ "warn", { "N\214got \212r p\214 g\214ng \320 b\212st att vara d\212r f\232rst.", "Den d\212r siffran gillar jag inte\311", "Kaffet f\214r v\212nta." } },
 	{ "chief", { "Chefen best\212mmer \320 jag visar varf\232r.", "Nu blir det beslut i kontrollrummet.", "Chefen har den d\212r blicken igen." } },
 	{ "fire", { "Brand! Alla sk\212rmar p\214 det h\212r.", "H\214ll kameran stilla, h\214ll kameran stilla\311", "Det h\212r ska med i kv\212llsnyheterna." } },
 	{ "ff", { "D\212r kommer brandk\214ren \320 snyggt jobbat.", "F\232ljer brandm\212nnen hela v\212gen upp." } },

@@ -14,6 +14,7 @@ void regi_tick(double dt, int paus);
 /* var kameran ska (världens y), 0 = ingen tagning just nu */
 int regi_y(double *y);
 const Tagning *regi_tagning(void);  /* tagningen som visas, eller 0 */
+const char *regi_visar(const Tagning *t);   /* tagningens text som den visas */
 int regi_klipp(void);               /* klippte nyss (för LIVE-märket) */
 /* ska regissören ta tillbaka kameran? fri = verkliga sekunder sedan spelaren tog den, foljer = spelaren följer
  * en hiss eller en person (då är det spelarens val) */
