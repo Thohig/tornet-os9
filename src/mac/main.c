@@ -444,11 +444,26 @@ static void framat(double dt)
 	simsek += sekunder() - t0;
 }
 
+/* en incident börjar: kameran tittar till våningen i 5 s utan att släppa det den följer (peekFloor i view.js) */
+static double titta_t;
+static double titta_y;
+static void titta_till(int floor) { titta_y = FLOOR_Y(floor) - FLOOR_H / 2; titta_t = anim + 5; }
+
 /* kameran följer det man klickat på */
 static void kameran(double dt)
 {
 	double y;
 	short mal, nu;
+	if (!regi_aktiv && anim < titta_t)
+	{
+		/* (regissören klipper själv dit – det gäller bara när spelaren har kameran) */
+		mal = (short)(titta_y / PX - synliga_rader() / 2);
+		nu = (short)(rulla + (mal - rulla) * 0.2);
+		if (nu == rulla && mal != rulla) nu += mal > rulla ? 1 : -1;
+		rulla = nu;
+		satt_lista();
+		return;
+	}
 	if (!regi_aktiv && regi_pa)
 	{
 		regi_fri += dt;
@@ -1033,6 +1048,7 @@ int main(void)
 	/* första gången: uppstarten i DOS-svart och välkomstrutan (startGame i start.js) */
 	if (!val.v[VAL_UPPSTART]) { val.v[VAL_UPPSTART] = 1; val_spara(&val); start_uppstart(win); }
 	start_rita_om = rita_allt;
+	sim_incident = titta_till;
 	if (!val.v[VAL_VALKOMST]) { val.v[VAL_VALKOMST] = 1; val_spara(&val); visa(); panel_nu(); DrawControls(win); start_valkomst(win, 0, guideName()); }
 	if (erbjud) { val.v[VAL_RUNDVISNING] = 1; val_spara(&val); }
 	logg(LOGG_SYS, -1, -1, "Dag 1 b\232rjar \320 d\232rrarna \232ppnas!");

@@ -251,7 +251,7 @@ int act_framkalla(int typ)
 	case INC_FIRE: if (S.fire.finns) return 0; startFire(-1); return 1;
 	case INC_POWER: if (!S.power) return 0; startOutage(); return 1;
 	case INC_FAULT: return triggerFault(0);
-	case INC_STORM: if (!startStorm()) return 0; incidentStarted(); return 1;
+	case INC_STORM: if (!startStorm()) return 0; incidentStarted(-1); return 1;
 	case INC_HEAT: return triggerHeat(0);
 	case INC_CABLE: return triggerCable(0);
 	case INC_PANO: return triggerPano();

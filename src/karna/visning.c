@@ -52,6 +52,8 @@ int touringNow(void) { return V.finns && (V.ph == VP_GO || V.ph == VP_AT); }
 long visning_lineN(void) { return V.lineN; }
 const Text *visning_line(void) { return V.lineN ? &V.line : 0; }
 long visning_host(void) { return V.finns ? V.host : -1; }
+long visning_guest(void) { return V.finns ? V.guest : -1; }
+void visning_tell(long hero, Text t) { if (V.finns && V.host == hero) { V.line = t; V.lineN++; } }
 int visning_stop(void) { return V.finns ? V.si : -1; }
 /* prickarna i panelen (tour-dots i intro.js): 2 = stoppet har visats, 1 = här nu, 0 = kvar */
 int visning_prick(int i) { return !V.finns ? 0 : (V.settMask >> i & 1) ? 2 : i == V.si && !V.detour.finns ? 1 : 0; }

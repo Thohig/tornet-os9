@@ -79,7 +79,7 @@ void panoStick(Hiss *e)
 	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "KLONK!", 0xff9f1c, 1.6, 0);
 	rerouteStranded();
 	rebuildPicks();
-	incidentStarted();
+	incidentStarted(-1);
 }
 
 /* välj hur de instängda ska ut (by: 1 = chefen, 2 = räddningsledaren); 0 om det inte går */

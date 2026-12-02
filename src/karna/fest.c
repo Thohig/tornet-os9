@@ -88,7 +88,7 @@ int startParty(void)
 	setTrip(c, f, "Levererar t\214rtan till firmafesten", 0);
 	S.party.cake = c->id;
 	logg(LOGG_ALERT, -1, -1, "Firmafest hos {0} p\214 {1}! {2} kollegor \212r p\214 v\212g dit med ballonger, och t\214rtan kommer med bud", vaningsdata[f].namn, vaning_et(f), taltext(ng));
-	incidentStarted();
+	incidentStarted(f);
 	return 1;
 }
 int setPartyMode(int mode)

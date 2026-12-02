@@ -9,7 +9,8 @@ void incidenter_init(void);
 Strom *incStrom(void);
 void planIncidents(double from);
 void incidentTick(double dt);
-void incidentStarted(void);
+void incidentStarted(int floor);   /* floor -1 = ingen våning */
+extern void (*sim_incident)(int floor);
 void incidentOver(int type);
 int panoCandidate(Hiss *e);
 void startFire(int f);

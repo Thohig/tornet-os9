@@ -130,7 +130,7 @@ int startDog(void)
 	fx(dog->x, 0, "VOFF!", 0xffffff, 1.4, 0);
 	if (owner) logg(LOGG_ALERT, -1, dog->id, "{0} sliter sig ur kopplet hos {1} p\214 {2} \320 hunden \212r l\232s i huset!", dog->name, pnamn(owner), vaning_et(f));
 	else logg(LOGG_ALERT, -1, dog->id, "Pudeln {0} smiter ut ur kenneln p\214 Vovve Spa ({1}) \320 hunden \212r l\232s i huset!", dog->name, vaning_et(f));
-	incidentStarted();
+	incidentStarted(f);
 	return 1;
 }
 

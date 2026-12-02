@@ -188,6 +188,7 @@ static void spawnCourier(void)
 }
 
 static int truckNoted;   /* (S.move.notes.truck: sägs en gång per flytt) */
+int truckWaitNoted(void) { return truckNoted; }
 static void truckTick(double dt)
 {
 	double h = hour();
@@ -382,7 +383,7 @@ void resNext(Person *p, double h, Nasta *n)
 	}
 	if (p->floor != p->home) return;
 	shouldSleep = h >= p->sleepAt || h < p->wake;
-	if (shouldSleep != !!p->sleeping) { p->sleeping = (char)shouldSleep; pev(p, shouldSleep ? "L\212gger sig och somnar" : "Vaknar och g\212spar"); }
+	if (shouldSleep != !!p->sleeping) { p->sleeping = (char)shouldSleep; pev(p, shouldSleep ? "L\212gger sig och somnar " : "Vaknar och g\212spar "); }
 	s = homeSpot(p);
 	if (s != p->spot)
 	{

@@ -212,7 +212,7 @@ int startTunnel(void)
 	memset(&S.tunnel, 0, sizeof(S.tunnel));
 	S.tunnel.finns = 1; S.tunnel.t0 = S.t; S.tunnel.ph = TU_STUCK; S.tunnel.mode = TU_INGEN; S.tunnel.until = S.t + s_rand(TU_, 110, 170);
 	logg(LOGG_ALERT, -1, -1, "Signalfel! T\214get har stannat i tunneln f\232re {0} \320 ingen vet hur l\212nge", vaning_et(V_STATION));
-	incidentStarted();
+	incidentStarted(V_STATION);
 	return 1;
 }
 int setTunnelMode(int mode)

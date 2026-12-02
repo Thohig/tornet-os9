@@ -184,7 +184,7 @@ typedef struct {
 	/* fönsterputsaren som sitter fast i gondolen (S.gondola); ropeY NaN = inte i repet */
 	struct { char finns, crew, rigged, noted; int ph, how, f, hatchF; long jan; double t0, t1, y0, crewAt, t, ropeY; } gondola;   /* noted: bara texten */
 	/* kuppen på 5:an (S.heist): in → hold → flee → done; gänget, hjälten, borren, polisen och flyktvägen */
-	struct { char finns, police, signal, caught, tied, trainStop; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
+	struct { char finns, police, signal, caught, tied, trainStop; char heroWho[24]; int steps; int ph, van, plan, heroStep, hostages, gold, route, fleeF, talkN, ngang;
 		long gang[8], hero, idFrom; double t0, vanX, heroT, holdT, policeAt, drill, drillOff, fleeT, stormAt, talkT; } heist;
 	/* Stadsturen (S.tour): bussen, rutten (stops, si), gruppen (members, guide) och avgången; ph: TB_* */
 	struct { char finns, honked, hurried; int ph, stops[3], nstops, si, nmem, n0, nlost, nmissed, aboard; long members[16], guide;
@@ -413,6 +413,7 @@ const char *outText(int r);                         /* orsaken i text ("gick sö
 const char *outTextMode(int m);
 void releaseCallsWhy(Hiss *e, const char *why);
 int operational(Hiss *e);
+double personCostPublic(Hiss *e, Person *p);
 int servesNow(Hiss *e, Person *p);
 int outLong(Hiss *e);
 int costBased(void);
@@ -473,6 +474,8 @@ int unlockedFloor(void);
 long visning_lineN(void);
 const Text *visning_line(void);
 long visning_host(void);
+long visning_guest(void);
+void visning_tell(long hero, Text t);   /* guiden är hjälten i kuppen: repliken byts (tell i heist.js) */
 int visning_stop(void);
 int visning_prick(int i);
 int visning_nstopp(void);

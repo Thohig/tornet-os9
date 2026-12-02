@@ -676,7 +676,7 @@ void arriveOnFloor(Person *p)
 		p->state = P_TOQUEUE; p->tx = queueSpot(p->floor); p->assigned = SAKNAS; p->bank = SAKNAS; p->fixAt = 0;
 		if (escalatorHop(p)) { rideEscalator(p); return; }
 		pev(p, "Byter hiss p\214 {0} \320 vidare mot {1}", vaning_et(p->floor), vaning_et(p->goal));
-		{ char a[8]; strcpy(a, vaning_et(p->floor)); logg(LOGG_PERSON, -1, p->id, "{0} byter hiss p\214 {1} (mot {2})", pnamn(p), a, vaning_et(p->goal)); }
+		{ char a[8]; strcpy(a, vaning_et(p->floor)); logg(LOGG_PERSON, -1, p->id, "<-> {0} byter hiss p\214 {1} (mot {2})", pnamn(p), a, vaning_et(p->goal)); }
 		return;
 	}
 	if (p->evacBack) { p->evacBack = 0; if (fireReturn(p, "Faran \232ver \320 tillbaka in")) return; }

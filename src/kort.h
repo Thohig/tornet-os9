@@ -5,7 +5,7 @@
 
 #include "karna/karna.h"
 
-#define KORT_RADER 4
+#define KORT_RADER 8
 #define KORT_VISA 3
 enum { KV_HISS = 1, KV_VANING, KV_PERSON };
 typedef struct {
@@ -14,7 +14,7 @@ typedef struct {
 	Text rubrik, rad[KORT_RADER];
 	int nrad;
 	Text fraga;            /* när chefen inte har bestämt något */
-	struct { Text t; int g, arg, on, off; } knapp[6];   /* spelarens val: g = GK_*, on = valt, off = går inte */
+	struct { Text t, why; int g, arg, on, off; } knapp[6];   /* spelarens val: g = GK_*, on = valt, off = går inte, why = verktygstipset */
 	int nknapp;
 	int hiss, vaning;      /* vad kameran kan visa (-1 = inget) */
 	Text tips;             /* förklaringen under knapparna (hint) */

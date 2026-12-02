@@ -27,7 +27,8 @@ static int floorWithTag(unsigned long tag)
 }
 
 /* ---------- när en incident börjar och är över ---------- */
-void incidentStarted(void) { S.stats.incidents++; }
+void (*sim_incident)(int floor);   /* (hooks.incident: gränssnittet tittar till våningen, -1 = ingen) */
+void incidentStarted(int floor) { S.stats.incidents++; if (sim_incident && floor >= 0) sim_incident(floor); }
 /* incidentOver (state.js): informationsrutan kommer i steg 5; folk pratar om den senaste i hissen (incidentTalk) */
 void incidentOver(int type)
 {
@@ -247,7 +248,7 @@ static void fireWarn(int type, int floor, int car)
 	case INC_FIRE: startFire(floor); break;
 	case INC_POWER: startOutage(); break;
 	case INC_FAULT: if (e) triggerFault(e); break;
-	case INC_STORM: if (startStorm()) incidentStarted(); break;
+	case INC_STORM: if (startStorm()) incidentStarted(-1); break;
 	case INC_HEAT: if (e) triggerHeat(e); break;
 	case INC_CABLE: if (!e) break; e->creak = 0; if (cableCandidate(e)) triggerCable(e); break;
 	case INC_PANO: if (e && panoCandidate(e) && !S.pano.finns) e->panoNext = 1; break;
@@ -327,7 +328,7 @@ void startFire(int f)
 	rebuildPicks();
 	logg(LOGG_ALERT, -1, -1, "Brandlarmet \214terkallar alla hissar automatiskt");
 	setFireMode(FM_RECALL);
-	incidentStarted();
+	incidentStarted(S.fire.floor);
 }
 
 void setFireMode(int m)
@@ -542,7 +543,7 @@ void startOutage(void)
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->state == P_WAIT) S.people[i]->assigned = SAKNAS;
 	rebuildPicks();
 	logg(LOGG_ALERT, -1, -1, "STR\205MAVBROTT! Alla hissar stannar d\212r de \212r");
-	incidentStarted();
+	incidentStarted(-1);
 }
 
 /* hissar där folk sitter fast när strömmen går: i normal drift, eller på väg hem i en brandåterkallning */

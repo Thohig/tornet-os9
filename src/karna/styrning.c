@@ -210,6 +210,8 @@ const char *outText(int r)
 }
 const char *outTextMode(int m) { return m > 0 && m < 9 ? outText(UT_MODE + 100 * m) : 0; }
 int benched(Hiss *e) { return e->off || e->windLock || e->hot || e->hijack || e->wetLock; }
+static double personCost(Hiss *e, Person *p);
+double personCostPublic(Hiss *e, Person *p) { return personCost(e, p); }   /* (panelens kostnadsrad, costLine) */
 int operational(Hiss *e) { return S.power && !outReason(e) && !e->sleep; }
 int servesNow(Hiss *e, Person *p) { return !outReason(e) && !(e->vipLock && !prio(p)) && canTake(e, p); }
 int outLong(Hiss *e) { return e->mode == M_BROKEN || e->mode == M_SNAPPED || e->mode == M_SERVICE || e->hold || benched(e); }
@@ -480,7 +482,7 @@ void dispatchPerson(Person *p)
 		for (k = 0; k < nc && n < (int)sizeof(info) - 24; k++) n += sprintf(info + n, "%s%s:%lds", k ? " " : "", cands[k]->name, jsround(c0[k]));
 		ns = stopFloors(chosen, ds);
 		for (j = 0; j < ns; j++) if (ds[j] == p->dest) redan = 1;
-		why = redan ? Tx("{0}, ska redan till {1}", T_in(Tx("billigast \320 h\212mtning + resa ~ {0}s", taltext(jsround(best)))), vaning_et(p->dest))
+		why = redan ? Tx("{0}{1}", T_in(Tx("billigast \320 h\212mtning + resa ~ {0}s", taltext(jsround(best)))), T_in(Tx(", ska redan till {0}", vaning_et(p->dest))))
 			: Tx("billigast \320 h\212mtning + resa ~ {0}s", taltext(jsround(best)));
 	}
 	p->assigned = chosen->id; chosen->parkTarget = SAKNAS; predict(p, chosen);

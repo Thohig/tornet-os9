@@ -120,3 +120,43 @@ void person_detalj(Person *p, char *ut, int max)
 	}
 	snprintf(ut, max, "%s", T_str(&t));
 }
+
+/* teknikern som har hissen som jobb (techOf), annars någon tekniker (tech); min = hissen är hens jobb */
+static Person *tekniker_for(Hiss *e, int *min)
+{
+	Person *any = 0;
+	int i;
+	*min = 0;
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (p->dead || p->role != ROLL_HISSTEKNIKER) continue;
+		if (p->job == e->id) { *min = 1; return p; }
+		if (!any) any = p;
+	}
+	return any;
+}
+/* linbrottet och linbytet (cableStatus) */
+Text hiss_linstatus(Hiss *e)
+{
+	int min;
+	Person *t = tekniker_for(e, &min);
+	if (e->mode == M_SNAPPED)
+	{
+		Text who;
+		if (e->snap.ph == SN_FALL) return Tx("Korgen faller \320 f\214ngapparaten griper strax!");
+		if (e->snap.ph == SN_EVAC && min) return Tx("{0} tar ut folk genom takluckan till {1} \320 {2} ute, {3} kvar", t->name, vaning_et(e->snap.exitF), taltext(e->snap.out), taltext(e->npass));
+		who = min ? Tx("{0} \212r p\214 v\212g till {1}", t->name, vaning_et(e->snap.exitF)) : t ? Tx("Teknikern {0} g\232r klart ett annat jobb f\232rst", t->name)
+			: DEF(S.techCallAt) ? Tx("Hissjouren \212r larmad") : Tx("V\212ntar p\214 hissjouren{0}", S.fire.finns ? " (brand)" : "");
+		return Tx("{0} inst\212ngda i {1} s \341 {2}", taltext(e->npass), taltext(jsround(S.t - e->snap.t0)), T_in(who));
+	}
+	if (min && t->state == P_OFFICE)
+	{
+		double left = e->fault.need - t->workT;
+		char kvar[24];
+		if (left < 0) left = 0;
+		if (left < 1) sprintf(kvar, "%ld min", (long)(jsround(left * 60) > 1 ? jsround(left * 60) : 1)); else sprintf(kvar, "%s h", taltext1(left));
+		return Tx("{0} byter linor i schaktet ({1} %) \341 klar om ~{2} speltid", t->name, taltext(jsround(100 * (t->workT / e->fault.need < 1 ? t->workT / e->fault.need : 1))), kvar);
+	}
+	return min ? Tx("{0} \212r p\214 v\212g f\232r att byta linorna", t->name) : Tx("Linorna ska bytas \320 v\212ntar p\214 hissteknikern");
+}

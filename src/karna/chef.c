@@ -13,7 +13,7 @@
 #define SVC_MAX 2
 #define WARM_AT 0.8
 
-static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief, heistWait, heistPlan, heistSignal; } C;
+static struct { int alarmed, svcN; double svcT, stormT, fireT0, rushT; char stratByChief, heistWait, heistPlan, heistSignal; char seenBroken[HISSAR], seenMedic, seenCall; } C;
 
 int crewAlarm(void);
 void startFan(Hiss *e);
@@ -204,6 +204,36 @@ static void heistChiefTick(void)
 	}
 }
 
+/* det chefen ser på skärmarna och berättar (watchTick, inga beslut) */
+int ambulans_regi(int *f, const char **namn);
+static void watchTick(void)
+{
+	int k, f;
+	const char *namn;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		int broken = e->mode == M_BROKEN || e->mode == M_SNAPPED;
+		char nyckel[12];
+		sprintf(nyckel, "b%d", k);
+		if (broken && !C.seenBroken[k])
+		{
+			C.seenBroken[k] = 1;
+			if (e->mode == M_SNAPPED) beslut_info(nyckel, -1, k, Tx("Linbrott i {0}!", e->name), Tx("f\214ngapparaten h\214ller \320 teknikern larmas f\232r utrymning genom takluckan"), Tx("Linbrott i {0}!", e->name));
+			else if (e->hasFault && e->fault.trapped) beslut_info(nyckel, -1, k, Tx("{0} st\214r mellan tv\214 v\214ningar", e->name), Tx("{0} sitter fast \320 teknikern g\214r f\232re allt annat", taltext(e->npass)), Tx("{0} st\214r mellan tv\214 v\214ningar", e->name));
+			else beslut_info(nyckel, -1, k, Tx("{0} \212r trasig", e->name), Tx("teknikern \212r larmad \320 trafiken tar de andra hissarna"), Tx("{0} \212r trasig", e->name));
+		}
+		else if (!broken && C.seenBroken[k]) C.seenBroken[k] = 0;
+	}
+	if (ambulans_regi(&f, &namn))
+	{
+		if (!C.seenMedic) { C.seenMedic = 1; beslut_info("medic", -1, -1, Tx("Ambulansen f\214r f\232rtur"), Tx("{0} har svimmat p\214 {1} \320 en hiss reserveras \214t b\214ren", namn, vaning_et(f)), Tx("Ambulansen f\214r f\232rtur")); }
+	}
+	else C.seenMedic = 0;
+	if (S.techCall.finns && !C.seenCall) { C.seenCall = 1; beslut_info("call", -1, -1, Tx("Hissjouren skickar en extra tekniker"), Tx("{0} trasiga hissar st\214r i k\232", taltext(S.techCall.n)), Tx("Hissjouren skickar en extra tekniker")); }
+	if (!S.techCall.finns) C.seenCall = 0;
+}
+
 void chiefTick(double dt)
 {
 	int a = crewAlarm();
@@ -239,4 +269,5 @@ void chiefTick(double dt)
 	panicChiefTick(1);
 	partyChiefTick(1);
 	rulltrappaChiefTick(1);
+	watchTick();
 }

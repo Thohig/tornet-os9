@@ -52,7 +52,7 @@ int startCrash(void)
 	dropAll();
 	logg(LOGG_ALERT, -1, -1, "Hiss-O-Matic 3000 har kraschat! Hissarna g\214r i n\232dl\212ge och stannar p\214 varje v\214ning");
 	fx(380, 0, "FATAL ERROR", 0x3f7cff, 2, 0);
-	incidentStarted();
+	incidentStarted(-1);
 	return 1;
 }
 

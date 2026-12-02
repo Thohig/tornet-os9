@@ -630,6 +630,7 @@ static void gondolen(double anim)
 }
 
 /* ---------- hissbalken, lastluckorna och terrassens lass ---------- */
+int balk_halted(void);
 static void hissbalken(double anim)
 {
 	double hy_w, ht;
@@ -686,7 +687,7 @@ static void hissbalken(double anim)
 		for (x = bx0 + 3; x < tip - 2; x += 6) R(x, ay - 12, 2, 2, INK);
 		R(tip - 2, ay - 10, 5, 5, INK); R(tip - 1, ay - 9, 3, 3, PAL_steel);
 		if (out < 1) return;
-		hy = Y(hy_w); hx = tip;
+		hy = Y(hy_w); hx = tip + jr(sin(anim * 2.1) * (S.storm.finns ? windAt() : 0) * 8);   /* (kroken svänger i blåsten) */
 		if (hy < -60 || ay > yta->h + 60) return;
 		line(tip - 1, ay - 7, hx - 1, hy - 8, 0x3a3f4a); line(tip + 1, ay - 7, hx + 1, hy - 8, 0x3a3f4a);
 		R(hx - 2, hy - 9, 5, 4, INK); R(hx - 1, hy - 8, 3, 2, PAL_steel);
@@ -702,6 +703,7 @@ static void hissbalken(double anim)
 				rita_lastfigur(fig, lx, ly, 1);
 			}
 		}
+		if (balk_halted() && sin(anim * 5) > -0.2) etikett(balk_halted() == 3 ? "VINDSTOPP" : "STOPP", hx, hy - 24, 0xff5d52, 0xffffff, MITTEN);
 	}
 	(void)anim;
 }

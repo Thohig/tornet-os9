@@ -210,7 +210,7 @@ void snapCable(Hiss *e)
 	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "PANG!", 0xff2d55, 1.6, 0);
 	rerouteStranded();
 	rebuildPicks();
-	incidentStarted();
+	incidentStarted(-1);
 	foremanFor(e, S.t + 25);
 }
 
@@ -895,7 +895,7 @@ int startStorm(void)
 /* spelaren: blixten slår ner – pågår en storm direkt, annars drar ett oväder in och slår ner strax */
 int strikeNow(void)
 {
-	if (!S.storm.finns) { if (!startStorm()) return 0; incidentStarted(); S.storm.strikeAt = S.t + 4; }
+	if (!S.storm.finns) { if (!startStorm()) return 0; incidentStarted(-1); S.storm.strikeAt = S.t + 4; }
 	else if (!DEF(S.storm.struck)) S.storm.strikeAt = S.t + 0.5;
 	else return 0;
 	logg(LOGG_ALERT, -1, -1, "\201skan mullrar \320 blixten \212r p\214 v\212g");

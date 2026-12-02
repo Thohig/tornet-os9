@@ -212,6 +212,7 @@ int moveStLift(void) { return ST_LIFT; }
 double moveItemKg(int i) { return M.finns ? M.items[i].kg : 0; }
 const char *moveItemNamn(int i) { return M.finns ? bohag[M.items[i].key].namn : 0; }
 int moveTruckLoads(int *loads) { *loads = M.loads; return M.truck; }
+int moveHoistOn(void) { return moveOn() && M.hoist; }   /* flytten pågår och tar hissbalken */
 const char *moveItemFigur(int i) { return M.finns ? bohag[M.items[i].key].sprite : 0; }
 
 static int freightQueue(void)
@@ -896,6 +897,52 @@ const char *flytt_lass(int st, int nr)
 
 /* ---------- informationsrutorna i panelen (hud.js): flyttdagen och ambulansen. Bara texter – ändrar inget. ---------- */
 /* flyttdagen: rutan syns en stund innan flytten börjar och under den; 0 = ingen ruta just nu */
+/* hissbalkens läge i flyttkortet (hoistStatus i hoist.js) */
+int balk_info(double *y, double *t, int *item);
+int cleanerParked(void);
+int truckWaitNoted(void);
+static const char *hoistStatus(void)
+{
+	static char s[200];
+	int i, nxl = 0, done = 0, item, fas, halt = hoistHalt(), lift = -1, terr = -1, hatch = -1;
+	double y, t;
+	char xl[120], *q;
+	Text tx;
+	s[0] = 0;
+	if (!M.finns || !M.hoist) return s;
+	xl[0] = 0;
+	for (i = 0; i < M.nitems; i++)
+	{
+		if (M.items[i].size == 3)
+		{
+			char namn[48];
+			strncpy(namn, bohag[M.items[i].key].namn, 47); namn[47] = 0;
+			if ((q = strstr(namn, "(!)")) != 0) *q = 0;
+			if (nxl++) strncat(xl, " och ", sizeof(xl) - strlen(xl) - 1);
+			strncat(xl, namn, sizeof(xl) - strlen(xl) - 1);
+			if (M.items[i].st == ST_TRUCK) done++;
+		}
+		if (M.items[i].st == ST_LIFT && lift < 0) lift = i;
+		if (M.items[i].st == ST_TERRACE && terr < 0) terr = i;
+		if (M.items[i].st == ST_HATCH && hatch < 0) hatch = i;
+	}
+	if (!nxl) return s;
+	fas = balk_info(&y, &t, &item);
+	if (halt && fas != 0)
+	{
+		static const char *const VARFOR[4] = { "", "str\232mavbrott", "brand", "bl\214st" };
+		tx = Tx("Hissbalken st\214r still ({0}){1}.", VARFOR[halt], item >= 0 ? T_in(Tx(" \320 {0} h\212nger kvar utanf\232r fasaden", lassNamn(&M.items[item]))) : "");
+	}
+	else if (lift >= 0) tx = Tx("{0} \214ker panoramahissen ner till entr\216n.", Cap(lassNamn(&M.items[lift])));
+	else if (item >= 0) tx = Tx("{0} h\212nger i hissbalken och s\212nks ner mot takterrassen.", Cap(lassNamn(&M.items[item])));
+	else if (terr >= 0) tx = Tx("{0} st\214r p\214 terrassen och v\212ntar p\214 panoramahissen.", Cap(lassNamn(&M.items[terr])));
+	else if (hatch >= 0) tx = fas == 0 && !cleanerParked() ? Tx("{0} st\214r vid lastluckan \320 putsaren hissas upp s\214 att hissbalken f\214r takskenan.", Cap(lassNamn(&M.items[hatch])))
+		: Tx("{0} st\214r vid lastluckan \320 hissbalken h\212mtar.", Cap(lassNamn(&M.items[hatch])));
+	else if (done == nxl) tx = Tx("Hissbalken \212r klar: {0} gick utanp\214 fasaden och med panoramahissen.", xl);
+	else tx = Tx("{0} \212r f\232r tungt f\232r varuhissen \320 det ska ut genom lastluckan med hissbalken.", Cap(xl));
+	snprintf(s, sizeof(s), "%s", T_str(&tx));
+	return s;
+}
 int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss)
 {
 	Hiss *V = freightCar();
@@ -925,7 +972,7 @@ int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss)
 		rad[(*nrad)++] = Tx("{0} flyttar fr\214n {1} i dag \320 Flyttfirman Lyft & B\212r kommer {2}. Bohaget: {3} lass{4}.", moveWho(), vaning_et(M.floor),
 			M.smart ? "efter lunch, n\212r f\232rmiddagens leveranser \212r klara" : "p\214 f\232rmiddagen, mitt i leveranserna", taltext(M.loads),
 			n ? T_in(Tx(", bland annat {0}", xl)) : "");
-		rad[(*nrad)++] = Tx(route);
+		rad[(*nrad)++] = Tx("{0} {1}", T_in(Tx("V\212lj v\212g f\232r m\232blerna och om varuhissen ska kl\212s med skyddsfiltar (tar {0} s i b\232rjan, men inga repor i v\212ggarna).", "10")), oversatt(route));
 		if (M.dockWait > 0) rad[(*nrad)++] = Tx("Flyttbilen v\212ntar p\214 gatan \320 leveransbilen st\214r vid lastkajen.");
 	}
 	else if (M.state == MV_ON)
@@ -939,14 +986,42 @@ int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss)
 		}
 		rad[(*nrad)++] = Tx("{0} flyttar fr\214n {1} med Flyttfirman Lyft & B\212r. Bohaget: {2} lass \320 {3} kvar i l\212genheten, {4} nere vid flyttbilen, {5} inlastade.",
 			moveWho(), vaning_et(M.floor), taltext(M.loads), taltext(flat), taltext(out), taltext(M.truck));
+		{
+			/* stapeln: # i flyttbilen, = på lastkajen, - på väg, . i lägenheten (▓▒░· i JS) */
+			char bar[40];
+			for (i = 0; i < M.nitems && i < 39; i++)
+			{
+				int st = M.items[i].st;
+				bar[i] = st == ST_TRUCK ? '#' : st == ST_DOCK ? '=' : st == ST_HOME || st == ST_PACKING ? '.' : '-';
+			}
+			bar[i] = 0;
+			rad[(*nrad)++] = Tx("{0}", bar);
+		}
 		if (S.t < M.crewAt) rad[(*nrad)++] = Tx("Flyttgubbarna kl\212r {0} med skyddsfiltar.", V ? V->name : "varuhissen");
-		rad[(*nrad)++] = Tx(route);
+		rad[(*nrad)++] = Tx("{0} {1}", oversatt(route), T_in(Tx("Varuhissen {0} g\214r i oberoende drift {1}{2}.", V ? V->name : "", M.smart ? "bara medan en stor m\232bel \212r p\214 v\212g ner" : "s\214 l\212nge b\212rarna jobbar", V && V->indep ? " (l\214st nu)" : "")));
+		{
+			const char *hs = hoistStatus();
+			if (hs[0]) rad[(*nrad)++] = Tx("Hissbalken: {0}", hs);
+		}
+		{
+			char st[240];
+			int k2 = 0;
+			st[0] = 0;
+			if (M.pivots == 1) k2 += snprintf(st + k2, sizeof(st) - k2, "%s ", oversatt("En m\232bel har f\214tt v\212ndas i hissd\232rren."));
+			else if (M.pivots) { Text t = Tx("{0} m\232bler har f\214tt v\212ndas i hissd\232rren.", taltext(M.pivots)); k2 += snprintf(st + k2, sizeof(st) - k2, "%s ", T_str(&t)); }
+			if (M.stuck == 1) k2 += snprintf(st + k2, sizeof(st) - k2, "%s ", oversatt("Det fastnade helt en g\214ng."));
+			else if (M.stuck) { Text t = Tx("Det fastnade helt {0} g\214nger.", taltext(M.stuck)); k2 += snprintf(st + k2, sizeof(st) - k2, "%s ", T_str(&t)); }
+			if (M.broken) { Text t = Tx("{0} lass tappades.", taltext(M.broken)); k2 += snprintf(st + k2, sizeof(st) - k2, "%s ", T_str(&t)); }
+			if (M.scratches) { Text t = Tx("{0} repor i varuhissen.", taltext(M.scratches)); k2 += snprintf(st + k2, sizeof(st) - k2, "%s ", T_str(&t)); }
+			if (truckWaitNoted()) k2 += snprintf(st + k2, sizeof(st) - k2, "%s", oversatt("Leveransbilen f\214r v\212nta p\214 gatan \320 flyttbilen st\214r vid lastkajen."));
+			if (st[0] && *nrad < 7) rad[(*nrad)++] = Tx("{0}", st);
+		}
 		if (hoistHalt() == 3) for (i = 0; i < M.nitems; i++) if (M.items[i].st == ST_HATCH)
 		{
 			rad[(*nrad)++] = Tx("{0} {1}", oversatt("Bl\214sten stoppar hissbalken"), oversatt("\320 v\212nta ut den, eller b\212r ner det som st\214r vid lastluckan i varuhissen?"));
 			break;
 		}
-		if (!S.power && *nrad < 4) rad[(*nrad)++] = Tx("Str\232mavbrott: flyttgubbarna v\212ntar ut det med m\232blerna vid hissen \320 den som har tomma h\212nder tar trapporna.");
+		if (!S.power && *nrad < 8) rad[(*nrad)++] = Tx("Str\232mavbrott: flyttgubbarna v\212ntar ut det med m\232blerna vid hissen \320 den som har tomma h\212nder tar trapporna.");
 	}
 	else
 		rad[(*nrad)++] = Tx("Flytten \212r klar: {0} lass p\214 {1} s{2}, varuhissen var l\214st i {3} s. Den g\214r i vanlig trafik igen.", taltext(M.loads), taltext(jsround(M.t1 - M.t0)),

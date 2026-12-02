@@ -95,7 +95,7 @@ static void begin(Hiss *e)
 	pev(who, "Cellskr\212ck! Trycker p\214 alla knappar och ringer larmet");
 	logg(LOGG_ALERT, e->id, who->id, "{0} f\214r panik i {1} mellan tv\214 v\214ningar \320 trycker p\214 alla knappar och ringer larmet!", pnamn(who), e->name);
 	speak(who, "Sl\212pp ut mig! SL\200PP UT MIG!"); who->sayUntil = S.t + 4;
-	incidentStarted();
+	incidentStarted(e->floor);
 }
 
 static void out(Hiss *e, Person *who)
