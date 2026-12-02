@@ -301,14 +301,14 @@ static void titel(void)
 	klockstrang(hour(), ut);
 	n = snprintf(s, sizeof(s), "Tornet \320 %s \245 %s%s", ut, paus ? "paus" : FART[fart], "");
 	if (regi_aktiv) n += snprintf(s + n, sizeof(s) - n, " \245 %s", oversatt("Regiss\232ren"));
-	else if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer %s", S.elevators[folj_hiss].name);
+	else if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following" : "f\232ljer", S.elevators[folj_hiss].name);
 	else if (folj_person >= 0)
 	{
 		int i;
 		for (i = 0; i < S.npeople; i++)
-			if (S.people[i]->id == folj_person) { n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer %s", S.people[i]->name); break; }
+			if (S.people[i]->id == folj_person) { n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following" : "f\232ljer", S.people[i]->name); break; }
 	}
-	else if (folj_vaning >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 f\232ljer v\214ning %s", vaningsdata[folj_vaning].etikett);
+	else if (folj_vaning >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following floor" : "f\232ljer v\214ning", vaningsdata[folj_vaning].etikett);
 	p[0] = (unsigned char)n;
 	memcpy(p + 1, s, n);
 	SetWTitle(win, p);

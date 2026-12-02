@@ -182,6 +182,7 @@ static void rundvisningen(const PanelLage *L)
 		Text h = Tx("Rundvisning \341 {0}{1}", visning_stopTitle(), fas == VP_GO ? oversatt(" \341 p\214 v\212g") : "");
 		titel(T_str(&h), 0x008080);
 		snprintf(rad, sizeof(rad), "%s: %s", vem, t ? T_str(t) : "\311");
+		{ char *q = strstr(rad, ".."); if (q) memmove(q, q + 1, strlen(q)); }   /* (driftText: replace('..', '.')) */
 	}
 	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
 	knapprad_borja();
@@ -327,7 +328,7 @@ static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
 	{ TRIG_TAG, "T\214gst\232rning" },
 	{ TRIG_KYLA, "Kyla" },
 	{ TRIG_VARME, "V\212rmeb\232lja" },
-	{ TRIG_BUSS, "Turistbuss" },
+	{ TRIG_BUSS, "Turistbuss!" },
 	{ TRIG_VISNING, "Rundvisning" },
 	{ TRIG_KAOS, "Murphys lag" },
 };

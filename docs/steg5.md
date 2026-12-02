@@ -37,7 +37,7 @@ engelskan är vald och sätter in värdena. Det som visas ur kärnan:
 | f | Engelska: språkknappen; dygnets sammanfattning | klar |
 | g | Husets larm, informationsrutorna, dagböckerna | klar |
 | h | Alla styrlogiker, fler händelser att framkalla, Murphys lag | klar |
-| i | Rundvisningen (visning.js, intro.js) och Stadsturen (tour.js) | kvar |
+| i | Rundvisningen (visning.js, intro.js) och Stadsturen (tour.js) | klar |
 
 Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta vara lika.
 
@@ -78,7 +78,12 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
 - **h:** Energisnål (`ecoCost`, parkeringen uppåt) och Knappar (knappar.c: hallknapparna, felknappar, barn,
   antinuisance, anropens fördelning) är porterade; alla sex styrlogikerna är lika JS (`./tools/provfron.sh 1 4 kaos
   buttons`). Framkalla har också blixt, ambulans, flytt, VIP, tågstörning, kyla, värmebölja och Murphys lag (kaos.c).
-- **Kvar (i):** rundvisningen med Berit och Kicki (visning.js, 560 rader, med omvägarna `detour` från varje incident
-  och nycklarna i `roleNext`), guidens röst (intro.js, talsyntesen – Speech Manager på Macen) och Stadsturen
-  (tour.js: turistbussen, guiden med flaggan). Kaosknappens turistbuss hoppas över tills dess.
-
+- **i:** `src/karna/stadstur.c` (tour.js) och `src/karna/visning.c` (visning.js) går exakt som JS: spåren tar
+  `BUSS=klockslag` och `VISNING=klockslag` (`VISNU=1` = direkt) och är lika för buss och rundvisning dag, kväll och
+  natt, även kaosdygn med omvägar. Rundvisningen har guiden (Berit eller Yvonne, annars väktaren eller driftchefen),
+  gästen, Kicki i receptionen, nyckelbäraren som låser upp stängda stopp (`keyNext` i roleNext, jourvaktmästaren) och
+  omvägarna till brand, storm, strömavbrott, hissfel, fasaden och flytten. I gränssnittet: Berits erbjudande när
+  spelet startar, blocket i panelen (replik, Följ, Säg det igen, Gå vidare, Avsluta), kameran som följer guiden,
+  bussen på gatan, guidens flagga, grinden som är uppe vid ett upplåst stopp, visslingen och Berits nynnande i
+  husmusiken. Rundvisning och Turistbuss finns också under Framkalla. Repliker kan nu ha två värden (`speak_v2`), och
+  en Text har plats för sju värden om 128 tecken (bussens avgång har sju).

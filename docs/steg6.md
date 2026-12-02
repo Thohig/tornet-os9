@@ -21,6 +21,6 @@ Kassetten hörs när man följer en hiss (eller en person som åker i en); annar
   G4:an (mest exp/pow i enveloppen per block om 32 ramar). Om det blir för mycket på G4:an: färre röster eller
   enveloppen som tabeller.
 - Hört har ingen det än: UTM:s ljud går inte att lyssna på härifrån. `build-host/ljudprov` ger WAV-filer att lyssna på.
-- Talet: JS-versionen talar bara i rundvisningen (intro.js läser guidens repliker med talsyntes). Det kommer med
-  rundvisningen (steg 5 i), med Speech Manager (`SpeakString`/`SpeakText` och en svensk eller engelsk röst om
-  någon finns installerad).
+- Talet (`src/mac/tal_mac.c`): guidens repliker på rundvisningen läses upp med Speech Manager på spelarens språk,
+  helst med en kvinnlig röst. UTM har bara engelska röster (Agnes, Victoria …), så på svenska blir det text i panelen,
+  som i JS när ingen svensk röst finns. Musiken sänks medan hon pratar. Rösten har ingen hört än.

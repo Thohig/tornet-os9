@@ -65,6 +65,7 @@ void tal_bildruta(int ljudPa, int paus)
 	StopSpeech(kanal);
 	strncpy(buf, T_str(t), sizeof(buf) - 1);
 	buf[sizeof(buf) - 1] = 0;
+	{ char *q = strstr(buf, ".."); if (q) memmove(q, q + 1, strlen(q)); }   /* (driftText: replace('..', '.')) */
 	SpeakText(kanal, buf, (long)strlen(buf));
 }
 void tal_stopp(void)
