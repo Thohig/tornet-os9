@@ -96,10 +96,28 @@ static Knapp *knapp(short x, short w, const char *s, int handling, int arg, int 
 	if (nknappar < PANEL_KNAPPAR)
 	{
 		Knapp *k = &knappar[nknappar++];
-		SetRect(&k->r, x, y0, x + w, y1); k->handling = handling; k->arg = arg; k->g = 0; k->nyckel[0] = 0;
+		SetRect(&k->r, x, y0, x + w, y1); k->handling = handling; k->arg = arg; k->g = 0; k->nyckel[0] = 0; k->tips[0] = 0;
 		return k;
 	}
 	return 0;
+}
+/* verktygstipset (data-hint): namnet (fetstil i rutan), förklaringen och varför knappen är grå */
+static void tips(Knapp *k, const char *namn, const char *hint, const char *varfor)
+{
+	char g[200];
+	if (!k) return;
+	g[0] = 0;
+	if (varfor && varfor[0]) { Text t = Tx("G\214r inte just nu: {0}", varfor); snprintf(g, sizeof(g), "%s", T_str(&t)); }
+	snprintf(k->tips, sizeof(k->tips), "%s\n%s%s%s", namn ? namn : "", hint ? hint : "", g[0] ? "\n" : "", g);
+}
+/* en grå knapp har ingen handling, men verktygstipset säger varför (en yta utan något att göra) */
+static Knapp *gra_yta(short x0, short y0, short x1, short y1)
+{
+	Knapp *k;
+	if (nknappar >= PANEL_KNAPPAR) return 0;
+	k = &knappar[nknappar++];
+	SetRect(&k->r, x0, y0, x1, y1); k->handling = PK_INGEN; k->arg = 0; k->g = 0; k->nyckel[0] = 0; k->tips[0] = 0;
+	return k;
 }
 /* en rad knappar som bryts när den blir för bred; off = grå och går inte att trycka på */
 static short kx;
@@ -170,9 +188,9 @@ static void regin(const PanelLage *L)
 		/* kamerans verktyg (camTools i panels.js): biografläget, namnbrickorna och hjälpen */
 		const char *bi = sprak_en ? "Cinema" : "Bio", *nb = sprak_en ? "Tags" : "Namn";
 		short x = KANT + 4 + w + 3, wb = bredd(bi, (int)strlen(bi)) + 10, wn = bredd(nb, (int)strlen(nb)) + 10;
-		knapp(x, wb, bi, PK_BIO, 0, 0); x += wb + 2;
-		knapp(x, wn, nb, PK_BRICKOR, 0, L->brickor); x += wn + 2;
-		knapp(x, 16, "?", PK_HJALP, 0, 0);
+		tips(knapp(x, wb, bi, PK_BIO, 0, 0), oversatt("Biografl\212get"), oversatt("Bara bilden och textskylten (H)"), 0); x += wb + 2;
+		tips(knapp(x, wn, nb, PK_BRICKOR, 0, L->brickor), oversatt("Namnbrickor"), oversatt("Namnen \232ver alla i bild (T)"), 0); x += wn + 2;
+		tips(knapp(x, 16, "?", PK_HJALP, 0, 0), oversatt("Hj\212lp"), oversatt("Vad du tittar p\214 \320 och varf\232r Tornet g\232r sig b\212st p\214 en dator"), 0);
 	}
 	{
 		const char *lj = oversatt("Ljud"), *mu = oversatt("Musik ");
@@ -296,7 +314,33 @@ static void huvud(const PanelLage *L)
 	knapp(KANT + 4, 34, L->paus ? ">" : "||", PK_PAUS, 0, L->paus);
 	for (i = 0; i < 4; i++) knapp(KANT + 42 + i * 30, 28, FART[i], PK_FART, i, !L->paus && !L->spola && L->fart == i);
 	if (L->spola || L->kanSpola) knapp(KANT + 163, 22, ">>", PK_SPOLA, 0, L->spola);   /* (spola fram natten, N) */
-	knapp(PANEL_B - KANT - 34, 30, sprak_en ? "SV" : "EN", PK_SPRAK, 0, 0);
+	{
+		/* språkflaggorna (flagBtn i panels.js): svenska och engelska, den valda intryckt */
+		int en;
+		for (en = 0; en < 2; en++)
+		{
+			short bx = (short)(PANEL_B - KANT - 4 - 22 - (en ? 0 : 24)), fx0 = bx + 3, fy0 = y + 4, i2;
+			Knapp *k = knapp(bx, 22, "", PK_INST, 20 + en, sprak_en == en);
+			if (!en)
+			{
+				ruta(fx0, fy0, fx0 + 16, fy0 + 10, 0x006aa7);
+				ruta(fx0 + 5, fy0, fx0 + 7, fy0 + 10, 0xfecc00); ruta(fx0, fy0 + 4, fx0 + 16, fy0 + 6, 0xfecc00);
+			}
+			else
+			{
+				ruta(fx0, fy0, fx0 + 16, fy0 + 10, 0x012169);
+				for (i2 = 0; i2 < 16; i2++)
+				{
+					short dy = (short)(i2 * 10 / 16);
+					ruta(fx0 + i2, fy0 + dy, fx0 + i2 + 1, fy0 + dy + 2, 0xffffff); ruta(fx0 + i2, fy0 + 9 - dy - 1, fx0 + i2 + 1, fy0 + 9 - dy + 1, 0xffffff);
+					ruta(fx0 + i2, fy0 + dy, fx0 + i2 + 1, fy0 + dy + 1, 0xc8102e); ruta(fx0 + i2, fy0 + 9 - dy, fx0 + i2 + 1, fy0 + 10 - dy, 0xc8102e);
+				}
+				ruta(fx0 + 6, fy0, fx0 + 10, fy0 + 10, 0xffffff); ruta(fx0, fy0 + 3, fx0 + 16, fy0 + 7, 0xffffff);
+				ruta(fx0 + 7, fy0, fx0 + 9, fy0 + 10, 0xc8102e); ruta(fx0, fy0 + 4, fx0 + 16, fy0 + 6, 0xc8102e);
+			}
+			tips(k, en ? "English" : "Svenska", en ? "The game in English" : "Spelet p\214 svenska", 0);
+		}
+	}
 	y += 17;
 	regin(L);
 	y += 2;
@@ -439,34 +483,59 @@ static void kortet(const Kort *k, int incident)
 
 /* Framkalla (trig i incui.js): incidenten bryter ut direkt */
 #define NTRIG 26
-static const struct { int typ; const char *namn; } TRIG[NTRIG] = {
-	{ INC_FIRE, "Brand" },
-	{ INC_POWER, "Str\232mavbrott" },
-	{ INC_STORM, "Storm" },
-	{ INC_FAULT, "Hissfel" },
-	{ INC_HEAT, "Het motor" },
-	{ INC_CABLE, "Linbrott" },
-	{ INC_PANO, "Fast p\214 fasaden" },
-	{ INC_HEIST, "Kupp!" },
-	{ INC_GONDOLA, "Gondolen k\212rvar" },
-	{ INC_DOG, "Hunden rymmer" },
-	{ INC_LEAK, "Vattenl\212cka" },
-	{ INC_CRASH, "Hiss-O-Matic kraschar" },
-	{ INC_TUNNEL, "T\214get st\214r i tunneln" },
-	{ INC_PANIC, "Panik i hissen" },
-	{ INC_PARTY, "Firmafest" },
-	{ INC_RULLTRAPPA, "Rulltrappan stannar" },
-	{ TRIG_BLIXT, "Blixt" },
-	{ TRIG_AMBULANS, "Ambulans" },
-	{ TRIG_FLYTT, "Flytt" },
-	{ TRIG_VIP, "VIP" },
-	{ TRIG_TAG, "T\214gst\232rning" },
-	{ TRIG_KYLA, "Kyla" },
-	{ TRIG_VARME, "V\212rmeb\232lja" },
-	{ TRIG_BUSS, "Turistbuss!" },
-	{ TRIG_VISNING, "Rundvisning" },
-	{ TRIG_KAOS, "Murphys lag" },
+static const struct { int typ; const char *namn, *hint; } TRIG[NTRIG] = {
+	{ INC_FIRE, "Brand", "Det b\232rjar brinna \320 p\214 vald v\214ning eller en slumpad" },
+	{ INC_POWER, "Str\232mavbrott", "Str\232mmen g\214r i hela huset" },
+	{ INC_STORM, "Storm", "Ett ov\212der: de h\232ga schakten svajar" },
+	{ INC_FAULT, "Hissfel", "En slumpad hiss g\214r s\232nder" },
+	{ INC_HEAT, "Het motor", "En motor \232verhettas" },
+	{ INC_CABLE, "Linbrott", "Linorna g\214r av i en hiss" },
+	{ INC_PANO, "Fast p\214 fasaden", "Panoramahissen fastnar utanf\232r huset \320 de inst\212ngda m\214ste firas ner" },
+	{ INC_HEIST, "Kupp!", "Ett r\214narg\212ng tar \232ver huset f\232r att t\232mma valvet p\214 5:an. \205r lastkajen upptagen v\212ntar g\212nget tills den \212r ledig" },
+	{ INC_GONDOLA, "Gondolen k\212rvar", "F\232nsterputsarens gondol fastnar mitt p\214 fasaden \320 bara n\212r han \212r ute och putsar (ungef\212r 08\32016)" },
+	{ INC_DOG, "Hunden rymmer", "En pudel sliter sig ur kopplet (eller smiter ut ur kenneln p\214 Vovve Spa) och springer runt i huset" },
+	{ INC_LEAK, "Vattenl\212cka", "Ett vattenr\232r spricker p\214 en slumpad v\214ning \320 vattnet rinner ned\214t och in i hisschakten" },
+	{ INC_CRASH, "Hiss-O-Matic kraschar", "Styrsystemet g\214r ner: hissarna g\214r i n\232dl\212ge och stannar p\214 varje v\214ning" },
+	{ INC_TUNNEL, "T\214get st\214r i tunneln", "Signalfel: t\214get fastnar i tunneln och perrongen fylls" },
+	{ INC_PANIC, "Panik i hissen", "En fullsatt hiss tv\212rstannar mellan tv\214 v\214ningar \320 och n\214gon f\214r cellskr\212ck" },
+	{ INC_PARTY, "Firmafest", "Ett f\232retag har fest: kollegor med ballonger och en t\214rta p\214 v\212g genom huset (eftermiddag, en g\214ng per dygn)" },
+	{ INC_RULLTRAPPA, "Rulltrappan stannar", "N\232dstoppet l\232ser ut och rulltrappan till mellanplanet tv\212rstannar" },
+	{ TRIG_BLIXT, "Blixt", "Blixten sl\214r ner (och ibland ut str\232mmen)" },
+	{ TRIG_AMBULANS, "Ambulans", "N\214gon svimmar" },
+	{ TRIG_FLYTT, "Flytt", "Ett hush\214ll flyttar" },
+	{ TRIG_VIP, "VIP", "VIP-helikoptern landar" },
+	{ TRIG_TAG, "T\214gst\232rning", "T\214get blir f\232rsenat" },
+	{ TRIG_KYLA, "Kyla", "En kall dag: d\232rrarna i entr\216n tar emot" },
+	{ TRIG_VARME, "V\212rmeb\232lja", "Motorerna kyls s\212mre" },
+	{ TRIG_BUSS, "Turistbuss!", "Stadsturen: en guide och fjorton turister ska se takterrassen och Sky Caf\216. Kommer bara n\212r de har \232ppet" },
+	{ TRIG_VISNING, "Rundvisning", 0 },
+	{ TRIG_KAOS, "Murphys lag", 0 },
 };
+/* varför en framkalla-knapp är grå (trig.why i incui.js) */
+static const char *trig_varfor(int typ)
+{
+	const char *brand = "det brinner i huset";
+	int k;
+	Hiss *P = 0;
+	switch (typ)
+	{
+	case INC_FIRE: return "det brinner redan";
+	case INC_PANO:
+		for (k = 0; k < HISSAR; k++) if (S.elevators[k].facade) P = &S.elevators[k];
+		return S.pano.finns ? "panoramahissen sitter redan fast" : P && P->panoNext ? "den hackar redan \320 den fastnar n\212sta g\214ng den k\232r med folk" : "panoramahissen k\232r inte som vanligt just nu";
+	case INC_HEIST: return S.heist.finns ? "kuppen p\214g\214r redan" : "g\212nget v\212ntar redan p\214 sin chans";
+	case INC_GONDOLA: return S.gondola.finns ? "gondolen sitter redan fast" : S.fire.finns ? brand : !S.power ? "str\232mmen \212r borta" : "f\232nsterputsaren \212r inte ute och putsar just nu";
+	case INC_DOG: return S.dog.finns ? "en hund \212r redan l\232s" : S.fire.finns ? brand : "str\232mmen \212r borta";
+	case INC_LEAK: return "en l\212cka p\214g\214r redan";
+	case INC_CRASH: return S.crash.finns ? "systemet ligger redan nere" : S.fire.finns ? brand : "str\232mmen \212r borta";
+	case INC_TUNNEL: return S.tunnel.finns ? "t\214get st\214r redan i tunneln" : S.fire.finns ? brand : "inga t\214g g\214r just nu";
+	case INC_PANIC: return S.panic.finns ? "n\214gon har redan panik" : S.fire.finns ? brand : "ingen hiss \212r fullsatt och p\214 v\212g just nu";
+	case INC_PARTY: return S.party.finns ? "festen p\214g\214r redan" : S.partyDay == S.day ? "det har redan varit fest i dag" : "det \212r inte eftermiddag p\214 kontoren";
+	case INC_RULLTRAPPA: return S.rulltrappa.finns ? "rulltrappan st\214r redan still" : V_MEZZ < 0 ? "huset har ingen rulltrappa" : S.fire.finns ? brand : "str\232mmen \212r borta";
+	case TRIG_BUSS: return S.fire.finns ? brand : "bussen \212r redan h\212r";
+	}
+	return "den p\214g\214r redan";
+}
 static void framkalla(const PanelLage *L)
 {
 	short y0 = y;
@@ -480,14 +549,33 @@ static void framkalla(const PanelLage *L)
 		int av = trig_av(TRIG[i].typ);
 		if (TRIG[i].typ == TRIG_KAOS) continue;   /* (Murphys lag har en egen rad med sitt lock) */
 		if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
-		if (av)
 		{
-			/* (grå: det går inte just nu) */
-			short a = y + 2, b = y + 15;
-			ruta(kx, a, kx + w, b, 0xc0c0c0); kant(kx, a, kx + w, b, 1);
-			skriv(kx + 5, b - 4, s, 0x808080);
+			Knapp *kn;
+			char hint[300];
+			hint[0] = 0;
+			if (TRIG[i].hint) snprintf(hint, sizeof(hint), "%s", oversatt(TRIG[i].hint));
+			if (TRIG[i].typ == TRIG_VISNING) { Text t = Tx("{0} ringer efter en vikarie till disken och visar en g\212st runt i huset \320 du f\232ljer med", guideName()); snprintf(hint, sizeof(hint), "%s", T_str(&t)); }
+			if (TRIG[i].typ == TRIG_BUSS && !av)
+			{
+				/* turistbussen: när den kan komma (Sky Café och takterrassen måste ha öppet – busBtn) */
+				double h = busFrom(hour());
+				char nar[120];
+				nar[0] = 0;
+				if (h < 0) snprintf(nar, sizeof(nar), "%s", oversatt("St\212ngt f\232r i dag \320 bussen kommer i morgon"));
+				else if (h > hour()) { Text t = Tx("Kommer f\232rst kl {0}", klocka(h)); snprintf(nar, sizeof(nar), "%s", T_str(&t)); }
+				if (nar[0]) { strncat(hint, "\n", sizeof(hint) - strlen(hint) - 1); strncat(hint, nar, sizeof(hint) - strlen(hint) - 1); }
+			}
+			if (av)
+			{
+				/* (grå: det går inte just nu – tipset säger varför) */
+				short a = y + 2, b = y + 15;
+				ruta(kx, a, kx + w, b, 0xc0c0c0); kant(kx, a, kx + w, b, 1);
+				skriv(kx + 5, b - 4, s, 0x808080);
+				kn = gra_yta(kx, a, kx + w, b);
+				tips(kn, s, hint, TRIG[i].typ == TRIG_VISNING ? 0 : oversatt(trig_varfor(TRIG[i].typ)));
+			}
+			else { kn = knapp(kx, w, s, PK_FRAMKALLA, TRIG[i].typ, 0); tips(kn, s, hint, 0); }
 		}
-		else knapp(kx, w, s, PK_FRAMKALLA, TRIG[i].typ, 0);
 		kx += w + 3;
 		if (TRIG[i].typ == INC_FIRE)
 		{
@@ -504,7 +592,8 @@ static void framkalla(const PanelLage *L)
 	y += 17;
 	/* Murphys lag under sitt plastlock: första klicket fäller upp det, ett andra inom tre sekunder utlöser (chaosBtn) */
 	{
-		const char *s;
+		const char *s, *mn = oversatt("Murphys lag");
+		const char *hint = "Allt som kan g\214 fel g\214r fel \320 det ena efter det andra: storm, blixt, str\232mavbrott, hissfel, linbrott, brand, kupp \311 G\214r bara att trycka en g\214ng per dygn";
 		short w;
 		int av = 0;
 		if (chaosOn()) { s = oversatt("Murphys lag p\214g\214r\311"); av = 1; }
@@ -516,12 +605,14 @@ static void framkalla(const PanelLage *L)
 		{
 			ruta(KANT + 4, y + 2, KANT + 4 + w, y + 15, 0xc0c0c0); kant(KANT + 4, y + 2, KANT + 4 + w, y + 15, 1);
 			skriv(KANT + 11, y + 11, s, 0x808080);
+			tips(gra_yta(KANT + 4, y + 2, KANT + 4 + w, y + 15), mn, oversatt(chaosOn() ? "Kedjan p\214g\214r \320 huset f\214r klara sig s\214 gott det g\214r" : "Redan anv\212nd i dag \320 locket plomberas om kl 06"), 0);
 		}
 		else
 		{
 			Knapp *k = knapp(KANT + 4, w, s, PK_KAOS, 0, L->kaosArmad);
+			Text t = L->kaosArmad ? Tx("Locket \212r uppf\212llt \320 tryck igen f\232r att utl\232sa! ({0})", oversatt(hint)) : Tx("F\212ll upp locket \320 och tryck en g\214ng till inom tre sekunder. {0}", oversatt(hint));
 			if (L->kaosArmad) { ruta(KANT + 5, y + 3, KANT + 3 + w, y + 14, 0xff5d52); skriv(KANT + 11, y + 11, s, 0xffffff); }
-			(void)k;
+			tips(k, mn, T_str(&t), 0);
 		}
 		y += 17;
 	}
@@ -565,12 +656,12 @@ static void installningar(void)
 	}
 	skriv(KANT + 4, y + RAD, oversatt("Slumpen"), 0x000000);
 	y += RAD + 1;
-	for (i = 0; i < 4; i++) knapp(KANT + 4 + i * 54, 51, oversatt(NIVA[i]), PK_SLUMPEN, i, S.incLevel == i);
+	for (i = 0; i < 4; i++) tips(knapp(KANT + 4 + i * 54, 51, oversatt(NIVA[i]), PK_SLUMPEN, i, S.incLevel == i), oversatt(NIVA[i]), oversatt("Hur ofta incidenter och hissfel kommer av sig sj\212lva"), 0);
 	y += 17;
 	skriv(KANT + 4, y + RAD, oversatt("Driftchefen"), 0x000000);
 	y += RAD + 1;
-	knapp(KANT + 4, 100, oversatt("Sk\232ter huset"), PK_CHEF, 1, S.chiefOn);
-	knapp(KANT + 108, 110, oversatt("Rast \320 jag best\212mmer"), PK_CHEF, 0, !S.chiefOn);
+	tips(knapp(KANT + 4, 100, oversatt("Sk\232ter huset"), PK_CHEF, 1, S.chiefOn), oversatt("Sk\232ter huset"), oversatt("Driftchefen tar alla beslut och ber\212ttar varf\232r"), 0);
+	tips(knapp(KANT + 108, 110, oversatt("Rast \320 jag best\212mmer"), PK_CHEF, 0, !S.chiefOn), oversatt("Rast \320 jag best\212mmer"), oversatt("Incidentkorten fr\214gar dig"), 0);
 	y += 17;
 	block_slut(y0);
 }
@@ -1197,14 +1288,29 @@ static void hissknapp(const char *s, int id, int vad, int off)
 {
 	const char *t = oversatt(s);
 	short w = bredd(t, (int)strlen(t)) + 10;
+	char hint[200];
+	Hiss *e = &S.elevators[id];
+	Text ht;
 	if (kx + w > PANEL_B - KANT - 4 && kx > KANT + 4) { y += 16; kx = KANT + 4; }
+	/* verktygstipset (carActs i hud.js) */
+	hint[0] = 0;
+	switch (vad)
+	{
+	case HK_DRIFT: ht = e->off ? Tx("{0} tar nya resen\212rer igen", e->name) : Tx("{0} l\212mnar av dem som \212r ombord och tar inga nya", e->name); snprintf(hint, sizeof(hint), "%s", T_str(&ht)); break;
+	case HK_SERVICE: snprintf(hint, sizeof(hint), "%s", oversatt("Hissteknikern kommer direkt, \212ven p\214 dagen")); break;
+	case HK_FEL: snprintf(hint, sizeof(hint), "%s", oversatt("Hissen g\214r s\232nder vid n\212sta stopp (ibland mellan tv\214 v\214ningar med folk i)")); break;
+	case HK_VARME: snprintf(hint, sizeof(hint), "%s", oversatt("Kylningen hakar upp sig och motorn blir het")); break;
+	case HK_LINA: snprintf(hint, sizeof(hint), "%s", oversatt("Linorna g\214r av p\214 n\212sta \214ktur")); break;
+	case HK_PANO: snprintf(hint, sizeof(hint), "%s", oversatt("Hydrauliken l\214ser sig n\212sta g\214ng den k\232r med folk \320 korgen fastnar utanp\214 huset")); break;
+	}
 	if (off)
 	{
 		short y0 = y + 2, y1 = y + 15;
 		ruta(kx, y0, kx + w, y1, 0xc0c0c0); kant(kx, y0, kx + w, y1, 1);
 		skriv(kx + 5, y1 - 4, t, 0x808080);
+		if (hint[0]) tips(gra_yta(kx, y0, kx + w, y1), t, hint, 0);
 	}
-	else knapp(kx, w, t, PK_HISS, id * 10 + vad, 0);
+	else { Knapp *k = knapp(kx, w, t, PK_HISS, id * 10 + vad, 0); if (hint[0]) tips(k, t, hint, 0); }
 	kx += w + 3;
 }
 static void foljHiss(Hiss *e)
@@ -2046,7 +2152,7 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	TextFont(kFontIDGeneva); TextSize(9); TextFace(normal);
 	SetRect(&r, 0, 0, PANEL_B, ph);
 	ruta(0, 0, PANEL_B, ph, 0x008080);   /* (skrivbordet bakom blocken) */
-	nknappar = 0;
+	nknappar = 0; memset(knappar, 0, sizeof(knappar));   /* (tipsen från förra ritningen glöms) */
 	y = KANT;
 	ph0 = ph;
 	{
@@ -2091,6 +2197,59 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	ph = ph0;
 }
 
+/* verktygstipset (showTip i panels.js): en gul ruta under knappen (eller ovanför om det inte får plats) med
+ * namnet i fetstil, förklaringen och varför knappen är grå. Ritas direkt i fönstret, ovanpå panelen. */
+void panel_tips_rita(WindowPtr win, const Knapp *k)
+{
+	char rader[12][120];
+	int n = 0, i, fet[12];
+	short bw = 0, bh, x, yy, maxw = 200, wh;
+	const char *s = k->tips;
+	Rect r;
+	GrafPtr gammal;
+	GetPort(&gammal);
+	SetPort(win);
+	TextFont(kFontIDGeneva); TextSize(9);
+	/* raderna: varje del (namn, förklaring, varför) radbryts för sig */
+	for (i = 0; *s && n < 12; i++)
+	{
+		const char *e = strchr(s, '\n');
+		int len = e ? (int)(e - s) : (int)strlen(s), start = 0;
+		TextFace(i == 0 ? bold : i == 2 ? italic : normal);
+		while (start < len && n < 12)
+		{
+			int slut = start, sista = -1;
+			while (slut < len && TextWidth(s, (short)start, (short)(slut - start + 1)) <= maxw) { if (s[slut] == ' ') sista = slut; slut++; }
+			if (slut < len && sista > start) slut = sista;
+			snprintf(rader[n], sizeof(rader[n]), "%.*s", slut - start, s + start);
+			fet[n] = i;
+			{ short w = TextWidth(rader[n], 0, (short)strlen(rader[n])); if (w > bw) bw = w; }
+			n++;
+			start = slut;
+			while (start < len && s[start] == ' ') start++;
+		}
+		s = e ? e + 1 : s + len;
+	}
+	if (!n) { SetPort(gammal); return; }
+	bw += 10; bh = (short)(n * 11 + 6);
+	x = (short)((k->r.left + k->r.right) / 2 - bw / 2);
+	if (x > PANEL_B - bw - 2) x = (short)(PANEL_B - bw - 2);
+	if (x < 2) x = 2;
+	wh = (short)(win->portRect.bottom - win->portRect.top);
+	yy = (short)(k->r.bottom + 4);
+	if (yy + bh > wh - 2) yy = (short)(k->r.top - 4 - bh);
+	SetRect(&r, x, yy, x + bw, yy + bh);
+	farg(0xffffe1); PaintRect(&r);
+	farg(0x000000); FrameRect(&r);
+	for (i = 0; i < n; i++)
+	{
+		TextFace(fet[i] == 0 ? bold : fet[i] == 2 ? italic : normal);
+		MoveTo((short)(x + 5), (short)(yy + 12 + i * 11));
+		DrawText(rader[i], 0, (short)strlen(rader[i]));
+	}
+	TextFace(normal);
+	SetPort(gammal);
+}
 const Knapp *panel_klick(Point p)
 {
 	int i;

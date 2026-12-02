@@ -311,7 +311,7 @@ static void flee(void)
 	sag(robber(J_LEDARE), "Valvet \212r \232ppet! Ta guldet \320 vi drar!");
 	logg(LOGG_ALERT, -1, -1, "Valvet \212r \232ppet! G\212nget tar {0} guldtackor och flyr mot {1} ({2})", taltext(GOLD), ROUTE_NAMN[S.heist.route], vaning_et(S.heist.fleeF));
 	n = gangList(g);
-	for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR) { g[i]->cargo.kind = LAST_VERKTYGSLADA; g[i]->cargo.kg = 14; }
+	for (i = 0; i < n; i++) if (jobOf(g[i]) == J_BORR) { g[i]->cargo.kind = LAST_GULD; g[i]->cargo.kg = 14; }   /* (guldtackorna ur valvet) */
 }
 static void escaped(void)
 {

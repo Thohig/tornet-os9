@@ -580,16 +580,18 @@ static void taket(double h, double anim)
 /* ---------- gondolen ---------- */
 static void gondolen(double anim)
 {
-	double gyw;
+	double gyw, wind;
 	int crew, scrub, i;
-	long wall = X(UX1 + 7), ay = Y(ROOF_Y - 10), ax0 = wall - 4, ax1 = wall + 26, gx, gw = 22, gy;
+	long wall = X(UX1 + 7), ay = Y(ROOF_Y - 10), ax0 = wall - 4, ax1 = wall + 26, gx, gw = 22, gy, sway;
 	Person *hasse = 0;
 	if (!HAS_TOWER) return;
 	gondol_info(&gyw, &crew, &scrub);
+	wind = S.storm.finns ? windAt() : 0;
 	R(ax0, ay - 8, 2, 9, INK); R(ax0, ay - 1, ax1 - ax0 + 2, 3, INK); R(ax0 + 1, ay, ax1 - ax0, 1, PAL_steel);
-	gx = wall + 3; gy = Y(gyw);
+	sway = jr(sin(anim * 2.6) * wind * 6);   /* (gondolen svajar i stormen, linorna snett från armen) */
+	gx = wall + 3 + sway; gy = Y(gyw);
 	if (gy < -20 || ay > yta->h + 20) return;
-	line(gx + 3, ay + 2, gx + 3, gy - 12, 0x3a3f4a); line(gx + gw - 4, ay + 2, gx + gw - 4, gy - 12, 0x3a3f4a);
+	line(gx + 3 - sway, ay + 2, gx + 3, gy - 12, 0x3a3f4a); line(gx + gw - 4 - sway, ay + 2, gx + gw - 4, gy - 12, 0x3a3f4a);
 	if (crew)
 		for (i = 0; i < S.npeople; i++)
 		{
@@ -606,8 +608,8 @@ static void gondolen(double anim)
 	else if (hasse)
 	{
 		long bob = scrub ? jr(sin(anim * 5)) : 0;
-		rita_person(hasse, gx + 4, gy - PERSON_H + 1 + bob, 0, 0, -1, 0, sin(anim * 0.9 + hasse->id * 1.7) > 0.985);
-		if (scrub)
+		rita_person(hasse, gx + 4, gy - PERSON_H + 1 + bob, 0, 0, -1, wind > 0.5 ? 1 : 0, sin(anim * 0.9 + hasse->id * 1.7) > 0.985);
+		if (scrub && wind < 0.5)
 		{
 			long sy = gy - 16 + jr(sin(anim * 4) * 6);
 			line(gx + 6, gy - 11, wall + 1, sy, 0x8a5a2b); R(wall, sy - 3, 2, 7, INK); R(wall + 1, sy - 2, 1, 5, 0x36c5d6);

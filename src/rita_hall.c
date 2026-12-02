@@ -5,10 +5,11 @@
  * rulltrappan till mellanplanet, driftcentralen med en skärm per hiss, personalrummet, perrongen med tåget,
  * pannrummets dörr, skyltarna, destinationsterminalen, kvällsljuset och våningsdisplayerna vid schakten.
  *
- * Brand och vattenläcka (lågor, rök, pölar, larmlampor) kommer med incidenterna i steg 4; driftchefens
- * textremsa och pratbubblor med texterna i steg 5.
+ * Brand och vattenläcka (lågor, rök, pölar, larmlampor) kommer med incidenterna i steg 4. Det driftchefen
+ * säger rullar som en textremsa i driftcentralens skylt.
  */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -344,8 +345,30 @@ static void controlRoom(long top, long bot)
 	if (ww < 50 || !desk) return;
 	box(wx - 2, wy - 2, ww + 4, wh + 3, PAL_steel);
 	R(wx, wy, ww, wh, power ? 0x1d2433 : 0x0d1018);
-	R(wx, wy, ww, 7, 0x000080);
-	rtext(wx + 3, wy + 1, "DRIFTCENTRAL", 0xffffff, VANSTER, -1);   /* (chefens textremsa: steg 5) */
+	/* skylten i fönstrets överkant: när chefen säger något rullar det som en textremsa */
+	{
+		int say = S.chiefOn && chef_say.until > S.t;
+		R(wx, wy, ww, 7, say ? 0x000000 : 0x000080);
+		klipp((int)wx + 1, (int)wy, (int)ww - 9, 7);
+		if (say)
+		{
+			char stor[300], str[300];
+			long tw, room = ww - 10, off;
+			int j;
+			snprintf(stor, sizeof(stor), "%s", T_str(&chef_say.text));
+			for (j = 0; stor[j]; j++)
+			{
+				unsigned char c = (unsigned char)stor[j];
+				stor[j] = (char)(c >= 'a' && c <= 'z' ? c - 32 : c == 0x8C ? 0x81 : c == 0x8A ? 0x80 : c == 0x9A ? 0x85 : c == 0x8E ? 0x83 : c);
+			}
+			plain(stor, str, sizeof(str));
+			tw = text_w(str);
+			off = tw <= room ? 0 : (long)floor(fmod((S.t - chef_say.t0) * 22, (double)(tw + 24))) - 12;
+			rtext(wx + 2 - (off > 0 ? off : 0), wy + 1, str, chef_say.dec ? 0xffd23f : 0x7dff9a, VANSTER, -1);
+		}
+		else rtext(wx + 3, wy + 1, "DRIFTCENTRAL", 0xffffff, VANSTER, -1);
+		klipp_av();
+	}
 	plats_boka(wx - 2, wy - 2, ww + 4, 9);
 	lx = wx + ww - 6;
 	if (alarmed)
@@ -410,6 +433,7 @@ static void controlRoom(long top, long bot)
 	{
 		if (!S.chiefOn) rtext(tx + 7, ty + 1, "RAST", 0xffd23f, MITTEN, -1);
 		else if (!P && chefPaRast()) rtext(tx + 7, ty + 1, "FIKA", 0xffd23f, MITTEN, -1);
+		else if (chef_say.until > S.t && blink) R(tx + 2, ty + 3, 10, 2, 0x7dff9a);   /* (chefens beslut blinkar) */
 		else { R(tx + 2, ty + 2, 6, 1, 0x7dff9a); R(tx + 2, ty + 4, 8, 1, 0x2f6b47); }
 	}
 	R(tx + 6, ty + 9, 2, 1, INK);
@@ -546,10 +570,12 @@ static void drawPlatformPx(long top, long bot, double h)
 }
 
 /* ---------- skyltarna ---------- */
-static void stairSign(int f)
+/* den gröna TRAPPA-skylten; glow = den lyser i strömavbrottet (ritas om ovanpå mörkret, rita_inc.c) */
+void rita_trappskylt(int f, int glow)
 {
 	long x = X(DOOR_X) + 19, y = Y(FLOOR_Y(f + 1) + 4) + 24;
 	plats_boka(x, y, 33, 9);
+	if (glow) RA(x - 2, y - 2, 37, 13, 0x22c55e, 0.45);
 	pill(x, y, 33, 9, PAL_green);
 	trappikon(x + 2, y + 2);
 	rtext(x + 9, y + 1, "TRAPPA", 0xffffff, VANSTER, -1);
@@ -672,6 +698,12 @@ static void drawHall(int f, double h)
 	else if (f == V_BREAK) breakRoom(top, bot, h);
 	else hallProps(f, th, top, bot);
 	if (f == V_DOCK) boilerDoor(top, bot);
+	{
+		/* spårad person därinne (gul) eller muspekaren över korridoren (vit) */
+		Person *sp = rita_sparad >= 0 ? personById(rita_sparad) : 0;
+		int sel = sp && !sp->dead && sp->floor == f && ((sp->state == P_OFFICE && !(sp->spot && sp->spot->win)) || sp->state == P_INSTAIRS);
+		if (sel || rita_hover_dorr == f) ants(cx - 6, cy - 6, cw + 12, ch + 6, sel ? 0xffe14d : 0xffffff);
+	}
 	if (OCC_IN[f])
 	{
 		char s[8];
@@ -696,7 +728,7 @@ static void drawHall(int f, double h)
 	klipp(nx + 1, top + 6, nw - 2, 10);
 	rtext(nx + 4, top + 7, namn, 0xffffff, VANSTER, dark(acc, 0.55));
 	klipp_av();
-	stairSign(f);
+	rita_trappskylt(f, 0);
 	if (f == V_STATION) drawPlatformPx(top, bot, h);
 }
 

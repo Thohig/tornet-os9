@@ -43,7 +43,7 @@ extern const char *const h_lagen[3];
 /* last som personen bär (Cargo) */
 enum { LAST_INGEN, LAST_PORTFOLJ, LAST_RYGGSACK, LAST_RESVASKA, LAST_STADVAGN, LAST_VERKTYGSLADA, LAST_PIZZA,
 	LAST_SERVICEVASKA, LAST_PUDEL, LAST_RAGGIG, LAST_BALLONGER, LAST_TARTA, LAST_MOBEL, LAST_FILTAR, LAST_PAKET,
-	LAST_VASKA, LAST_BAR, LAST_BARP };
+	LAST_VASKA, LAST_BAR, LAST_BARP, LAST_GULD };
 typedef struct { int kind; double kg; const char *figur; } Last;   /* figur: flyttlassets figur (BOHAG.sprite) */
 
 /* en plats som inte står i SPOTS (temp i JS: står i hallen, väntar på en ledig plats …) */
@@ -471,6 +471,7 @@ long visning_host(void);
 int visning_stop(void);
 int visning_prick(int i);
 int visning_nstopp(void);
+int visning_ringer(long id);
 enum { VF_FOLJ = 1, VF_STYR = 2, VF_FRAMKALLA = 4, VF_LANKAR = 8, VF_HANDELSER = 16, VF_SKYLT = 32 };
 int visning_fokus(void);
 int visning_fas(void);

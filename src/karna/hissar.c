@@ -251,6 +251,7 @@ static const char *lastNamn(Person *p)
 	case LAST_PAKET: return "paket";
 	case LAST_VASKA: return "v\212ska";
 	case LAST_BAR: case LAST_BARP: return "b\214r";
+	case LAST_GULD: return "guldtackor";
 	}
 	return 0;
 }

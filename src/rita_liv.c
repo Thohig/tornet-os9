@@ -27,6 +27,10 @@ const char *moveItemFigur(int i);
 int moveBlanketsOn(void);
 
 static double anim;
+/* huvudena som ritades i bildrutan (personHead): hallen och folket i fönstren */
+#define MAXHUVUD 256
+static struct { long id, x, y; } huvud[MAXHUVUD];
+static int n_huvud;
 
 /* ---------- figurerna ---------- */
 typedef struct { long c[FH][FW]; } Figur;
@@ -42,9 +46,12 @@ static void rect(Figur *f, int x0, int y0, int x1, int y1, long c)
 /* rånarnas luvor under kuppen (masked i pixpeople.js): satt inför bygg() */
 static int maskNu;
 static int masked(Person *p) { return p->robber && S.heist.finns && (S.heist.ph == KU_HOLD || S.heist.ph == KU_FLEE); }
+/* ansiktet: rött när någon är riktigt sur (hot), grått efter röken (smoked) – personSprite i pixpeople.js */
+static int byggHot, byggRok;
 static void bygg(Figur *f, const Utseende *look, int front, int frame, int mood, int blink, int child)
 {
-	long S_ = (long)look->skin, s_ = (long)dark(look->skin, 0.18), H_ = (long)look->hairC, h_ = (long)dark(look->hairC, 0.3);
+	unsigned long hy_ = byggHot ? blanda(look->skin, 0xff4b3a, 0.55) : look->skin;
+	long S_ = (long)(hy_ = byggRok ? blanda(hy_, 0x6b6b7a, 0.45) : hy_), s_ = (long)dark(hy_, 0.18), H_ = (long)look->hairC, h_ = (long)dark(look->hairC, 0.3);
 	long T_ = (long)look->shirt, t_ = (long)dark(look->shirt, 0.25), R_ = (long)light(look->shirt, 0.45);
 	long L_ = (long)look->pants, l_ = (long)dark(look->pants, 0.3), N_ = (long)look->tieC, B_ = 0x2a1d3a, E_ = INK, W_ = 0xffffff, M_ = 0x7a2033;
 	int stride = !front && (frame == 1 || frame == 3);
@@ -154,6 +161,26 @@ static void punkt(long x, long y, unsigned long c, double alfa, double k)
 }
 
 /* figuren (12 × 24 med svart kontur) med övre vänstra hörnet i (px, py); dir < 0 = spegelvänd */
+/* mobilen vid örat för den som ringer (phoneOn): teknikern som ringer hissjouren och guiden som ringer efter en
+ * vikarie; (px, py) = figurens övre vänstra hörn, dir = sidovyns riktning (0 = framifrån) */
+static long callX, callY;
+static int callSyns;
+static void mobilen(Person *p, long px, long py, int dir)
+{
+	long hx, hy;
+	if (!((S.techCall.finns && S.techCall.by == p->id && S.t < S.techCall.until) || visning_ringer(p->id))) return;
+	hx = dir ? px + PERSON_W / 2 + (dir > 0 ? 1 : -3) : px + PERSON_W - 4; hy = py + 3;
+	R(hx - 1, hy - 1, 4, 8, INK); R(hx, hy, 2, 6, 0x3a3f4a); R(hx, hy + 1, 2, 2, 0x7cf06b); R(hx + 1, hy - 4, 1, 3, INK);
+	callSyns = 1; callX = hx + 1; callY = hy;
+}
+/* en person: röken följer med alltid, det röda ansiktet bara där JS ger hot (hotOf) */
+static int hotOf(Person *p) { return p->mood == 2 && sin(anim * 8 + p->id) > 0; }
+static void byggP(Figur *f, Person *p, int front, int frame, int mood, int blink, int hot)
+{
+	byggHot = hot; byggRok = p->smoked;
+	bygg(f, &p->look, front, frame, mood, blink, p->child);
+	byggHot = 0; byggRok = 0;
+}
 static void rita_figur(long px, long py, const Figur *f, int dir, double alfa, double k)
 {
 	int x, y, d;
@@ -187,7 +214,7 @@ void rita_portratt(Person *p, long ut[PORTRATT_H][PORTRATT_B])
 	Figur f;
 	int x, y, d;
 	static const int nb[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-	bygg(&f, &p->look, 1, 0, p->dead ? 0 : p->mood, 0, p->child);
+	byggP(&f, p, 1, 0, p->dead ? 0 : p->mood, 0, 0);
 	for (y = 0; y < PORTRATT_H; y++) for (x = 0; x < PORTRATT_B; x++) ut[y][x] = -1;
 	for (y = 0; y < FH; y++) for (x = 0; x < FW; x++)
 	{
@@ -205,8 +232,9 @@ void rita_portratt(Person *p, long ut[PORTRATT_H][PORTRATT_B])
 void rita_person(Person *p, long px, long py, int front, int frame, int dir, int mood, int blink)
 {
 	Figur f;
-	maskNu = masked(p); bygg(&f, &p->look, front, frame, mood, blink, 0);
+	maskNu = masked(p); byggRok = p->smoked; bygg(&f, &p->look, front, frame, mood, blink, 0); byggRok = 0;
 	rita_figur(px, py, &f, dir, 1, 1);
+	if (n_huvud < MAXHUVUD) { huvud[n_huvud].id = p->id; huvud[n_huvud].x = px + PERSON_W / 2; huvud[n_huvud].y = py; n_huvud++; }   /* (folket i fönstren: småprat och walkie-talkie) */
 }
 
 /* en figur ur ett utseende (fotgängarna på gatan har inget Person) */
@@ -237,8 +265,9 @@ static const char *lastNamn(Person *p)
 	case LAST_VASKA: return "v\212ska";
 	case LAST_BAR: return "b\214r";
 	case LAST_BARP: return "b\214rP";
+	case LAST_GULD: return "guld";
 	}
-	return 0;   /* (pudlarna går i koppel och ritas för sig – senare) */
+	return 0;   /* (pudlarna går i koppel: hund) */
 }
 static const Lastfigur *lastfigur(const char *namn)
 {
@@ -246,6 +275,22 @@ static const Lastfigur *lastfigur(const char *namn)
 	if (!namn) return 0;
 	for (i = 0; i < LASTFIGURER; i++) if (strcmp(lastfigurer[i].namn, namn) == 0) return &lastfigurer[i];
 	return 0;
+}
+/* hundar i koppel (DOGS i pixfolk.js): lastsorten -> figurernas namn (gång, gång2, S = sitter, F = framifrån) */
+static const char *hund(Person *p) { return p->dog ? "pudel" : p->cargo.kind == LAST_PUDEL ? "pudel" : p->cargo.kind == LAST_RAGGIG ? "ragg" : 0; }
+static const Lastfigur *lastfigur(const char *namn);
+static const Lastfigur *hundfigur(const char *bas, const char *slut)
+{
+	char n[16];
+	snprintf(n, sizeof(n), "%s%s", bas, slut);
+	return lastfigur(n);
+}
+/* "VOV!" över hunden, om det finns plats (bark) */
+static void skall(long cx, long y)
+{
+	static const int STEG[2] = { 0, -8 };
+	long w = text_w("VOV!") + 2;
+	if (plats_hitta(cx - w / 2, y - 7, w, 7, STEG, 2) != -9999) rtext(cx, y - 6, "VOV!", 0xffffff, MITTEN, INK);
 }
 /* lasten med fötterna (cx, cy): åt höger dx från mitten, spegelvänd åt vänster */
 static void rita_last(const Lastfigur *L, long cx, long cy, int dir, double alfa)
@@ -397,8 +442,9 @@ static void hyttfigur(Person *p, long px, long py, long ix, long iw, int back)
 	int ldir = cx > ix + iw / 2 ? -1 : 1, resvaska = p->cargo.kind == LAST_RESVASKA;
 	Figur f;
 	if (L && resvaska) rita_last(L, cx, cy, ldir, 1);
-	maskNu = masked(p); bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
+	maskNu = masked(p); byggP(&f, p, 1, 0, p->mood, blinkOf(p), hotOf(p));
 	rita_figur(px, py, &f, 1, 1, back ? 0.82 : 1);
+	mobilen(p, px, py, 0);
 	if (L && !resvaska) rita_last(L, cx, cy, ldir, 1);
 }
 
@@ -443,9 +489,20 @@ static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int hea
 		for (i = 0; i < np; i++)
 		{
 			int back = slot[i] < 4;
-			if ((j == 0) != back) continue;
+			if ((j == 0) != back || ps[i]->dog) continue;   /* (den lösa hunden sitter på golvet, nedan) */
 			hyttfigur(ps[i], x + jr(carSlotX(slot[i]) / PX) - PERSON_W / 2 + (back ? 0 : 2), yb - (back ? 7 : 1) - PERSON_H, ix, iw, back);
 		}
+	/* pudlar i korgen sitter längst fram vid matte/husses fötter */
+	for (i = 0; i < np; i++)
+	{
+		const char *hn = hund(ps[i]);
+		const Lastfigur *D = hn ? hundfigur(hn, "F") : 0;
+		long px, py;
+		if (!D) continue;
+		px = x + jr(carSlotX(slot[i]) / PX) + 2; py = yb - 1 - (D->h + 2);
+		rita_last(D, px - D->dx, yb - 2 + D->lift, 1, 1);
+		if (sin(anim * 0.8 + ps[i]->id * 2.3) > 0.97) skall(px + 4, py);
+	}
 	if (k == 0 && e->mode == M_LIFT && liftLoadItem() >= 0)
 	{
 		const Lastfigur *L = lastfigur(moveItemFigur(liftLoadItem()));
@@ -458,7 +515,7 @@ static void cabinPx(Hiss *e, int k, long x, long yb, unsigned long body, int hea
 			Person *p = S.people[i];
 			Figur f;
 			if (p->id != e->techId || p->state != P_OFFICE || p->floor != e->floor) continue;
-			maskNu = masked(p); bygg(&f, &p->look, 1, 0, p->mood, blinkOf(p), p->child);
+			maskNu = masked(p); byggP(&f, p, 1, 0, p->mood, blinkOf(p), 0);
 			rita_figur(x + jr(cw / 2.0) - PERSON_W / 2 + (sin(anim * 3) > 0 ? 1 : 0), yb - 1 - PERSON_H, &f, 1, 1, 1);
 		}
 	}
@@ -536,7 +593,10 @@ static void rita_korg(Hiss *e, int follow)
 		for (k = 0; k < 3; k++)
 		{
 			double kk = fmod(anim * 0.5 + k / 3.0, 1);
-			rtext(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK);
+			rita_alfa = 1 - kk;   /* (tonar ut, och det tredje Z:t är dubbelt så stort) */
+			if (k == 2) rtext_skala(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK, 2);
+			else rtext(G.x + CW / 2 + 3 + jr(kk * 7), G.yt - 3 - jr(kk * 13), "Z", 0xbfeaff, VANSTER, INK);
+			rita_alfa = 1;
 		}
 	rita_inc_korg(e, G.x, CW, CHH, G.yt, G.yb);   /* hissfelen, linbrottet och skyltarna (rita_inc.c) */
 }
@@ -707,9 +767,7 @@ static void hallText(Person **lista, Syns *syns, int n)
 /* var huvudet syns för den man följer och för dem i hallen (personHead i render.js), från rita_hallfolk */
 static int spar_syns;
 static long spar_hx, spar_hy;
-#define MAXHUVUD 256
-static struct { long id, x, y; } huvud[MAXHUVUD];
-static int n_huvud;
+
 static unsigned long gslump = 12345;
 static double grand(double a, double b) { gslump = gslump * 1103515245UL + 12345UL; return a + ((gslump >> 8) & 0xFFFF) / 65536.0 * (b - a); }
 static unsigned long ljus_pa(unsigned long c) { double l = 0.3 * ((c >> 16) & 255) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255); return l > 140 ? 0x1a1a1a : 0xffffff; }
@@ -763,6 +821,42 @@ static void rita_spar(void)
 	else if ((p->state == P_RIDE || p->state == P_BOARDING) && p->car && carGeom(p->car, &G)) spar_lapp(p, G.x + CW / 2, G.yt - 4, 0);
 	else if (p->state == P_OFFICE || p->state == P_INSTAIRS) spar_lapp(p, X(K_DOOR_X) + 14, Y(FLOOR_Y(p->floor)) - 14, 1);
 }
+long rita_hover_person = -1, rita_sparad = -1;
+int rita_hover_dorr = -1;
+/* musen över bilden (drawHoverPx): korridoren säger hur många som är inne, personen vem hen är och vart hen ska */
+static void rita_hover(void)
+{
+	char s[120], u[120];
+	int i;
+	if (rita_hover_dorr >= 0 && rita_hover_dorr < V_FLOORS && rita_hover_person < 0)
+	{
+		int f = rita_hover_dorr, n = 0;
+		Text t;
+		for (i = 0; i < S.npeople; i++)
+		{
+			Person *q = S.people[i];
+			if (!q->dead && q->floor == f && ((q->state == P_OFFICE && !(q->spot && q->spot->win)) || q->state == P_INSTAIRS)) n++;
+		}
+		t = n ? Tx("{0}: {1} inne \320 klicka f\232r att sp\214ra", vaningsdata[f].kort, taltext(n)) : Tx("{0}: ingen inne", vaningsdata[f].kort);
+		plain(T_str(&t), u, sizeof(u));
+		etikett(u, X(LAND_X0) + 3, Y(FLOOR_Y(f) - 80) - 4, 0xffffff, INK, VANSTER);
+	}
+	if (rita_hover_person >= 0 && rita_hover_person != folj_p)
+	{
+		Person *p = personById(rita_hover_person);
+		if (!p || p->dead) return;
+		for (i = 0; i < n_huvud; i++)
+			if (huvud[i].id == p->id)
+			{
+				char a[24];
+				if (p->state == P_OFFICE) snprintf(s, sizeof(s), "%s \341 %s", p->name, vaningsdata[p->floor].kort);
+				else { strcpy(a, vaning_et(p->floor)); snprintf(s, sizeof(s), "%s \341 %s->%s", p->name, a, vaning_et(p->dest)); }
+				plain(s, u, sizeof(u));
+				etikett(u, huvud[i].x, huvud[i].y - (p->state == P_WAIT ? 20 : 10), 0xffffff, INK, MITTEN);
+				break;
+			}
+	}
+}
 /* teknikern ringer hissjouren: luren, ringvågorna och samtalet i två bubblor (drawCallPx) */
 static void rita_samtal(void)
 {
@@ -773,10 +867,15 @@ static void rita_samtal(void)
 	if (!S.techCall.finns || S.t >= S.techCall.until) return;
 	p = personById(S.techCall.by);
 	if (!p || p->dead) return;
-	for (i = 0; i < n_huvud && huvud[i].id != p->id; i++) ;
-	if (i < n_huvud) { ax = huvud[i].x + 3; ay = huvud[i].y + 3; }
-	else { ax = X(K_DOOR_X) + 12; ay = Y(FLOOR_Y(p->floor)) - 30; }
-	R(ax - 3, ay - 1, 6, 9, INK); R(ax - 2, ay, 4, 7, 0x3a3f4a); R(ax - 2, ay + 1, 4, 2, 0x7cf06b); R(ax + 1, ay - 4, 1, 3, INK);
+	if (callSyns) { ax = callX; ay = callY; }   /* (luren vid örat: ringvågorna går därifrån) */
+	else
+	{
+		/* teknikern syns inte (i ett rum eller i trappan): en telefon vid korridoren på hens våning */
+		for (i = 0; i < n_huvud && huvud[i].id != p->id; i++) ;
+		if (i < n_huvud) { ax = huvud[i].x + 3; ay = huvud[i].y + 3; }
+		else { ax = X(K_DOOR_X) + 12; ay = Y(FLOOR_Y(p->floor)) - 30; }
+		R(ax - 3, ay - 1, 6, 9, INK); R(ax - 2, ay, 4, 7, 0x3a3f4a); R(ax - 2, ay + 1, 4, 2, 0x7cf06b); R(ax + 1, ay - 4, 1, 3, INK);
+	}
 	n = (int)floor(anim * 5) % 4;
 	for (k = 1; k <= n; k++)
 	{
@@ -849,12 +948,15 @@ static void rita_smaprat(double dt)
 		if (gag[i].life <= 0) continue;
 		gag[k++] = gag[i];
 		s = oversatt(gag[i].text);
-		if (p->spot && p->spot->win == SYNS_HALL)
+		rita_alfa = gag[i].life * 2 < 1 ? gag[i].life * 2 : 1;   /* (tonar ut) */
+		if (p->spot && p->spot->win)
 		{
-			/* den som syns i hallen: bubblan över huvudet (småprat – hoppas över hellre än att täcka skyltar) */
+			/* den som syns där hen är (i hallen, personalrummet, receptionen, gondolen): bubblan över huvudet
+			 * (småprat – hoppas över hellre än att täcka skyltar) */
 			int j;
 			for (j = 0; j < n_huvud && huvud[j].id != p->id; j++) ;
 			if (j < n_huvud) bubbla(s, huvud[j].x, huvud[j].y - 3, 0xffffff, 1);
+			rita_alfa = 1;
 			continue;
 		}
 		/* repliken hörs från rummen: bubblan till höger om trappskylten med en pil mot korridoren */
@@ -862,9 +964,10 @@ static void rita_smaprat(double dt)
 		x = X(K_DOOR_X) + 56 < X(K_INNER_X1) - w - 1 ? X(K_DOOR_X) + 56 : X(K_INNER_X1) - w - 1;
 		y0 = Y(FLOOR_Y(p->floor + 1) + 4) + 24;
 		y = plats_hitta(x, y0, w, 10, STEG, 2);
-		if (y == -9999) { if (gag[k - 1].life > 0.3) gag[k - 1].life = 0.3; continue; }
+		if (y == -9999) { if (gag[k - 1].life > 0.3) gag[k - 1].life = 0.3; rita_alfa = 1; continue; }
 		pill(x, y, w, 10, 0xffffff); rtext(x + 4, y + 2, s, INK, VANSTER, -1);
 		R(x - 2, y + 4, 2, 1, INK); R(x - 3, y + 5, 1, 1, INK);
+		rita_alfa = 1;
 	}
 	ngag = k;
 }
@@ -903,7 +1006,9 @@ static void rita_fx(double dt)
 		}
 		if (fx_lista[bast].life <= 0) continue;
 		if (olika > 1) { char m[8]; sprintf(m, " x%d", olika); strcat(s, m); }
+		rita_alfa = fx_lista[bast].life < 1 ? fx_lista[bast].life : 1;   /* (tonar ut) */
 		rtext_skala(X(xs / n), Y(fx_lista[bast].y) - 6, s, fx_lista[bast].color, MITTEN, INK, fx_lista[bast].size > 24 ? 3 : 2);
+		rita_alfa = 1;
 	}
 	for (i = 0, k = 0; i < fx_n; i++) if (fx_lista[i].life > 0) fx_lista[k++] = fx_lista[i];
 	fx_n = k;
@@ -913,9 +1018,19 @@ static void rita_fx(double dt)
 static void chefBubbla(void)
 {
 	char s[400];
-	if (!S.chiefOn || !chef_say.until || chef_say.who[0] || S.t - chef_say.t0 > 3.5 || chefX < 0) return;
-	snprintf(s, sizeof(s), "%s: \"%s\"", chef_namn(hour()), T_str(&chef_say.text));
-	bubbla(s, chefX, chefY - 14, chef_say.dec ? 0xfff6a8 : 0xffffff, 1);
+	const char *cn = chef_namn(hour());
+	long ax = chefX, ay = chefY;
+	Person *cp = 0;
+	int i;
+	if (!S.chiefOn || !chef_say.until || chef_say.who[0] || S.t - chef_say.t0 > 3.5) return;
+	for (i = 0; i < S.npeople && !cp; i++)
+		if (S.people[i]->role == ROLL_DRIFTCHEF && !S.people[i]->dead && !strncmp(S.people[i]->name, cn, strlen(cn))) cp = S.people[i];
+	/* chefen är inte vid bordet (fikar, är på väg): det sägs i walkie-talkien där hen är */
+	if (cp && !(chefX >= 0 && cp->state == P_OFFICE && cp->spot && cp->spot->win && cp->spot->win != SYNS_HALL && cp->spot->post == POST_CHIEF))
+		for (i = 0; i < n_huvud; i++) if (huvud[i].id == cp->id) { ax = huvud[i].x; ay = huvud[i].y + 11; break; }
+	if (ax < 0) return;
+	snprintf(s, sizeof(s), "%s: \"%s\"", cn, T_str(&chef_say.text));
+	bubbla(s, ax, ay - 14, chef_say.dec ? 0xfff6a8 : 0xffffff, 1);
 }
 
 static void rita_hallfolk(void)
@@ -923,7 +1038,7 @@ static void rita_hallfolk(void)
 	static Person *lista[MAXFOLK];
 	static Syns syns[MAXFOLK];
 	int n = 0, i, j;
-	spar_syns = 0; n_huvud = 0;
+	spar_syns = 0;
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
@@ -943,7 +1058,8 @@ static void rita_hallfolk(void)
 		int frame = walking ? (int)floor(fmod(p->walkPhase, M_PI * 2) / (M_PI / 2)) % 4 : 0;
 		long fx = X(lp->x), fy = Y(SURF(p->floor) + p->depth * 0.6);
 		int inLook = (p->cargo.kind == LAST_PORTFOLJ && p->look.acc == 1) || (p->cargo.kind == LAST_RYGGSACK && p->look.acc == 5);
-		const Lastfigur *L = p->cargo.kind && !inLook ? lastfigur(lastNamn(p)) : 0;
+		const char *hn = p->dog ? 0 : hund(p);
+		const Lastfigur *L = hn ? hundfigur(hn, walking ? (frame % 2 ? "2" : "") : "S") : p->cargo.kind && !inLook ? lastfigur(lastNamn(p)) : 0;
 		Figur f;
 		if (fy < -40 || fy - 40 > yta->h) continue;
 		if (p->dog)   /* den lösa hunden (dog.js) ritas som en pudel, och skäller ibland */
@@ -958,9 +1074,45 @@ static void rita_hallfolk(void)
 			continue;
 		}
 		if (L && p->cargo.kind == LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
-		maskNu = masked(p); bygg(&f, &p->look, 0, frame, p->mood, blinkOf(p), p->child);
+		if (p->state == P_OFFICE && p->spot && p->spot->win == SYNS_HALL && p->spot->k == PLATS_CHAIR)
+		{
+			/* på bänken på perrongen: framifrån, överkroppen ovanför sitsen och benen hängande framför den (seated) */
+			long bot = Y(SURF(p->floor)), seatY = bot - 8, top = seatY - (PERSON_H - 9), bx = X(362), bw = X(398) - bx, lx;
+			unsigned long pants = p->look.pants ? p->look.pants : 0x3a3f48;
+			maskNu = masked(p); byggP(&f, p, 1, 0, p->mood, blinkOf(p), hotOf(p));
+			klipp((int)(fx - PERSON_W), (int)(top - 2), PERSON_W * 2, (int)(seatY + 1 - (top - 2)));
+			rita_figur(fx - PERSON_W / 2, top, &f, 1, lp->a, 1);
+			klipp_av();
+			R(bx, bot - 8, bw, 2, 0xb08a5a); R(bx, bot - 6, bw, 1, 0x6b4a2b);
+			for (lx = fx - 3; lx <= fx + 1; lx += 4) { R(lx, seatY + 2, 2, 5, pants); R(lx, bot - 4, 2, 1, INK); }
+			if (p->id == folj_p) { spar_syns = 1; spar_hx = fx; spar_hy = top; }
+			if (n_huvud < MAXHUVUD) { huvud[n_huvud].id = p->id; huvud[n_huvud].x = fx; huvud[n_huvud].y = top; n_huvud++; }
+			continue;
+		}
+		maskNu = masked(p); byggP(&f, p, 0, frame, p->mood, blinkOf(p), hotOf(p));
 		rita_figur(fx - PERSON_W / 2, fy - PERSON_H + 1, &f, dir, lp->a, 1);
+		mobilen(p, fx - PERSON_W / 2, fy - PERSON_H + 1, dir);
 		if (L && p->cargo.kind != LAST_RESVASKA) rita_last(L, fx, fy, dir, lp->a);
+		if (hn && L)
+		{
+			/* pudelns koppel från handen till halsbandet, och ett "VOV!" då och då (poodleExtras) */
+			long w = L->w + 2, h = L->h + 2, x0 = fx + (dir < 0 ? -L->dx - w : L->dx);
+			line(fx + dir * 2, fy - 9, x0 + (dir > 0 ? 6 : w - 7), fy - h + 5, 0xff4fa3);
+			if (sin(anim * 0.8 + p->id * 2.3) > 0.97) skall(x0 + w / 2, fy - h - 1);
+		}
+		if (p->ff && lp->face && S.fire.finns && p->floor == S.fire.floor && p->state == P_OFFICE)
+		{
+			/* brandmannen: slangen längs golvet och vattenstrålen mot lågorna vid korridoren (hoseSpray) */
+			long nx = fx - 6, ny = fy - 15, tx = X(K_DOOR_X + 4 + (p->id % 3) * 14), len = nx - tx;
+			R(fx + 2, fy - 1, 26, 1, 0xc81e3a);
+			R(nx - 2, ny, 3, 2, 0x9aa3ad);
+			if (len >= 6 && !(!DEF(S.fire.outAt) && p->id % 3))
+				for (j = 0; j < 12; j++)
+				{
+					double k = fmod(anim * 1.6 + j / 12.0 + p->id * 0.37, 1);
+					R(jr(nx - 2 - k * len), jr(ny - sin(k * M_PI) * 9 + k * 8), k < 0.8 ? 2 : 1, 1, k < 0.85 ? 0x9fd3ff : 0xffffff);
+				}
+		}
 		if (p->guide)   /* (guiden på Stadsturen håller upp flaggan som gruppen följer) */
 		{
 			long px = fx + (dir > 0 ? 6 : -7), fw = dir > 0 ? 1 : -6;
@@ -980,6 +1132,33 @@ static void rita_hallfolk(void)
 }
 
 /* ---------- allt som rör sig ---------- */
+/* flyttdagen: det som står packat utanför lägenheten och det som väntar vid flyttbilen på lastkajen (drawMovePilesPx) */
+int moveOn(void);
+int moveFloor(void);
+const char *flytt_lass(int st, int nr);
+static void flytthog(int f, int st)
+{
+	long fy = Y(SURF(f)), top = Y(FLOOR_Y(f + 1) + 4), x = X(K_DOOR_X) + 20;
+	int i, n = 0, w, h;
+	const char *fig;
+	if (fy < 0 || top > yta->h) return;
+	while (flytt_lass(st, n)) n++;
+	for (i = 0; i < n && i < 4; i++)
+	{
+		fig = flytt_lass(st, i);
+		if (!lastfigur_storlek(fig, &w, &h)) continue;
+		rita_lastfigur(fig, x, fy - h + 1, 1);
+		x += w + 2;
+	}
+	if (n > 4) { char s[16]; sprintf(s, "+%d", n - 4); rtext(x + 2, fy - 8, s, 0xffffff, VANSTER, INK); }
+}
+static void rita_flyttlass(void)
+{
+	if (!moveOn()) return;
+	flytthog(V_DOCK, 3);          /* (ST_DOCK) */
+	flytthog(moveFloor(), 0);     /* (ST_HOME) */
+}
+
 void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 {
 	int k;
@@ -990,6 +1169,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	klipp_av();
 	plats_tom();
 	rita_inc_tid(a);
+	callSyns = 0; n_huvud = 0;
 	/* i samma ordning som renderPixel i pixel.js */
 	rita_himmel(h, anim, dt);
 	rita_gatan_och_rampen(h, anim, dt);
@@ -1001,6 +1181,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	rita_displayer();
 	boka_korgskyltar();
 	for (k = 0; k < HISSAR; k++) rita_korg(&S.elevators[k], follow);
+	rita_flyttlass();
 	rita_gatan(h, anim, dt);
 	rita_inc_boka_skyltar();
 	rita_hallfolk();
@@ -1009,6 +1190,7 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	rita_samtal();
 	chefBubbla();
 	rita_spar();
+	rita_hover();
 	rita_smaprat(dt);
 	rita_fx(dt);
 	rita_inc_banderoller();

@@ -18,6 +18,7 @@ unsigned short pk(unsigned long c);
 unsigned long upk(unsigned short p);
 void klipp(int x, int y, int w, int h);
 void klipp_av(void);
+extern double rita_alfa;   /* globalAlpha: 1 = täckande */
 void RA(long x, long y, long w, long h, unsigned long c, double alfa);
 void R(long x, long y, long w, long h, unsigned long c);
 void box(long x, long y, long w, long h, unsigned long fill);
@@ -51,6 +52,7 @@ void rita_hallar(double timme, double anim);
 void rita_rulltrappa(double anim);
 void rita_dackskyltar(void);
 void rita_displayer(void);
+void rita_trappskylt(int f, int glow);
 
 /* rita_tak.c */
 void rita_himmel(double timme, double anim, double dt);

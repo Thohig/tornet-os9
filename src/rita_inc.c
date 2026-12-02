@@ -643,6 +643,7 @@ static void morkret(void)
 			if (top < -60 || top > yta->h) continue;
 			if (on) RA(X(INNER_X1) - 15, top + 2, 7, 7, 0xff5d52, 0.35);
 			R(X(INNER_X1) - 13, top + 4, 3, 3, on ? 0xff5d52 : 0x5a1e2a);
+			rita_trappskylt(f, 1);
 		}
 	}
 	trappedPx();

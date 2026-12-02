@@ -712,6 +712,66 @@ static void dra_eller_klick(Point p)
 	if (!drar) { p.h -= bild_x0; klick_i_bilden(p); }
 }
 
+/* musen över bilden (mousemove i input.js): vem eller vilken korridor den är över, och muspekaren – en hand över
+ * det som går att klicka på, ett hårkors annars (Mac OS 9 har ingen hand: den ritas här) */
+static Cursor handen = {
+	{ 0x0600, 0x0900, 0x0900, 0x0900, 0x09C0, 0x0938, 0x6924, 0x9809, 0x8801, 0x4001, 0x2001, 0x2002, 0x1002, 0x0804, 0x0404, 0x07FC },
+	{ 0x0600, 0x0F00, 0x0F00, 0x0F00, 0x0FC0, 0x0FF8, 0x6FFC, 0xFFFF, 0xFFFF, 0x7FFF, 0x3FFF, 0x3FFE, 0x1FFE, 0x0FFC, 0x07FC, 0x07FC },
+	{ 0, 5 } };
+static int pekare = -1;   /* 0 = pil, 1 = hand, 2 = hårkors */
+static void musen(void)
+{
+	int ny = 0, hiss = -1, vaning = -1, vad;
+	long person = -1;
+	rita_hover_person = -1; rita_hover_dorr = -1;
+	rita_sparad = spar_person >= 0 ? spar_person : folj_person;
+	if (win == FrontWindow())
+	{
+		Point p;
+		Rect yta = bildytan();
+		SetPort(win);
+		GetMouse(&p);
+		if (PtInRect(p, &yta) && p.h >= bild_x0)
+		{
+			double wx = LAND_X0 + (double)(p.h - bild_x0) / skala * PX, wy = (rulla + (double)p.v / skala) * PX;
+			vad = rita_traff(wx, wy, &hiss, &person, &vaning);
+			if (vad == 2) rita_hover_person = person;
+			else if (vad == 4) rita_hover_dorr = vaning;
+			ny = vad ? 1 : 2;
+		}
+	}
+	if (ny == pekare) return;
+	pekare = ny;
+	if (ny == 1) SetCursor(&handen);
+	else if (ny == 2) { CursHandle k = GetCursor(crossCursor); if (k) SetCursor(*k); else SetCursor(&qd.arrow); }
+	else SetCursor(&qd.arrow);
+}
+
+/* verktygstipset (panels.js): när musen vilar TIPS_S på en knapp med en förklaring visas den; den försvinner när
+ * musen går därifrån eller man klickar. Panelen ritas om var fjärdedels sekund, så tipset ritas om efter den. */
+#define TIPS_S 0.25
+static Knapp tipsK;
+static double tipsT0;
+static int tipsVisas, tipsHar;
+static void tips_dolj(void) { if (tipsVisas) { tipsVisas = 0; panel_nu(); } tipsHar = 0; }
+static void tips_tick(double nu)
+{
+	Point p;
+	const Knapp *k = 0;
+	if (win != FrontWindow() || bio) { tips_dolj(); return; }
+	SetPort(win);
+	GetMouse(&p);
+	if (p.h >= 0 && p.h < PANEL_B && p.v >= 0) k = panel_klick(p);
+	if (!k || !k->tips[0]) { tips_dolj(); return; }
+	if (!tipsHar || !EqualRect(&k->r, &tipsK.r) || strcmp(k->tips, tipsK.tips))
+	{
+		tips_dolj();
+		tipsK = *k; tipsHar = 1; tipsT0 = nu;
+		return;
+	}
+	if (!tipsVisas && nu - tipsT0 >= TIPS_S) { tipsVisas = 1; panel_tips_rita(win, &tipsK); }
+}
+
 /* en knapp i panelen */
 static double panel_t;
 static void panel_knapp(Point p)
@@ -808,6 +868,7 @@ static void klick(EventRecord *ev)
 	ControlHandle c;
 	Point p;
 	short del;
+	tipsVisas = 0; tipsHar = 0;   /* (ett klick tar bort verktygstipset – panelen ritas om ändå) */
 
 	switch (FindWindow(ev->where, &fw))
 	{
@@ -1010,8 +1071,10 @@ int main(void)
 			spola_tick();
 			sprak_menyer();
 			titel();
+			musen();
 			visa();
-			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); }
+			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); if (tipsVisas) panel_tips_rita(win, &tipsK); }
+			tips_tick(nu);
 		}
 		if (nu - matt0 >= 60)
 		{

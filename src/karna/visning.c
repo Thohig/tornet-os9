@@ -55,6 +55,7 @@ long visning_host(void) { return V.finns ? V.host : -1; }
 int visning_stop(void) { return V.finns ? V.si : -1; }
 /* prickarna i panelen (tour-dots i intro.js): 2 = stoppet har visats, 1 = här nu, 0 = kvar */
 int visning_prick(int i) { return !V.finns ? 0 : (V.settMask >> i & 1) ? 2 : i == V.si && !V.detour.finns ? 1 : 0; }
+int visning_ringer(long id) { return V.finns && V.host == id && V.ph == VP_CALL && S.t < V.callUntil; }   /* (guiden ringer efter en vikarie) */
 int visning_nstopp(void) { return 6; }   /* (NSTOPS) */
 /* panelens block som lyfts fram vid stoppet (focus och spot i STOPS): VF_* */
 int visning_fokus(void)
