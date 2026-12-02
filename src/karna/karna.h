@@ -429,6 +429,15 @@ void log_(void);   /* (loggen kommer i steg 5) */
 #include "text.h"
 /* panelens informationsrutor (hud.js): 0 = ingen ruta; rad får plats med fyra rader */
 int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss);
+/* flyttkortets val (MOVE_ROUTES, setMoveRoute, setMoveBlankets, setMoveWind i visits.js) */
+enum { MR_AUTO, MR_VARU, MR_BALK };
+enum { WIND_VARU = 1, WIND_WAIT = 2 };
+typedef struct { int finns, planerad, pagar, route, hoist, blankets, windy, wind; } FlyttVal;
+void flytt_val(FlyttVal *v);
+int moveExists(void);
+void setMoveRoute(int r);
+void setMoveBlankets(int on);
+void setMoveWind(int c);
 int ambulans_ruta(Text *rad, int *nrad, int *vaning, long *person);
 /* visning.c (visning.js) */
 int orderVisning(int now);

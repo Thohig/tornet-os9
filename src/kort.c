@@ -274,9 +274,22 @@ static void flyttdag(void)
 	Text rubrik, rader[4];
 	int n, f, h, i;
 	Kort *k;
+	FlyttVal v;
 	if (!flytt_ruta(&rubrik, rader, &n, &f, &h) || !(k = nytt("move", 0, rubrik))) return;
 	for (i = 0; i < n; i++) rad(k, rader[i]);
 	k->vaning = f;
+	flytt_val(&v);
+	if (!v.planerad && !v.pagar) return;
+	k->fraga = Tx("V\212lj v\212g f\232r m\232blerna:");
+	knapp(k, GK_FLYTTVAG, MR_AUTO, Tx("L\214t styrningen planera"), v.route == MR_AUTO, 0);
+	knapp(k, GK_FLYTTVAG, MR_VARU, Tx("Allt i varuhissen"), v.route == MR_VARU, 0);
+	if (v.hoist) knapp(k, GK_FLYTTVAG, MR_BALK, Tx("Tungt utanp\214"), v.route == MR_BALK, 0);
+	if (v.planerad) knapp(k, GK_FILTAR, !v.blankets, v.blankets ? Tx("Skyddsfiltar: ja") : Tx("Skyddsfiltar: nej"), v.blankets, 0);
+	if (v.windy)
+	{
+		knapp(k, GK_BLAST, WIND_WAIT, Tx("V\212nta ut bl\214sten"), v.wind == WIND_WAIT, 0);
+		knapp(k, GK_BLAST, WIND_VARU, Tx("Ta varuhissen"), v.wind == WIND_VARU, 0);
+	}
 }
 static void ambulans(void)
 {
@@ -320,5 +333,8 @@ void kort_gor(int g, int arg, const char *nyckel)
 	case GK_FEST: act_fest(arg); break;
 	case GK_RULLTRAPPA: act_rulltrappa(arg); break;
 	case GK_TILLBAKA: act_tillbaka(nyckel); break;
+	case GK_FLYTTVAG: act_flyttvag(arg); break;
+	case GK_FILTAR: act_filtar(arg); break;
+	case GK_BLAST: act_blast(arg); break;
 	}
 }

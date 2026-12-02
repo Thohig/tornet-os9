@@ -22,6 +22,7 @@ typedef struct { int key, size; double kg; char lang, pivoted, forceV; int st; }
 static struct {
 	int finns, floor, apt; long family[8]; int nfamily; double at; int smart;
 	Lass items[32]; int nitems; int loads, done, truck; double loadT; int crew, hoist;
+	int route;        /* spelarens vägval: MR_AUTO (låt styrningen planera), MR_VARU, MR_BALK */
 	int blankets; double crewAt; int crewOut;
 	int pivots, stuck, broken, scratches, hoisted, viaV; double indepSec, dockWait, budWait;
 	int state; double t0, t1;
@@ -38,7 +39,6 @@ static const char *moveWho(void)
 	if (p && !M.who[0]) strncpy(M.who, p->name, sizeof(M.who) - 1);
 	return M.who[0] ? M.who : "Ett hush\214ll";
 }
-enum { WIND_VARU = 1, WIND_WAIT = 2 };
 int hoistHalt(void);
 
 static int big(const Lass *it) { return it->size >= 2; }   /* L eller XL */
@@ -58,7 +58,7 @@ void moveWindChief(void)
 	int k, atHatch = 0;
 	Hiss *V;
 	if (!moveOn()) return;
-	if (!M.planSedd && chef_fri("move"))
+	if (!M.planSedd && M.route == MR_AUTO && chef_fri("move"))
 	{
 		M.planSedd = 1;
 		beslut_info("move", -1, -1, Tx("Flytten: v\212gen planeras m\232bel f\232r m\232bel"),
@@ -70,7 +70,7 @@ void moveWindChief(void)
 	for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) atHatch = 1;
 	if (!atHatch) return;
 	V = freightCar();
-	M.windChoice = V && V->mode == M_NORMAL ? WIND_VARU : WIND_WAIT;
+	setMoveWind(V && V->mode == M_NORMAL ? WIND_VARU : WIND_WAIT);
 	if (M.windChoice == WIND_VARU) beslut("move", -1, -1, Tx("Lasset vid luckan g\214r i varuhissen"), Tx("bl\214sten stoppar hissbalken, men varuhissen g\214r"), Tx("Balken st\214r still \320 ta varuhissen!"));
 	else beslut("move", -1, -1, Tx("Lasset vid luckan f\214r v\212nta"), Tx("bl\214sten stoppar balken och varuhissen g\214r inte"), Tx("Balken st\214r still \320 ta varuhissen!"));
 }
@@ -180,7 +180,7 @@ static void planMove(int smart, double at)
 	M.nfamily = nm; for (i = 0; i < nm; i++) M.family[i] = mem[i]->id;
 	M.at = at; M.smart = smart; M.loads = M.nitems; M.done = 0; M.truck = 0; M.loadT = 0; M.windChoice = 0; M.planSedd = 0;
 	M.crew = M.nitems > 9 ? 3 : 2; M.hoist = hoistServes(M.floor);
-	M.blankets = 1; M.crewAt = 0; M.crewOut = 0;
+	M.route = MR_AUTO; M.blankets = 1; M.crewAt = 0; M.crewOut = 0;
 	M.pivots = M.stuck = M.broken = M.scratches = M.hoisted = M.viaV = 0; M.indepSec = M.dockWait = M.budWait = 0;
 	M.state = MV_PLANNED; M.t0 = M.t1 = 0; M.who[0] = 0;
 }
@@ -213,9 +213,43 @@ static int viaHoist(Lass *it)
 {
 	if (!M.hoist || it->forceV) return 0;
 	if (vDown(freightCar())) return 1;
-	/* (spelarens vägval: auto) */
+	/* spelarens vägval först, sedan styrningens plan */
+	if (M.route == MR_VARU) return 0;
+	if (M.route == MR_BALK) return big(it);
 	if (it->size == 3) return 1;
 	return M.smart && it->size == 2 && hoistHalt() != 3 && (freightQueue() >= 2 || hour() < 11.5);
+}
+
+/* spelarens val på flyttkortet (via act_flyttvag, act_filtar och act_blast) */
+void setMoveRoute(int r)
+{
+	static const char *const TEXT[3] = { "styrningen planerar v\212gen f\232r varje m\232bel", "allt g\214r i varuhissen", "de stora m\232blerna g\214r utanp\214 med hissbalken" };
+	if (!M.finns || M.state == MV_DONE || r < MR_AUTO || r > MR_BALK || M.route == r) return;
+	M.route = r;
+	logg(LOGG_ALERT, -1, -1, "Flytten: {0}", oversatt(TEXT[r]));
+}
+void setMoveBlankets(int on)
+{
+	if (!M.finns || M.state != MV_PLANNED || M.blankets == !!on) return;
+	M.blankets = !!on;
+	logg(LOGG_ALERT, -1, -1, on ? "Flytten: varuhissen kl\212s med skyddsfiltar (tar en stund i b\232rjan)" : "Flytten: inga skyddsfiltar \320 det g\214r fortare, men v\212ggarna kan f\214 sig en sm\212ll");
+}
+void setMoveWind(int c)
+{
+	if (!M.finns || M.state != MV_ON || (c != WIND_WAIT && c != WIND_VARU)) return;
+	M.windChoice = c;
+	logg(LOGG_ALERT, -1, -1, c == WIND_VARU ? "Flytten: det som st\214r vid lastluckan b\212rs ner i varuhissen i st\212llet" : "Flytten: m\232blerna vid lastluckan v\212ntar tills det mojnar");
+}
+/* vad flyttkortet visar för knappar (hud.js) */
+void flytt_val(FlyttVal *v)
+{
+	int k;
+	memset(v, 0, sizeof(*v));
+	if (!M.finns) return;
+	v->finns = 1; v->planerad = M.state == MV_PLANNED; v->pagar = M.state == MV_ON;
+	v->route = M.route; v->hoist = M.hoist; v->blankets = M.blankets;
+	if (v->pagar && hoistHalt() == 3) for (k = 0; k < M.nitems; k++) if (M.items[k].st == ST_HATCH) v->windy = 1;
+	v->wind = M.windChoice ? M.windChoice : M.smart ? WIND_VARU : WIND_WAIT;
 }
 
 static void filtar(Person *p) { p->cargo.kind = LAST_FILTAR; p->cargo.kg = 8; }
@@ -364,7 +398,7 @@ double moverTimer(Person *p)
 	if (!it) return 0.5;
 	it->st = ST_PACKING; p->item = k;
 	t = s_rand(HA_, PACK_T[it->size][0], PACK_T[it->size][1]);
-	if (M.smart && it->size == 0 && freightQueue() >= 2) t += 6;
+	if (M.smart && M.route == MR_AUTO && it->size == 0 && freightQueue() >= 2) t += 6;
 	return t;
 }
 
@@ -417,7 +451,7 @@ int moveBoard(Hiss *e, Person *p)
 	if (p->floor == M.floor && s_rng(HA_) < 0.3)
 	{
 		M.stuck++;
-		if (M.hoist && !it->forceV)
+		if (M.hoist && M.route != MR_VARU && !it->forceV)
 		{
 			int i, k = 0, kvar = 0;
 			for (i = 0; i < e->npass; i++) if (e->passengers[i] != p) e->passengers[k++] = e->passengers[i];
@@ -753,7 +787,9 @@ const char *flytt_lass(int st, int nr)
 int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss)
 {
 	Hiss *V = freightCar();
-	const char *route = M.smart ? "Styrningen planerar: de stora m\232blerna g\214r utanp\214 n\212r det \212r k\232 till varuhissen, kartongerna v\212ntar in n\212r buden st\214r d\212r."
+	const char *route = M.route == MR_VARU ? "Allt g\214r i varuhissen \320 \212ven det tyngsta."
+		: M.route == MR_BALK ? "Alla stora m\232bler g\214r utanp\214 med hissbalken; kartongerna i varuhissen."
+		: M.smart ? "Styrningen planerar: de stora m\232blerna g\214r utanp\214 n\212r det \212r k\232 till varuhissen, kartongerna v\212ntar in n\212r buden st\214r d\212r."
 		: "Styrningen k\232r XL-m\232blerna med hissbalken och resten i varuhissen.";
 	int i;
 	*nrad = 0; *vaning = M.floor; *hiss = V && M.state != MV_PLANNED ? V->id : -1;
@@ -793,7 +829,12 @@ int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss)
 			moveWho(), vaning_et(M.floor), taltext(M.loads), taltext(flat), taltext(out), taltext(M.truck));
 		if (S.t < M.crewAt) rad[(*nrad)++] = Tx("Flyttgubbarna kl\212r {0} med skyddsfiltar.", V ? V->name : "varuhissen");
 		rad[(*nrad)++] = Tx(route);
-		if (!S.power) rad[(*nrad)++] = Tx("Str\232mavbrott: flyttgubbarna v\212ntar ut det med m\232blerna vid hissen \320 den som har tomma h\212nder tar trapporna.");
+		if (hoistHalt() == 3) for (i = 0; i < M.nitems; i++) if (M.items[i].st == ST_HATCH)
+		{
+			rad[(*nrad)++] = Tx("{0} {1}", oversatt("Bl\214sten stoppar hissbalken"), oversatt("\320 v\212nta ut den, eller b\212r ner det som st\214r vid lastluckan i varuhissen?"));
+			break;
+		}
+		if (!S.power && *nrad < 4) rad[(*nrad)++] = Tx("Str\232mavbrott: flyttgubbarna v\212ntar ut det med m\232blerna vid hissen \320 den som har tomma h\212nder tar trapporna.");
 	}
 	else
 		rad[(*nrad)++] = Tx("Flytten \212r klar: {0} lass p\214 {1} s{2}, varuhissen var l\214st i {3} s. Den g\214r i vanlig trafik igen.", taltext(M.loads), taltext(jsround(M.t1 - M.t0)),

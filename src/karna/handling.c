@@ -139,6 +139,21 @@ void act_pano(int how)
 	if (!S.pano.finns || !setPanoHow(how, 3)) return;
 	spelaren_valde("pano", INC_PANO, S.pano.car, how == PH_ROPE ? Tx("Firas ner med rep fr\214n taket") : Tx("Stegbilen fr\214n gatan"));
 }
+/* flyttkortet (moveRoute, moveBlankets och moveWind i actions.js) */
+void act_flyttvag(int r)
+{
+	static const char *const TEXT[3] = { "l\214t styrningen planera", "allt i varuhissen", "tungt med hissbalken" };
+	if (!moveExists() || r < MR_AUTO || r > MR_BALK) return;
+	setMoveRoute(r);
+	spelaren_valde("move", -1, -1, Tx("Flytten: {0}", oversatt(TEXT[r])));
+}
+void act_filtar(int on) { setMoveBlankets(on); }
+void act_blast(int c)
+{
+	if (!moveExists()) return;
+	setMoveWind(c);
+	spelaren_valde("move", -1, -1, c == WIND_VARU ? Tx("Lasset vid luckan i varuhissen") : Tx("Lasset vid luckan v\212ntar"));
+}
 
 /* Framkalla: incidenten bryter ut direkt (som act('trigger', typ) utan mål) – 0 om den inte går nu */
 int act_framkalla(int typ)
