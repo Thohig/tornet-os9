@@ -1,30 +1,25 @@
 # Tornet för Mac OS 9
 
 [Tornet](https://github.com/Thohig/tornet), skyskrapan med åtta hissar i 16-bitars pixelgrafik, som ett
-eget program för Mac OS 9.2.1 och 9.2.2 på PowerPC. JS-versionen är facit: den ändras inte, och porten
-ska bete sig som den.
+eget program för Mac OS 9.2.2 på PowerPC. JS-versionen är facit: den ändras inte, och porten ska bete sig som den.
 
-**Läge:** steg 3. Huset lever: simuleringen (`src/karna`, exakt samma lugna dygn som JS-versionen) går i realtid,
-och hisskorgarna med passagerarna, linorna och folket i hallarna ritas ovanpå stillbilden. Mellanslag = paus,
-1 / - och 2 / + = fart (1/4x till 2x), ett klick följer en hiss, en person eller en våning, Esc slutar följa. Klockan
-och farten står i fönstrets titel. Hallarna ritas varje bildruta som i JS: inredningen, entrén med karuselldörr och
-reception, rulltrappan, driftcentralen, personalrummet, perrongen med tåget, gallren när det har stängt,
-kvällsljuset och våningsdisplayerna. Himlen (sol, måne, stjärnor och moln bakom huset), taket med skylten,
-maskinrummet och masten, terrassen, gondolen, hissbalken, VIP-helikoptern, snön en kall dag, gatan med
-fotgängare, bilarna på rampen och bilarna vid lastkajen finns också. Incidenterna, bubblorna, ljud och panelen
-saknas än.
+Huset lever ett dygn i taget med hissarna, passagerarna, personalen, stamgästerna och besökarna, från gatan och
+perrongen nere till taket med gondolen och helikoptern. Incidenterna (brand, vattenläcka, linbrott, storm och fler)
+kommer som kort med val, och driftchefen och regissören tar hand om huset om du låter dem. Ett klick följer en hiss,
+en person eller en våning, och panelen visar registret, loggen, inställningarna och dagens resultat. Spelet har ljud,
+musik och tal, och finns på svenska och engelska.
 
 ## Installera
 
-**Krav:** Mac OS 9.2.1 eller 9.2.2 på en PowerPC-Mac (G3 eller G4), eller i en emulator som kör Mac OS 9.2.
+**Krav:** Mac OS 9.2.2 på en PowerPC-Mac.
 Programmet vill ha 8 MB minne (minst 6 MB) och en skärm på 800×600 eller mer, helst i tusentals färger.
 
 Under [Releases](https://github.com/Thohig/tornet-os9/releases) finns samma program i två former:
 
 | Fil | Vad | Passar |
 |---|---|---|
-| `Tornet-<version>.hqx` | BinHex, ren text | En riktig Mac: tål alla överföringar |
-| `Tornet-<version>.bin` | MacBinary | En riktig Mac, om filen förs över oförändrad |
+| `Tornet-<version>.hqx` | BinHex, ren text | Alla sätt att föra över filen |
+| `Tornet-<version>.bin` | MacBinary | När filen förs över oförändrad |
 | `Tornet-<version>.sha256` | Kontrollsummor | |
 
 ### 1. Ladda ner på en modern dator
@@ -32,7 +27,7 @@ Under [Releases](https://github.com/Thohig/tornet-os9/releases) finns samma prog
 Webbläsarna i Mac OS 9 klarar inte GitHubs https, så hämta filen på en vanlig dator och för över den
 därifrån. Packa inte upp `.hqx` eller `.bin` på den moderna datorn: då försvinner resursgrenen och ikonen.
 
-### 2. En riktig Mac
+### 2. För över till Macen
 
 För över `.hqx` (eller `.bin`) som den är, till exempel med en USB-sticka eller CD, en FTP- eller AFP-server på
 nätet, eller en enkel webbserver på den moderna datorn (`python3 -m http.server` i mappen, och sedan
@@ -43,15 +38,8 @@ Expander (följer med Mac OS 9 under *Internet Utilities*) eller dubbelklicka p�
 Någon skivavbild finns inte för spelet: det formatet som Disk Copy i Mac OS 9 monterar rymmer högst 1440 kB,
 och Tornet är större.
 
-### 3. En emulator
-
-- **SheepShaver:** för över `.hqx` via den delade mappen (*Unix Root*) och dra den till StuffIt Expander.
-- **QEMU** (`-M mac99`): enklast är att lägga `.hqx` på en CD-skiva som Mac OS 9 kan läsa
-  (`hdiutil makehybrid -hfs -o tornet.iso mapp/` på macOS) och starta med `-cdrom tornet.iso`, och sedan
-  dra den till StuffIt Expander.
-- **UTM:** som QEMU (UTM kör QEMU). Lägg till ISO-filen som CD-enhet under *Drives*, eller hämta `.hqx`
-  från den moderna datorn med webbläsaren i Mac OS 9 (värddatorn nås på `http://10.0.2.2:8000/` med
-  `python3 -m http.server`).
+Det går också i en emulator som kör Mac OS 9.2.2: för över `.hqx` på det sätt emulatorn erbjuder, till exempel
+en delad mapp eller en CD-avbild, och dra den till StuffIt Expander.
 
 Ikonen syns inte? Findern bygger då om skrivbordsdatabasen om du håller ned Kommando och Alternativ
 när Macen startar.
@@ -84,21 +72,21 @@ BinHex-filerna i stället.
 4. Ställ in tiden och hörnen i kontrollpanelen. Ändringar gäller direkt.
 
 Skärmsläckaren startar inte när ett spel eller en film visas i helskärm, eller när QuickTime Player är öppen.
-Dimningen fungerar inte i UTM. Ta bort den genom att ta bort de tre programmen och *Tornet vakt prefs* i
+Dimningen fungerar inte i alla emulatorer. Ta bort den genom att ta bort de tre programmen och *Tornet vakt prefs* i
 Preferences, och starta om. Hur den är byggd står i `docs/skarmslackare.md`.
 
 ## Bygga och prova
 
-Det behövs Retro68 för PPC i `~/git/Retro68-build` och testbänken i `~/code/system9ssh` (se dess README).
+Det behövs [Retro68](https://github.com/autc04/Retro68) byggt för PowerPC:
 
 ```bash
-mac9 --utm                  # bygg, installera och kör i UTM (9.2.1), skärmbild och logg i out/
-mac9 --utm --seconds 20     # kör längre före skärmbilden
+mkdir build && cd build
+cmake .. -DCMAKE_TOOLCHAIN_FILE=<Retro68-build>/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
+cmake --build .
 ```
 
-`mac9` utan `--utm` kör på G4:an (9.2.2).
-
-Programmet skriver sin logg till `Tornet log` i Preferences, och `mac9` hämtar den till `out/log.txt`.
+Programmet skriver sin logg till `Tornet log` i Preferences. Hur det provas under utvecklingen står i
+`docs/utveckla.md`.
 
 Paketet för en release (`.bin` och `.hqx` med versionen i namnet, i `dist/`) görs ur bygget.
 Versionen står bara i `project()` i `CMakeLists.txt` och hamnar både i filnamnen och i programmets
@@ -152,6 +140,6 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 5 | Driftchefen, regissören, HUD:en, svenska och engelska (plan och läge i `docs/steg5.md`) ✓ |
 | 6 | Ljud, musik och tal (läge i `docs/steg6.md`) ✓ |
 | – | Genomgången mot JS-versionen efter steg 6: panelen, starten, loggen, utgåvan (`docs/efter-steg6.md`) ✓ |
-| 7 | Prov på G4:an, fart, en färdig version |
+| 7 | Prov på en riktig Mac, fart, en färdig version |
 
 Allt utom mobilläget ska med. Fönstret är byggt för 800×600 eller mer.

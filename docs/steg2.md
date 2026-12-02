@@ -14,7 +14,7 @@ Incidenterna kommer i steg 4, texterna och driftchefens skäl i steg 5.
    avrundar lika avstånd till jämn siffra, `toFixed` uppåt.
 3. `node tools/jamfor.mjs build-host/spar-js.txt build-host/spar-c.txt` visar första raden som skiljer sig och
    vad som skiljer. Det pekar ut nästa sak att porta eller rätta. Med `spar.mjs 101 1` blir det en rad per steg.
-4. Klart när spåren är lika för flera frön (101, 7, 2026 …), och kärnan går lika fort som behövs på G4:an.
+4. Klart när spåren är lika för flera frön (101, 7, 2026 …), och kärnan går lika fort som behövs på en riktig Mac.
 
 Bygga och köra C-spåret:
 
@@ -44,7 +44,7 @@ båda också ett normalt dygn (frö 1) och ett kaosdygn (frö 15), se `docs/steg
 |---|---|---|---|---|
 | macOS (Apple Silicon) | 66 000 | 0,4 s | – | `88ad16a3` |
 | UTM, Mac OS 9.2.1 | 32 190 | 0,82 s | 1,5 ms | `88ad16a3` |
-| G4:an, Mac OS 9.2.2 | – | – | – | – |
+| En riktig Mac, Mac OS 9.2.2 | – | – | – | – |
 
 Spelet behöver 30 steg/s i 1× och 60 i 2×. Personerna ligger i en pool med 600 platser som återanvänds
 (med en statisk pool för hela dygnet blev programmet 6 MB och Mac OS vägrade starta det).
@@ -95,7 +95,7 @@ slumptal, fast utseendet inte syns förrän i steg 3.
 | f1 | Tåget (`tag.c`), personalen (`personal.c`), stamgästerna (`stamgaster.c`), bilarna, de boende och VIP-besöken (`liv.c`), gondolen (`takskena.c`), driften och vädret (`drift.c`) | klar |
 | f2 | Flyttdagen och ambulansen (`besok.c`), hissbalken och panoramahissens lastläge (`takskena.c`) | klar |
 | g | Driftchefen (`chef.c`), teknikern och den beställda servicen, slitaget och energin, nattläget | klar: 100 frön lika hela dygnet |
-| h | Fart: kärnan i C på Mac OS 9 (`test/karnprov`) | UTM 9.2.1: 32 000 steg/s, samma kontrollsumma som macOS; G4:an inte provad |
+| h | Fart: kärnan i C på Mac OS 9 (`test/karnprov`) | UTM 9.2.1: 32 000 steg/s, samma kontrollsumma som macOS; en riktig Mac inte provad |
 
 Flyttal: JS räknar med double, som C. `+ - * / sqrt` ger samma resultat; `Math.exp`, `Math.sin` och `Math.pow` kan
 skilja i sista biten mellan V8 och C-biblioteket. Gör de det och spåren glider isär, får båda sidor samma egna

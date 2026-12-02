@@ -2,7 +2,7 @@ Tornet skärmsläckare
 
 Tornet visar skyskrapan på hela skärmen när datorn har stått orörd en stund. Regissören klipper mellan det som händer i huset. Flytta musen eller tryck på en tangent, så försvinner den.
 
-Kräver Mac OS 9.2.1 eller 9.2.2 på en PowerPC-Mac och 8 MB ledigt minne när skärmsläckaren är igång.
+Kräver Mac OS 9.2.2 på en PowerPC-Mac och 8 MB ledigt minne när skärmsläckaren är igång.
 
 
 Installera

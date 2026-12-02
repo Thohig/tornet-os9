@@ -18,7 +18,7 @@ Kassetten hörs när man följer en hiss (eller en person som åker i en); annar
 ## Läget
 
 - UTM: ljudkanalen öppnas, 28–29 bilder/s med ljud och musik på; mixern tar 75–120 ms per sekund i den emulerade
-  G4:an (mest exp/pow i enveloppen per block om 32 ramar). Om det blir för mycket på G4:an: färre röster eller
+  Macen (mest exp/pow i enveloppen per block om 32 ramar). Om det blir för mycket på en riktig Mac: färre röster eller
   enveloppen som tabeller.
 - Hört har ingen det än: UTM:s ljud går inte att lyssna på härifrån. `build-host/ljudprov` ger WAV-filer att lyssna på.
 - Talet (`src/mac/tal_mac.c`): guidens repliker på rundvisningen läses upp med Speech Manager på spelarens språk,

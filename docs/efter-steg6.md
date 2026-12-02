@@ -84,12 +84,12 @@ kaosdygn.
 - `tools/paketera.sh` gör `Tornet-<version>.bin` (MacBinary) och `.hqx` (BinHex, `tools/binhex.py`) med
   kontrollsummor. Spelet får ingen skivavbild: Disk Copy 4.2-formatet (`tools/diskcopy42.py`), det enda som
   Disk Copy 6.3 monterar av det vi kan göra här, rymmer 1440 kB, och Tornet är 1,45 MB. Att bygga med `-Os` gav
-  1,27 MB men prövades bort: farten på G4:an går före en skiva som sällan används. Skärmsläckaren får plats
+  1,27 MB men prövades bort: farten på en riktig Mac går före en skiva som sällan används. Skärmsläckaren får plats
   och har en egen skiva.
 
 ## Kvar
 
-- G4:an (steg 7): farten, ljudet, talet och skärmsläckarens dimning är bara provade i UTM. Ljudet och rösten har
+- En riktig Mac (steg 7): farten, ljudet, talet och skärmsläckarens dimning är bara provade i UTM. Ljudet och rösten har
   ingen hört.
 - `node tools/textprov.mjs` hittar ett tjugotal mallar som inte finns som hela nycklar i den engelska tabellen.
   De byggs av flera delar och översätts del för del.

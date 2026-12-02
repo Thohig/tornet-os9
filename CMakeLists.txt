@@ -1,4 +1,4 @@
-# Tornet för Mac OS 9.2.1/9.2.2 (Retro68, PowerPC, klassiska Toolboxet).
+# Tornet för Mac OS 9.2.2 (Retro68, PowerPC, klassiska Toolboxet).
 #
 #   mkdir build && cd build
 #   cmake .. -DCMAKE_TOOLCHAIN_FILE=$HOME/git/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake

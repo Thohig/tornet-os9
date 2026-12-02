@@ -96,7 +96,7 @@ skickas med typen `APPL`.
 
 ## Kvar
 
-- **G4:an** (efter användarens ja): dimningen, som någon måste se med egna ögon (fungerar den inte där heller får
+- **En riktig Mac** (efter användarens ja): dimningen, som någon måste se med egna ögon (fungerar den inte där heller får
   den göras med ett halvgenomskinligt svart fönster eller tas bort), Power Manager med riktig mus och riktiga
   tangenter, skala 2 och farten i helskärm, och om Energy Saver släcker skärmen medan Tornet vila går.
 - **Inte provat:** undantaget för dold menyrad, reservavslutet när Tornet vila inte avslutar sig själv, och
