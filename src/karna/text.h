@@ -57,7 +57,9 @@ extern long logg_nr;
 /* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning; kind = INC_* eller NOTIS_* */
 enum { NOTIS_DAG = 100, NOTIS_INFO, NOTIS_FLYTT, NOTIS_AMBULANS };   /* (de två sista: bara dygnets händelser) */
 #define NOTIS_MAX 8
-typedef struct { long id; int kind; Text title, text; double t0; int floor, car; char stangd; } Notis;
+typedef struct { long id; int kind; Text title, text; double t0; int floor, car; char stangd; int act; long actArg; } Notis;
+enum { NA_INGEN, NA_PERSON, NA_SERVICE, NA_GARDAGEN };   /* notisens knapp (act i notice): följ, beställ service, gårdagen */
+void notis_knapp(int act, long arg);           /* knappen på notisen som just lades till */
 void notis(int kind, Text title, Text text, int floor, int car);
 const Notis *notis_rad(int i);                /* 0 = den senaste som inte är stängd; 0 om den inte finns */
 void notis_stang(long id);

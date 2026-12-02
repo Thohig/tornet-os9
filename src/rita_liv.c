@@ -181,6 +181,26 @@ static void rita_figur(long px, long py, const Figur *f, int dir, double alfa, d
 
 static int blinkOf(Person *p) { return sin(anim * 0.9 + p->id * 1.7) > 0.985; }
 
+/* porträttet i panelen (drawPortrait i hud.js): figuren framifrån med konturen, som färger; -1 = genomskinligt */
+void rita_portratt(Person *p, long ut[PORTRATT_H][PORTRATT_B])
+{
+	Figur f;
+	int x, y, d;
+	static const int nb[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+	bygg(&f, &p->look, 1, 0, p->dead ? 0 : p->mood, 0, p->child);
+	for (y = 0; y < PORTRATT_H; y++) for (x = 0; x < PORTRATT_B; x++) ut[y][x] = -1;
+	for (y = 0; y < FH; y++) for (x = 0; x < FW; x++)
+	{
+		if (f.c[y][x] < 0) continue;
+		for (d = 0; d < 4; d++)
+		{
+			int nx = x + nb[d][0], ny = y + nb[d][1];
+			if (nx < 0 || ny < 0 || nx >= FW || ny >= FH || f.c[ny][nx] < 0) ut[1 + ny][1 + nx] = INK;
+		}
+	}
+	for (y = 0; y < FH; y++) for (x = 0; x < FW; x++) if (f.c[y][x] >= 0) ut[1 + y][1 + x] = f.c[y][x];
+}
+
 /* en person med eget humör (folket i fönstren ritas med en egen figur, winFig i JS) */
 void rita_person(Person *p, long px, long py, int front, int frame, int dir, int mood, int blink)
 {

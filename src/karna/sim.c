@@ -378,6 +378,7 @@ void rollDay(void)
 			notis(NOTIS_DAG, Tx("Dag {0} b\232rjar", taltext(S.day)), Tx("I g\214r: {0} resor, snittv\212ntan {1} s, en incident. Huset rullar vidare \320 det som p\214gick forts\212tter.", taltext(sim_igar.served), a), -1, -1);
 		else
 			notis(NOTIS_DAG, Tx("Dag {0} b\232rjar", taltext(S.day)), Tx("I g\214r: {0} resor, snittv\212ntan {1} s, {2} incidenter. Huset rullar vidare \320 det som p\214gick forts\212tter.", taltext(sim_igar.served), a, taltext(sim_igar.incidents)), -1, -1);
+		notis_knapp(NA_GARDAGEN, 0);
 	}
 	logg(LOGG_SYS, -1, -1, "Dag {0} b\232rjar \320 huset rullar vidare", taltext(S.day));
 }

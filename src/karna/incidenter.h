@@ -70,6 +70,7 @@ int startLeak(void);
 int startLeakAt(int f);            /* -1 = slumpad */
 int leak_kalla(int f);
 int chaosOn(void);
+double chaos_t0(void);
 int orderHeist(void);
 int heist_vantar(void);
 const char *heistBlock(void);

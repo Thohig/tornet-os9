@@ -106,6 +106,7 @@ static void run(int i)
 
 int chaosReady(void) { return chaosDay != S.day && !C.finns; }
 int chaosOn(void) { return C.finns; }   /* kedjan pågår (knappen i panelen) */
+double chaos_t0(void) { return C.finns ? C.t0 : -1; }   /* (husmusikens jingel: S.chaos.t0) */
 int startChaos(void)
 {
 	if (!chaosReady()) return 0;

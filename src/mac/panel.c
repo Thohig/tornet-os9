@@ -68,13 +68,15 @@ static void klipp_panel(short x, short y0, short w, short h)
 static void klipp_panel_av(void) { klipp_panel(0, 0, PANEL_B, 2000); }
 
 /* en text radbruten i bredden w; returnerar raderna den tog */
+static short port_y1, port_w;   /* (porträttet: raderna ovanför port_y1 är port_w smalare) */
 static int stycke(short x, short w, const char *s, unsigned long c)
 {
 	int n = (int)strlen(s), start = 0, rader = 0;
 	while (start < n)
 	{
 		int slut = start, sista = -1;
-		while (slut < n && bredd(s + start, slut - start + 1) <= w) { if (s[slut] == ' ') sista = slut; slut++; }
+		short lw = y < port_y1 ? w - port_w : w;
+		while (slut < n && bredd(s + start, slut - start + 1) <= lw) { if (s[slut] == ' ') sista = slut; slut++; }
 		if (slut < n && sista > start) slut = sista;
 		y += RAD;
 		if (y < ph) { farg(c); MoveTo(x, y - 2); DrawText(s, (short)start, (short)(slut - start)); }
@@ -124,6 +126,28 @@ static void titel(const char *s, unsigned long c)
 	ruta(KANT, y, PANEL_B - KANT, y + RAD + 2, c);
 	skriv(KANT + 3, y + RAD - 1, s, 0xffffff);
 	y += RAD + 2;
+}
+/* en liten knapp längst till höger i rubriken som just ritades (✕ eller ▁ i JS: Mac Roman har dem inte) */
+static void rubrikknapp(int nr, const char *s, int handling, int arg, const char *nyckel)
+{
+	short x1 = PANEL_B - KANT - 2 - nr * 15, x0 = x1 - 13, y1 = y - 2, y0 = y1 - RAD + 1;
+	ruta(x0, y0, x1, y1, 0xc0c0c0);
+	kant(x0, y0, x1, y1, 1);
+	skriv(x0 + (13 - bredd(s, (int)strlen(s))) / 2, y1 - 3, s, 0x000000);
+	if (nknappar < PANEL_KNAPPAR)
+	{
+		Knapp *k = &knappar[nknappar++];
+		SetRect(&k->r, x0, y0, x1, y1); k->handling = handling; k->arg = arg; k->g = 0;
+		if (nyckel) { strncpy(k->nyckel, nyckel, 11); k->nyckel[11] = 0; } else k->nyckel[0] = 0;
+	}
+}
+/* rundvisningen lyfter fram blocket (focus i intro.js): en gul ram runt det som just ritades */
+static void fokusram(short y0, int flagga)
+{
+	short y1 = y - 4;
+	if (!(visning_fokus() & flagga) || y1 <= y0) return;
+	ruta(KANT - 2, y0 - 2, PANEL_B - KANT + 2, y0, 0xffe14d); ruta(KANT - 2, y1, PANEL_B - KANT + 2, y1 + 2, 0xffe14d);
+	ruta(KANT - 2, y0 - 2, KANT, y1 + 2, 0xffe14d); ruta(PANEL_B - KANT, y0 - 2, PANEL_B - KANT + 2, y1 + 2, 0xffe14d);
 }
 static void block_slut(short y0)
 {
@@ -207,6 +231,21 @@ static void rundvisningen(const PanelLage *L)
 		{ char *q = strstr(rad, ".."); if (q) memmove(q, q + 1, strlen(q)); }   /* (driftText: replace('..', '.')) */
 	}
 	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+	if (fas != VP_ORDER)
+	{
+		/* prickarna: stoppen som visats, stoppet nu och de som är kvar (tour-dots) */
+		int j;
+		for (j = 0; j < visning_nstopp(); j++)
+		{
+			short px = KANT + 6 + j * 12;
+			Rect pr;
+			int v = visning_prick(j);
+			SetRect(&pr, px, y + 4, px + 8, y + 12);
+			farg(v == 2 ? 0x606060 : v == 1 ? 0x008080 : 0xffffff); PaintOval(&pr);
+			farg(0x404040); FrameOval(&pr);
+		}
+		y += 14;
+	}
 	knapprad_borja();
 	if (fas == VP_ORDER) kortknapp(oversatt("Avbest\212ll"), -1, VK_SLUT, 0, 0, "");
 	else
@@ -272,10 +311,17 @@ static void huvud(const PanelLage *L)
  * hud.js) – ett klick på rubriken fäller ut dem */
 static char kortOppna[8][12];
 static int nkortOppna;
+static char kortIhop[8][12];
+static int nkortIhop;
+static int kortVisas(const char *nyckel);
+static void laggTill(char (*l)[12], int *n, const char *k);
+static void taBort(char (*l)[12], int *n, const char *k);
+/* fäll ut eller ihop kortet (foldInc): ett utfällt kort fälls ihop och tvärtom */
 void panel_kort_oppna(const char *nyckel)
 {
 	int i;
-	for (i = 0; i < nkortOppna; i++) if (!strcmp(kortOppna[i], nyckel)) { strcpy(kortOppna[i], kortOppna[--nkortOppna]); return; }
+	if (kortVisas(nyckel)) { laggTill(kortIhop, &nkortIhop, nyckel); for (i = 0; i < nkortOppna; i++) if (!strcmp(kortOppna[i], nyckel)) strcpy(kortOppna[i], kortOppna[--nkortOppna]); return; }
+	taBort(kortIhop, &nkortIhop, nyckel);
 	if (nkortOppna < 8) { strncpy(kortOppna[nkortOppna], nyckel, 11); kortOppna[nkortOppna][11] = 0; nkortOppna++; }
 }
 static int kortOppen(const char *nyckel)
@@ -284,12 +330,42 @@ static int kortOppen(const char *nyckel)
 	for (i = 0; i < nkortOppna; i++) if (!strcmp(kortOppna[i], nyckel)) return 1;
 	return 0;
 }
+/* korten spelaren har fällt ihop (incFolded) och informationskorten hen har stängt (S.dismissed); ett kort som
+ * försvinner glöms, så att nästa gång det kommer är det utfällt igen */
+static char kortStangt[8][12];
+static int nkortStangt;
+static int finnsI(char (*l)[12], int n, const char *k) { int i; for (i = 0; i < n; i++) if (!strcmp(l[i], k)) return i; return -1; }
+static void laggTill(char (*l)[12], int *n, const char *k) { if (*n < 8 && finnsI(l, *n, k) < 0) { strncpy(l[*n], k, 11); l[*n][11] = 0; (*n)++; } }
+static void taBort(char (*l)[12], int *n, const char *k) { int i = finnsI(l, *n, k); if (i < 0) return; (*n)--; if (i != *n) memcpy(l[i], l[*n], 12); }
+void panel_kort_stang(const char *nyckel) { laggTill(kortStangt, &nkortStangt, nyckel); }
+static void glom_kort(const Kort *kort, int n)
+{
+	int i, k;
+	for (i = nkortIhop - 1; i >= 0; i--) { for (k = 0; k < n && strcmp(kort[k].nyckel, kortIhop[i]); k++) ; if (k == n) taBort(kortIhop, &nkortIhop, kortIhop[i]); }
+	for (i = nkortStangt - 1; i >= 0; i--) { for (k = 0; k < n && strcmp(kort[k].nyckel, kortStangt[i]); k++) ; if (k == n) taBort(kortStangt, &nkortStangt, kortStangt[i]); }
+}
+/* är kortet utfällt? (incIsOpen: ihopfällt av spelaren nej, utfällt av spelaren ja, annars incidenter och kort med
+ * val utfällda, informationen bara när ingen incident pågår) */
+static int kortVisas_(const Kort *k, int incident)
+{
+	if (finnsI(kortIhop, nkortIhop, k->nyckel) >= 0) return 0;
+	return kortOppen(k->nyckel) || !incident || k->larm || k->nknapp;
+}
+static const Kort *visadeKort;
+static int nvisadeKort, visadeInc;
+static int kortVisas(const char *nyckel)
+{
+	int i;
+	for (i = 0; i < nvisadeKort; i++) if (!strcmp(visadeKort[i].nyckel, nyckel)) return kortVisas_(&visadeKort[i], visadeInc);
+	return 0;
+}
 static void kortet(const Kort *k, int incident)
 {
 	const Beslut *b = beslut_nu(k->nyckel);
 	short y0 = y;
 	int i;
-	if (incident && !k->larm && !k->nknapp && !kortOppen(k->nyckel))
+	if (finnsI(kortStangt, nkortStangt, k->nyckel) >= 0) return;
+	if (!kortVisas_(k, incident))
 	{
 		char rad[200];
 		snprintf(rad, sizeof(rad), "\xC8 %s", T_str(&k->rubrik));
@@ -303,7 +379,10 @@ static void kortet(const Kort *k, int incident)
 		block_slut(y0);
 		return;
 	}
-	titel(T_str(&k->rubrik), k->larm ? 0xc81e3a : 0x008080);
+	/* (en incident som spelaren kan åtgärda blinkar – inte när driftchefen sköter den) */
+	titel(T_str(&k->rubrik), !k->larm ? 0x008080 : !S.chiefOn && ((long)(TickCount() / 30) & 1) ? 0x7a0f1f : 0xc81e3a);
+	rubrikknapp(0, "_", PK_KORT_VIK, 0, k->nyckel);
+	if (!k->larm) rubrikknapp(1, "x", PK_KORT_STANG, 0, k->nyckel);
 	ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
 	for (i = 0; i < k->nrad; i++) stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&k->rad[i]), 0x000000);
 	if (spelaren_bestammer(k->nyckel))
@@ -637,7 +716,9 @@ static void loggvyn(const PanelLage *L)
 		}
 		else snprintf(s, sizeof(s), "%s %s", klocka(g->h), T_str(&g->text));
 		if (g->pid >= 0 && g->pid == L->person) ruta(KANT + 1, y + 1, PANEL_B - KANT - 1, y + RAD + 1, 0xffffff);
-		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, s, g->sort == LOGG_ALERT ? 0x7a2033 : g->sort == LOGG_CHIEF ? 0x2a3f7a
+		/* hissens färg som en prick före raden (ld i panels.js) */
+		if (g->hiss >= 0 && g->hiss < HISSAR) ruta(KANT + 4, y + 4, KANT + 10, y + 10, hissdata[g->hiss].farg);
+		stycke(KANT + 13, PANEL_B - 2 * KANT - 17, s, g->sort == LOGG_ALERT ? 0x7a2033 : g->sort == LOGG_CHIEF ? 0x2a3f7a
 			: g->sort == LOGG_PERSON ? 0x404040 : g->sort == LOGG_BUTTON ? 0x6b4a2b : 0x000000);
 		personyta(y0, y, g->pid);
 		n++;
@@ -778,12 +859,15 @@ static void resultatvyn(void)
 			skriv(KANT + 4, y + RAD, oversatt("Inl\212rd trafik (k\232 per v\214ning och timme, 07\32019)"), 0x000000);
 			y += RAD + 2;
 			cellh = (ph - 40 - y) / V_FLOORS;
-			if (cellh > 4) cellh = 4;
+			if (cellh > 9) cellh = 9;
 			if (cellh >= 2)
 			{
+				int steg = cellh >= 9 ? 1 : (9 + cellh - 1) / cellh;   /* (våningens namn bara där det får plats) */
 				for (hh = 7; hh <= 19; hh++) for (f = 0; f < V_FLOORS; f++) if (S.learnMem[hh - 6][f] > max) max = S.learnMem[hh - 6][f];
+				TextSize(9);
 				for (f = V_FLOORS - 1; f >= 0; f--)
 				{
+					if (f % steg == 0) skriv(KANT + 4, y + cellh, vaning_et(f), 0x404040);
 					for (hh = 7; hh <= 19; hh++)
 					{
 						double k = 0.06 + S.learnMem[hh - 6][f] / max * 0.94;
@@ -825,6 +909,7 @@ static void vyn(const PanelLage *L)
 	static const char *const RUBRIK[5] = { "", "Register", "Logg", "Inst\212llningar", "Resultat" };
 	short y0 = y;
 	titel(oversatt(RUBRIK[vy]), 0x000080);
+	rubrikknapp(0, "x", PK_SLUTA, 1, 0);
 	if (vy == VY_REGISTER) registret(L);
 	else if (vy == VY_LOGG) loggvyn(L);
 	else if (vy == VY_INST) installningsvyn(L);
@@ -842,6 +927,12 @@ static void lankar(void)
 	luft = (short)((PANEL_B - 2 * KANT - 4 - sum - 3 * 2) / 4);
 	if (luft > 14) luft = 14;
 	for (i = 0; i < 4; i++) { knapp(x, w[i] + luft, s[i], PK_VY, i + 1, vy == i + 1); x += w[i] + luft + 2; }
+	if (visning_fokus() & VF_LANKAR)
+	{
+		/* (rundvisningens sista stopp lyfter fram länkarna) */
+		farg(0xffe14d);
+		{ Rect r; SetRect(&r, KANT, y, x, y + 17); PenSize(2, 2); FrameRect(&r); PenSize(1, 1); }
+	}
 }
 
 /* ---------- det man följer (carHtml och personHtml i hud.js) ---------- */
@@ -994,6 +1085,41 @@ static Text linstatus(Hiss *e)
 	}
 	return min ? Tx("{0} \212r p\214 v\212g f\232r att byta linorna", t->name) : Tx("Linorna ska bytas \320 v\212ntar p\214 hissteknikern");
 }
+/* teknikerns tidplan för hissen (serviceStatus): beställd service, nattservice eller hissfel; 0 = ingen på gång.
+ * Bara en uppskattning: simuleringen slumpar arbetstiden först när arbetet börjar. (Linbrottet står redan i varför-raden.) */
+static double resgissning(int a, int b) { return a == b ? 4 : 12 + abs(b - a) * 2.5; }
+static const char *sek(double s) { static char b[4][16]; static int k; char *d = b[k = (k + 1) & 3]; long n = jsround(s); sprintf(d, "%ld s", n > 1 ? n : 1); return d; }
+static int servicestatus(Hiss *e, Text *ut)
+{
+	int min, f, broken = e->mode == M_BROKEN;
+	Person *t;
+	double work, arrive;
+	Text who;
+	if (e->mode == M_SNAPPED || (broken && e->hasFault && e->fault.cable)) return 0;
+	if (!broken && !e->serviceAsap && !e->hold && e->mode != M_SERVICE) return 0;
+	t = teknikern(e, &min);
+	f = broken ? (e->hasFault && e->fault.pano ? e->home : e->floor) : e->home;
+	work = broken ? e->fault.need : e->mode == M_SERVICE ? e->serviceNeed : 0.4 * 3600 / time_scale(hour());
+	if (min && t->state == P_OFFICE && t->floor == f)
+	{
+		double k = t->workT / work;
+		if (e->mode == M_NORMAL) *ut = Tx("{0} v\212ntar p\214 {1} tills hissen har k\232rt hem tom \341 arbetet tar ~{2}", t->name, vaning_et(f), sek(work));
+		else *ut = Tx("{0} {1} ({2} %) \341 klar om {3}", t->name, broken ? "lagar" : "servar", taltext(jsround(100 * (k < 1 ? k : 1))), sek(work - t->workT));
+		return 1;
+	}
+	if (min) { arrive = resgissning(t->floor, f); who = Tx("{0} \212r p\214 v\212g till {1}", t->name, vaning_et(f)); }
+	else if (t)
+	{
+		char med[40];
+		if (t->job >= 0 && t->job < HISSAR) sprintf(med, " med %s", S.elevators[t->job].name); else med[0] = 0;
+		*ut = Tx("Teknikern {0} \212r upptagen{1} \320 {2} st\214r i k\232", t->name, med, e->name);
+		return 1;
+	}
+	else if (DEF(S.techCallAt)) { arrive = (S.techCallAt - S.t > 0 ? S.techCallAt - S.t : 0) + resgissning(V_LOBBY, f); who = Tx("Teknikern \212r larmad"); }
+	else { *ut = Tx("V\212ntar p\214 hissteknikern{0}", !S.power ? " (str\232mavbrott)" : S.fire.finns ? " (brand)" : ""); return 1; }
+	*ut = Tx("{0} \341 framme om ~{1} \341 klar om ~{2}", T_in(who), sek(arrive), sek(arrive + work));
+	return 1;
+}
 /* vad hissen gör och varför (whyText) */
 static Text varfor(Hiss *e)
 {
@@ -1093,10 +1219,11 @@ static void foljHiss(Hiss *e)
 	ruta(KANT, y, PANEL_B - KANT, y + RAD + 3, c);
 	TextFace(bold);
 	skriv(KANT + 4, y + RAD, e->name, ljus_text(c));
-	skriv(PANEL_B - KANT - 6 - bredd(vaning_et((int)jsround(e->pos)), (int)strlen(vaning_et((int)jsround(e->pos)))), y + RAD, vaning_et((int)jsround(e->pos)), ljus_text(c));
+	skriv(PANEL_B - KANT - 22 - bredd(vaning_et((int)jsround(e->pos)), (int)strlen(vaning_et((int)jsround(e->pos)))), y + RAD, vaning_et((int)jsround(e->pos)), ljus_text(c));
 	TextFace(normal);
 	skriv(KANT + 30, y + RAD, oversatt_bild(hisslage(e, lb)), ljus_text(c));
 	y += RAD + 4;
+	rubrikknapp(0, "x", PK_SLUTA, 0, 0);
 	{ Text t = zon(e); textrad(&t, 0x404040); }
 	/* lastmätaren */
 	ruta(KANT + 4, y + 2, PANEL_B - KANT - 4, y + RAD + 1, 0xffffff);
@@ -1112,22 +1239,39 @@ static void foljHiss(Hiss *e)
 	for (i = 0; i < nr && strlen(buf) < 300; i++) { if (i) strcat(buf, " > "); strcat(buf, vaning_et(r[i])); }
 	stycke(KANT + 4, PANEL_B - 2 * KANT - 8, buf, 0x000000);
 	{ Text t = varfor(e); textrad(&t, 0x2a3f7a); }
-	/* ombord */
-	buf[0] = 0;
-	if (!e->npass) strcat(buf, "\320");
-	for (i = 0; i < e->npass && strlen(buf) < 340; i++)
+	{ Text t; if (servicestatus(e, &t)) textrad(&t, 0x6a4a00); }
+	/* ombord (who i carHtml): namnen går att klicka på – kameran följer personen */
 	{
-		Person *p = e->passengers[i];
-		if (i) strcat(buf, ", ");
-		strcat(buf, p->name); strcat(buf, ">"); strcat(buf, vaning_et(p->dest));
-		if (p->goal != p->dest && !p->viaStairs) { strcat(buf, "/"); strcat(buf, vaning_et(p->goal)); }
-	}
-	{
-		/* (mallen översätts utan listan, som annars kan bli längre än ett värde får vara) */
-		Text t = Tx("Ombord: {0}", "");
-		char rad[500];
-		snprintf(rad, sizeof(rad), "%s%s", T_str(&t), buf);
-		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x000000);
+		Text tt = Tx("Ombord: {0}", "");
+		const char *pre = T_str(&tt);
+		short x = KANT + 4, lim = PANEL_B - KANT - 4;
+		y += RAD;
+		skriv(x, y - 2, pre, 0x000000);
+		x += bredd(pre, (int)strlen(pre));
+		if (!e->npass) skriv(x, y - 2, "\320", 0x000000);
+		for (i = 0; i < e->npass; i++)
+		{
+			Person *p = e->passengers[i];
+			char rest[40];
+			short wn = bredd(p->name, (int)strlen(p->name)), wr;
+			snprintf(rest, sizeof(rest), ">%s", vaning_et(p->dest));
+			if (p->goal != p->dest && !p->viaStairs) { strcat(rest, "/"); strcat(rest, vaning_et(p->goal)); }
+			if (i < e->npass - 1) strcat(rest, ", ");
+			wr = bredd(rest, (int)strlen(rest));
+			if (x + wn + wr > lim && x > KANT + 8) { y += RAD; x = KANT + 8; }
+			if (y < ph)
+			{
+				skriv(x, y - 2, p->name, 0x1a3fa0);
+				ruta(x, y - 1, x + wn, y, 0x1a3fa0);
+				if (nknappar < PANEL_KNAPPAR)
+				{
+					Knapp *k = &knappar[nknappar++];
+					SetRect(&k->r, x, y - RAD, x + wn, y); k->handling = PK_PERSON; k->arg = (int)p->id; k->g = 0; k->nyckel[0] = 0;
+				}
+				skriv(x + wn, y - 2, rest, 0x000000);
+			}
+			x += wn + wr;
+		}
 	}
 	/* knapparna (carActs) */
 	knapprad_borja();
@@ -1179,6 +1323,18 @@ static void foljPerson(const PanelLage *L, Person *p)
 		char h[80];
 		snprintf(h, sizeof(h), "%s %s", oversatt(L->kamera ? "F\232ljer" : "Sp\212rar"), p->name);
 		titel(h, 0x000080);
+		rubrikknapp(0, "x", PK_SLUTA, 0, 0);
+	}
+	{
+		/* porträttet (drawPortrait): figuren framifrån, förstorad, på lägets färg – texten bredvid blir smalare */
+		static long pix[PORTRATT_H][PORTRATT_B];
+		short px0 = PANEL_B - KANT - 4 - PORTRATT_B * 2, py0 = y + 3;
+		int i2, j2;
+		rita_portratt(p, pix);
+		ruta(px0 - 2, py0 - 2, px0 + PORTRATT_B * 2 + 2, py0 + PORTRATT_H * 2 + 2, blanda(0xc0c0c0, c, 0.25));
+		for (j2 = 0; j2 < PORTRATT_H; j2++) for (i2 = 0; i2 < PORTRATT_B; i2++)
+			if (pix[j2][i2] >= 0) ruta(px0 + i2 * 2, py0 + j2 * 2, px0 + i2 * 2 + 2, py0 + j2 * 2 + 2, (unsigned long)pix[j2][i2]);
+		port_y1 = py0 + PORTRATT_H * 2 + 2; port_w = PORTRATT_B * 2 + 8;
 	}
 	/* vem: rollen och vikten */
 	if (p->crewId >= 0 || p->role == ROLL_ARBETSLEDARE || p->guide) t = Tx("{0}", p->title ? p->title : "");
@@ -1301,6 +1457,8 @@ static void foljPerson(const PanelLage *L, Person *p)
 			stycke(KANT + 4, PANEL_B - 2 * KANT - 8, rad, 0x2a3f7a);
 		}
 	}
+	if (y < port_y1) y = port_y1;
+	port_y1 = 0;
 	block_slut(y0);
 }
 /* inne på våningen: syns inte i hallen (peopleBehindDoor i render.js) */
@@ -1332,6 +1490,7 @@ static void foljVaning(int f)
 	Text t = Tx("V\214ning {0} \341 {1}", vaning_et(f), vaningsdata[f].namn);
 	for (i = 0; i < S.npeople; i++) if (S.people[i]->floor == f && S.people[i]->state == P_WAIT) w++;
 	titel(T_str(&t), 0x000080);
+	rubrikknapp(0, "x", PK_SLUTA, 0, 0);
 	t = Tx("{0} v\212ntar p\214 hiss \341 {1} inne{2}", taltext(w), taltext(ni), f == V_CONTROL ? T_in(Tx(" \341 driftcentralen")) : "");
 	textrad(&t, 0x000000);
 	knapprad_borja();
@@ -1794,15 +1953,32 @@ static void notiserna(int incident)
 		titel(T_str(&n->title), 0x008080);
 		ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&n->text), 0x000000);
-		s = oversatt("St\212ng");
-		w = bredd(s, (int)strlen(s)) + 10;
-		knapp(KANT + 4, w, s, PK_NOTIS, (int)n->id, 0);
-		if (n->car >= 0 || n->floor >= 0)
 		{
-			const char *v = oversatt(n->car >= 0 ? "Visa hissen" : "Visa v\214ningen");
-			knapp(KANT + 8 + w, bredd(v, (int)strlen(v)) + 10, v, n->car >= 0 ? PK_VISA_HISS : PK_VISA_VANING, n->car >= 0 ? n->car : n->floor, 0);
+			/* teknikerns tidplan i stället för knappen när servicen redan är beställd (svc i hud.js) */
+			Text svc;
+			int harSvc = n->act == NA_SERVICE && n->actArg >= 0 && n->actArg < HISSAR && servicestatus(&S.elevators[n->actArg], &svc);
+			if (harSvc) textrad(&svc, 0x6a4a00);
+			knapprad_borja();
+			s = oversatt("St\212ng");
+			w = bredd(s, (int)strlen(s)) + 10;
+			knapp(kx, w, s, PK_NOTIS, (int)n->id, 0); kx += w + 3;
+			if (n->car >= 0 || n->floor >= 0)
+			{
+				const char *v = oversatt(n->car >= 0 ? "Visa hissen" : "Visa v\214ningen");
+				w = bredd(v, (int)strlen(v)) + 10;
+				knapp(kx, w, v, n->car >= 0 ? PK_VISA_HISS : PK_VISA_VANING, n->car >= 0 ? n->car : n->floor, 0); kx += w + 3;
+			}
+			if (n->act && !harSvc)
+			{
+				const char *a = oversatt(n->act == NA_PERSON ? "F\232lj teknikern" : n->act == NA_SERVICE ? "Best\212ll service nu" : "G\214rdagen");
+				w = bredd(a, (int)strlen(a)) + 10;
+				if (kx + w > PANEL_B - KANT - 4) { y += 16; kx = KANT + 4; }
+				knapp(kx, w, a, n->act == NA_PERSON ? PK_PERSON : n->act == NA_SERVICE ? PK_HISS : PK_GARDAGEN_VISA,
+					n->act == NA_SERVICE ? (int)n->actArg * 10 + 1 : (int)n->actArg, 0);
+				kx += w + 3;
+			}
+			knapprad_slut();
 		}
-		y += 17;
 		block_slut(y0);
 	}
 }
@@ -1885,9 +2061,11 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	{
 		int larm = 0;
 		for (i = 0; i < n; i++) if (kort[i].larm) larm = 1;
+		glom_kort(kort, n);
+		visadeKort = kort; nvisadeKort = n; visadeInc = larm;
 		for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i], larm);
 	}
-	foljer(L);
+	{ short fy = y; foljer(L); fokusram(fy, VF_FOLJ); }
 	gardagen();
 	notiserna(n > 0);   /* (en incident pågår: rutorna är ihopfällda) */
 	if (vy) vyn(L);
@@ -1895,7 +2073,12 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	{
 		int beslut = 0;
 		for (i = 0; i < n; i++) if (kort[i].larm || (kort[i].nknapp && strcmp(kort[i].nyckel, "move"))) beslut = 1;   /* (informationsrutorna döljer inte Framkalla) */
-		if (!beslut) { framkalla(L); installningar(); }
+		if (!beslut || (visning_fokus() & (VF_FRAMKALLA | VF_STYR)))
+		{
+			short fy = y;
+			framkalla(L); fokusram(fy, VF_FRAMKALLA);
+			fy = y; installningar(); fokusram(fy, VF_STYR);
+		}
 		if (y < ph - 30) radion();
 	}
 	SetGWorld(gammal, gd);

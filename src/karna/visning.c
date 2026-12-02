@@ -36,7 +36,7 @@ enum { U_COME, U_OPEN };
 typedef struct { int finns, kind, f, hold, at, car; char k[24], title[32]; } Omvag;
 static struct
 {
-	int finns, ph, si, now, sub, kickiSaid, paused, nlog, nseen, nseenStops;
+	int finns, ph, si, now, sub, kickiSaid, paused, nlog, nseen, nseenStops, settMask;   /* settMask: stoppen som visats (seenStops) */
 	long host, guest, kicki;
 	double t0, goT, stay, callAt, callUntil;
 	struct { int finns, f, ph; long by; char who[24]; } unlock;
@@ -53,6 +53,17 @@ long visning_lineN(void) { return V.lineN; }
 const Text *visning_line(void) { return V.lineN ? &V.line : 0; }
 long visning_host(void) { return V.finns ? V.host : -1; }
 int visning_stop(void) { return V.finns ? V.si : -1; }
+/* prickarna i panelen (tour-dots i intro.js): 2 = stoppet har visats, 1 = här nu, 0 = kvar */
+int visning_prick(int i) { return !V.finns ? 0 : (V.settMask >> i & 1) ? 2 : i == V.si && !V.detour.finns ? 1 : 0; }
+int visning_nstopp(void) { return 6; }   /* (NSTOPS) */
+/* panelens block som lyfts fram vid stoppet (focus och spot i STOPS): VF_* */
+int visning_fokus(void)
+{
+	static const int F[6] = { VF_FOLJ, VF_SKYLT, 0, VF_STYR, VF_FRAMKALLA, VF_FRAMKALLA | VF_STYR | VF_LANKAR };
+	if (!V.finns || V.ph != VP_AT) return 0;
+	if (V.detour.finns) return VF_HANDELSER | VF_FOLJ;
+	return V.si >= 0 && V.si < 6 ? F[V.si] : 0;
+}
 void visningReset(void) { V.finns = 0; }
 
 /* ---------- guiderna ---------- */
@@ -511,7 +522,7 @@ static void arrived(void)
 		const char *txt = stopText(V.si);
 		if (u && V.unlock.by != V.host) line(Tx("{0}{1}", T_in(Tx("Tack, {0}, f\232r att du l\214ste upp! ", V.unlock.who)), txt));
 		else line(Tx("{0}", txt));
-		V.nseenStops++;
+		V.nseenStops++; V.settMask |= 1 << V.si;
 		V.stay = talkS(&V.line, V.si == 1);   /* (driftcentralens text har regissörens 🎬 i JS) */
 	}
 }

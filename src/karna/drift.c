@@ -90,6 +90,9 @@ void maybeStumble(Hiss *e, Person *p)
 		e->stumbleNoted = S.t;
 		logg(LOGG_ALERT, e->id, p->id, "{0} snubblade p\214 tr\232skeln i {1} (niv\214fel {2} cm, slitage {3} %)", pnamn(p), e->name, taltext(cm), taltext(jsround(e->wear * 100)));
 		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 30, "OJ!", 0xffe14d, 1.2, 0);
+		notis(NOTIS_INFO, Tx("Snubbel i hiss {0}", e->name), Tx("{0} snubblade p\214 tr\232skeln p\214 {1}: korgen stod {2} cm {3}. Linorna i {4} \212r slitna ({5} %) och t\232jer sig n\212r folk kliver p\214 och av.",
+			p->name, vaning_et(e->floor), taltext(cm), e->level < 0 ? "f\232r l\214gt" : "f\232r h\232gt", e->name, taltext(jsround(e->wear * 100))), e->floor, e->id);
+		notis_knapp(NA_SERVICE, e->id);
 	}
 }
 
@@ -626,6 +629,7 @@ static void callExtra(Person *t, Hiss **queued, int n)
 		logg(LOGG_ALERT, -1, t->id, "{0} ringer hissjouren \320 {1}, en extra tekniker skickas", pnamn(t), what);
 		notis(NOTIS_INFO, Tx("Teknikern ringer in en kollega"), Tx("{0} lagar {1}, men {2}. Hen ringer hissjouren, som skickar en extra tekniker. Kollegan tar de k\232ade hissarna och \214ker hem n\212r k\232n \212r tom.",
 			t->name, S.elevators[t->job].name, stuck ? T_in(Tx("folk sitter fast i {0} och kan inte v\212nta", stuck->name)) : T_in(Tx("{0} trasiga hissar till st\214r i k\232 ({1})", taltext(n), names))), -1, -1);
+		notis_knapp(NA_PERSON, t->id);
 	}
 }
 

@@ -125,7 +125,7 @@ void notis(int kind, Text title, Text text, int floor, int car)
 	Notis *n;
 	if (nnotis == NOTIS_MAX) { memmove(notiser, notiser + 1, (NOTIS_MAX - 1) * sizeof(Notis)); nnotis--; }
 	n = &notiser[nnotis++];
-	n->id = ++notis_id; n->kind = kind; n->title = title; n->text = text; n->t0 = S.t; n->floor = floor; n->car = car; n->stangd = 0;
+	n->id = ++notis_id; n->kind = kind; n->title = title; n->text = text; n->t0 = S.t; n->floor = floor; n->car = car; n->stangd = 0; n->act = NA_INGEN; n->actArg = 0;
 }
 const Notis *notis_rad(int i)
 {
@@ -135,6 +135,7 @@ const Notis *notis_rad(int i)
 }
 void notis_stang(long id) { int k; for (k = 0; k < nnotis; k++) if (notiser[k].id == id) notiser[k].stangd = 1; }
 void notis_tom(void) { nnotis = 0; }
+void notis_knapp(int act, long arg) { if (nnotis) { notiser[nnotis - 1].act = act; notiser[nnotis - 1].actArg = arg; } }
 
 static Handelse handelser[HANDELSE_MAX];
 static int nhandelse;

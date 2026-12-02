@@ -252,6 +252,8 @@ static void textskylt(const Rect *bild)
 	ClipRect(&r);
 	RGBForeColor(&bg); PaintRect(&r);
 	RGBForeColor(&gul); FrameRect(&r);
+	/* rundvisningen pekar på skylten i driftcentralen (spot '#lower'): den blinkar med en tjockare ram */
+	if ((visning_fokus() & VF_SKYLT) && (TickCount() / 30) % 2) { PenSize(2, 2); FrameRect(&r); PenSize(1, 1); }
 	i = 0;
 	MoveTo(x + 8, y + 3 + hrad - 3);
 	RGBForeColor(regi_aktiv ? &rod : &vit);
@@ -566,6 +568,8 @@ static void minns_val(void)
 	if (memcmp(&nu, &val, sizeof(val))) { val = nu; val_spara(&val); }
 }
 /* Hjälp (? eller Om Tornet): välkomstrutan, spelet pausar under tiden; "Be Berit visa runt" beställer en rundvisning */
+static void panel_nu(void);
+static void rita_allt(void) { SetPort(win); visa(); panel_nu(); DrawControls(win); }
 static void hjalpen(void)
 {
 	int var = paus;
@@ -768,6 +772,8 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_BIO) byt_bio(1);
 	else if (k->handling == PK_BRICKOR) rita_brickor = !rita_brickor;
 	else if (k->handling == PK_HJALP) hjalpen();
+	else if (k->handling == PK_SLUTA) { if (k->arg) panel_stang_vy(); else sluta(); }
+	else if (k->handling == PK_KORT_STANG) panel_kort_stang(k->nyckel);
 	else if (k->handling == PK_HISS)
 	{
 		static const int TYP[7] = { 0, 0, 0, INC_FAULT, INC_HEAT, INC_CABLE, INC_PANO };
@@ -958,6 +964,7 @@ int main(void)
 	logga("f\x9Anstret %dx%d, skala %d", win->portRect.right, win->portRect.bottom, skala);
 	/* första gången: uppstarten i DOS-svart och välkomstrutan (startGame i start.js) */
 	if (!val.v[VAL_UPPSTART]) { val.v[VAL_UPPSTART] = 1; val_spara(&val); start_uppstart(win); }
+	start_rita_om = rita_allt;
 	if (!val.v[VAL_VALKOMST]) { val.v[VAL_VALKOMST] = 1; val_spara(&val); visa(); panel_nu(); DrawControls(win); start_valkomst(win, 0, guideName()); }
 	if (erbjud) { val.v[VAL_RUNDVISNING] = 1; val_spara(&val); }
 	logg(LOGG_SYS, -1, -1, "Dag 1 b\232rjar \320 d\232rrarna \232ppnas!");
