@@ -76,6 +76,15 @@ static int atPost(Person *p)
 {
 	return p && p->state == P_OFFICE && p->spot && p->spot->post == personal[p->crewId].post && p->floor == postFloor(p->spot->post);
 }
+Person *crewPersonPublic(int i) { return crewPerson(i); }
+int atPostPublic(Person *p) { return p && p->crewId >= 0 && atPost(p); }
+/* driftchefen som har passet (chiefOnDuty): den andra chefen från sitt pass, annars den första */
+int chiefIndexNow(double h)
+{
+	int k, forsta = -1, andra = -1;
+	for (k = 0; k < PERSONAL; k++) if (personal[k].post == POST_CHIEF) { if (forsta < 0) forsta = k; else if (andra < 0) andra = k; }
+	return andra >= 0 && h >= personal[andra].from ? andra : forsta;
+}
 static int manned(int post)
 {
 	int k;
@@ -177,7 +186,12 @@ const Plats *crewSpot(Person *p, int f)
 	const Platslista *l = &platser[f];
 	const Plats *s;
 	int i;
-	/* (rundvisningen: STEG 4) */
+	if (p->touring)   /* (guiden på rundvisning står med gästen i hallen, visning.c) */
+	{
+		double x;
+		int face;
+		if (visningSpotX(p, f, &x, &face)) { const Plats *t = tempPlats(p, x, face, SYNS_HALL); ((Plats *)t)->tour = 1; return t; }
+	}
 	s = dutySpot(p, f);
 	if (s) return s;
 	if (p->onBreak && p->breakWhere == MAL_JOB) return tempPlats(p, 452, -1, SYNS_HALL);

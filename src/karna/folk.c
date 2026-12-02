@@ -421,7 +421,12 @@ static const Plats *pickSpot(Person *p, int f)
 	if (p->robber) return heistSpot(p, f);
 	if (p->dog) return dogSpot(p);
 	if (p->chase) return chaseSpot(p);
-	/* (visningSpot: rundvisningen är spelarens) */
+	if (p->guest || p->touring)   /* (rundvisningen: gästen står bredvid guiden i hallen, visning.c) */
+	{
+		double x;
+		int face;
+		if (visningSpotX(p, f, &x, &face)) { const Plats *t = egen(p, x, PLATS_STAND, face, SYNS_HALL); p->egen.p.tour = 1; return t; }
+	}
 	if (p->kind == SORT_RES && f == p->home) return homeSpot(p);
 	if (p->role) for (i = 0; i < list->n; i++) if (list->p[i].roll == p->role) return &list->p[i];
 	if (p->rescue || p->gondola) return egen(p, p->nearX, PLATS_STAND, 1, SYNS_HALL);   /* (räddningstjänsten syns i hallen) */
@@ -766,7 +771,7 @@ static void roleNext(Person *p, double h, Nasta *n)
 	int i;
 	NASTA_INGEN(n);
 	if (p->crewId >= 0) { crewNext(p, h, n); return; }
-	/* (nyckelbäraren på rundvisningen: STEG 4) */
+	if (p->keys != SAKNAS && keyNext(p, n) >= 0) return;   /* (nyckelbäraren låser upp ett stängt stopp åt rundvisningen) */
 	if (sysRole(p, h, n)) return;
 	switch (p->role)
 	{
@@ -834,7 +839,7 @@ static void decideNext(Person *p, Nasta *n)
 		satt(n, p->exitFloor, 0, -1);
 		return;
 	}
-	/* (rundvisningen: STEG 4) */
+	if (p->guest) { guestNext(p, n); return; }   /* (rundvisningen: guiden säger till när de går vidare) */
 	if (h >= 27.5) { satt(n, p->exitFloor, 0, -1); return; }
 	if (p->kind == SORT_VIS)
 	{
@@ -891,6 +896,15 @@ Person *spawnJour(int kind, int f, double x, int desc)
 }
 
 /* spawnStaff(role, extra, o): o sätter fält efter att personen skapats (arbetsledaren: watch, namn, utseende) */
+/* rundvisningen: jourvaktmästaren som rings in med nycklarna till ett stängt stopp (spawnStaff med keys) */
+static int jourNycklar = SAKNAS;
+Person *spawnKeyJour(int f)
+{
+	Person *p;
+	jourNycklar = f;
+	p = spawnStaffOpt(ROLL_VAKTMASTARE, 0, SAKNAS, 0, 0);
+	return p;
+}
 Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, const char *name)
 {
 	Strom *G = G2_;
@@ -903,6 +917,7 @@ Person *spawnStaffOpt(int role, int extra, int watch, const Utseende *look, cons
 	if (watch != SAKNAS) p->watch = watch;
 	if (look) p->look = *look;
 	if (name) p->name = name;
+	if (jourNycklar != SAKNAS) { p->jour = 1; p->keys = jourNycklar; p->title = "Jourvaktm\212stare (inringd med nycklarna)"; jourNycklar = SAKNAS; }
 	if (jourKind) { p->jour = 1; p->dutyKind = jourKind; p->dutyF = jourF; p->dutyX = jourX; p->dutyDesc = jourDesc; jourKind = 0; }
 	if (role == ROLL_STADARE) withCargo(p, LAST_STADVAGN);
 	if (role == ROLL_VAKTMASTARE) withCargo(p, LAST_VERKTYGSLADA);

@@ -86,7 +86,6 @@ void moverLeaves(Person *p)
 }
 int moveBlanketsOn(void) { return moveOn() && M.blankets; }
 int moveHoistDone(void) { return !M.finns || M.state == MV_DONE || !M.hoist; }
-int visningDone(void) { return 1; /* rundvisningen: STEG 4 */ }
 
 static int leftInFlat(void)
 {

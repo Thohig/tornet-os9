@@ -66,9 +66,14 @@ const rad = () => {
 const buss = process.env.BUSS ? Number(process.env.BUSS) : null;
 const { spawnBus } = await import(src + 'tour.js');
 let bussSkickad = false;
+// VISNING=10.2: spelaren beställer en rundvisning klockan 10.12 (VISNU=1: direkt)
+const visn = process.env.VISNING ? Number(process.env.VISNING) : null;
+const { orderVisning } = await import(src + 'visning.js');
+let visnBest = false;
 rad();
 while (!S.summaryShown) {
   if (buss !== null && !bussSkickad && hour() >= buss) { bussSkickad = true; spawnBus(); }
+  if (visn !== null && !visnBest && hour() >= visn) { visnBest = true; orderVisning(!!process.env.VISNU); }
   step(DT); n++;
   if (n % every === 0) rad();
 }

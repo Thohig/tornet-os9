@@ -73,7 +73,9 @@ int main(int argc, char **argv)
 	while (!S.summaryShown)
 	{
 		static int bussSkickad;   /* BUSS=10.5: spelaren skickar Stadsturen klockan 10.30 */
+		static int visnBest;     /* VISNING=10.2: spelaren beställer en rundvisning (VISNU=1: direkt) */
 		if (getenv("BUSS") && !bussSkickad && hour() >= atof(getenv("BUSS"))) { bussSkickad = 1; spawnBus(); }
+		if (getenv("VISNING") && !visnBest && hour() >= atof(getenv("VISNING"))) { visnBest = 1; orderVisning(getenv("VISNU") != 0); }
 		step(DT);
 		n++;
 		if (n % every == 0) rad();

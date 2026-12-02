@@ -420,5 +420,27 @@ void log_(void);   /* (loggen kommer i steg 5) */
 
 #include "incidenter.h"
 #include "text.h"
+/* visning.c (visning.js) */
+int orderVisning(int now);
+void nextVisning(void);
+void endVisning(void);
+void visningTick(double dt);
+void visningReset(void);
+int visningDone(void);
+int visningOn(void);
+int touringNow(void);
+int onTour(Person *p);
+int visningSpotX(Person *p, int f, double *x, int *face);
+int guestNext(Person *p, Nasta *n);
+int keyNext(Person *p, Nasta *n);
+int unlockedFloor(void);
+long visning_lineN(void);
+const Text *visning_line(void);
+long visning_host(void);
+int visning_stop(void);
+int visning_fas(void);
+const char *visning_stopTitle(void);
+const char *guideName(void);
+int crewAlarm(void);
 
 #endif
