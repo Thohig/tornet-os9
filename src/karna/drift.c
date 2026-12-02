@@ -89,6 +89,7 @@ void maybeStumble(Hiss *e, Person *p)
 	{
 		e->stumbleNoted = S.t;
 		logg(LOGG_ALERT, e->id, p->id, "{0} snubblade p\214 tr\232skeln i {1} (niv\214fel {2} cm, slitage {3} %)", pnamn(p), e->name, taltext(cm), taltext(jsround(e->wear * 100)));
+		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 30, "OJ!", 0xffe14d, 1.2, 0);
 	}
 }
 
@@ -116,6 +117,7 @@ void breakDown(Hiss *e, int what)
 		e->ncarCalls = 0;
 		S.stats.faults++;
 		logg(LOGG_ALERT, e->id, -1, "{0} gick s\232nder p\214 {1}: {2}{3}", e->name, vaning_et(e->floor), FEL_TEXT[what], n ? T_in(Tx(" \320 {0} passagerare kliver ut", taltext(n))) : "");
+		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 30, "KLONK!", 0xff9f1c, 1.6, 0);
 	}
 	rerouteStranded();
 	rebuildPicks();
@@ -202,6 +204,7 @@ void snapCable(Hiss *e)
 		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "PANG! N\214got small i taket p\214 hiss {0} \320 vi faller!", e->name);
 	}
 	logg(LOGG_ALERT, e->id, -1, "LINBROTT i {0}! B\212rlinorna gick av \320 korgen faller{1}", e->name, e->npass ? T_in(Tx(" med {0} ombord", taltext(e->npass))) : "");
+	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "PANG!", 0xff2d55, 1.6, 0);
 	rerouteStranded();
 	rebuildPicks();
 	incidentStarted();
@@ -246,6 +249,7 @@ static void caught(Hiss *e)
 	}
 	e->snap.exitF = best != SAKNAS ? best : mx;
 	e->snap.climb = CLIMB_T + CLIMB_FLOOR * (e->snap.exitF - roof - 1 > 0 ? e->snap.exitF - roof - 1 : 0);
+	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "GNIIISSCH!", 0xffd23f, 1.6, 0);
 	{
 		int between = fabs(e->pos - jsround(e->pos)) > 0.05;
 		const char *var = between ? T_in(Tx("mellan {0} och {1}", vaning_et((int)floor(e->pos)), vaning_et((int)ceil(e->pos)))) : T_in(Tx("vid {0}", vaning_et(jsround(e->pos))));
@@ -362,6 +366,7 @@ void trapBreak(Hiss *e)
 		for (i = 0; i < e->npass; i++) pev(e->passengers[i], "Hiss {0} tv\212rstannade mellan tv\214 v\214ningar \320 vi sitter fast! ({1})", e->name, FEL_TEXT[what]);
 	}
 	logg(LOGG_ALERT, e->id, -1, "{0} tv\212rstannade mellan tv\214 v\214ningar: {1} \320 {2} sitter fast", e->name, FEL_TEXT[what], taltext(e->npass));
+	fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 30, "KLONK!", 0xff9f1c, 1.6, 0);
 	rerouteStranded();
 	rebuildPicks();
 }

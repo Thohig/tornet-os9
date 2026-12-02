@@ -201,6 +201,7 @@ static int leaveBehind(Person **live, int n)
 static void honk(Person **live, int n)
 {
 	int i;
+	fx(BUS_STOP_X + 20, K_GROUND_Y - 44, "TUUT!", 0xffd23f, 1.4, 18);
 	if (!S.tour.honked)
 	{
 		S.tour.honked = 1;

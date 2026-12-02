@@ -44,6 +44,7 @@
 #include "../ljud.h"
 #include "ljud_mac.h"
 #include "tal_mac.h"
+#include "start_mac.h"
 
 enum { kAppleMenu = 128, kArkivMenu = 129, kVisaMenu = 130 };
 enum { kOm = 1 };
@@ -62,6 +63,23 @@ static short rulla;        /* översta synliga raden i bilden */
 /* simuleringen */
 static const double FARTER[4] = { 0.25, 0.5, 1, 2 };
 static int fart = 2, paus;
+/* spola fram natten (toggleSkip i input.js): 12x från kl 21 till morgonen; stannar när något händer */
+#define SPOLA_FART 12.0
+#define SPOLA_FRAN 21.0
+#define SPOLA_TILL 29.9
+static int spola;
+static long spola_inc;
+static int kan_spola(void) { return hour() >= SPOLA_FRAN && hour() < SPOLA_TILL - 0.15; }
+static double fartx(void) { return spola ? SPOLA_FART : FARTER[fart]; }
+static int bio;            /* biografläget (H): bara bilden och textskylten */
+static short bild_x0 = PANEL_B;   /* bildens vänsterkant i fönstret */
+static int forra_nollstall;   /* (efter en ruta: räkna inte tiden den stod öppen) */
+static Val val;           /* spelarens val, sparade mellan gångerna (start_mac.c) */
+static long spar_person = -1;   /* personen panelen spårar (S.sel); kameran följer hen bara om folj_person också är hen */
+static int brandval = -1;      /* Framkallas brandvåning (-1 = slumpad) */
+static double kaos_armad;      /* när kaosknappens lock fälldes upp (sekunder, 0 = stängt) */
+static int senast_typ;     /* det kameran senast följde (F kopplar på igen): 1 hiss, 2 person, 3 våning */
+static long senast_id;
 static double acc, anim, ram_dt;   /* ram_dt: simuleringstid sedan förra bildrutan */
 static int ljus = -1;      /* nattsteget som bakgrunden ritades för */
 static int folj_hiss = -1, folj_vaning = -1;
@@ -159,7 +177,7 @@ static void rita_bakgrunden(void)
 static Rect bildytan(void)
 {
 	Rect r = win->portRect;
-	r.left += PANEL_B;
+	if (!bio) r.left += PANEL_B;
 	r.right -= kLista - 1;
 	return r;
 }
@@ -188,6 +206,71 @@ static void placera_lista(void)
 	satt_lista();
 }
 
+/* textskylten längst ner i bilden (#lower i panels.js): vad regissören visar och det driftchefen just sa */
+static const RGBColor svart_c = { 0, 0, 0 };
+static Rect bildytan(void);
+static void textskylt(const Rect *bild)
+{
+	char rad1[300], rad2[400];
+	const char *show, *nyckel = sprak_en ? "H / Esc = back" : "H / Esc = tillbaka";
+	short w1, w2, w3 = 0, w, hrad, x, y, n = 1, i;
+	Rect r;
+	RGBColor bg = { 0x1000, 0x1400, 0x1800 }, vit = { 0xFFFF, 0xFFFF, 0xFFFF }, rod = { 0xFFFF, 0x5D5D, 0x5252 }, gul = { 0xFFFF, 0xD2D2, 0x3F3F };
+	if (regi_aktiv)
+	{
+		const Tagning *tg = regi_tagning();
+		show = tg ? T_str(&tg->why) : "É";
+	}
+	else
+	{
+		Text t;
+		char vad[60];
+		if (folj_hiss >= 0) { snprintf(vad, sizeof(vad), "hiss %s", S.elevators[folj_hiss].name); t = Tx("Du f\232ljer {0}", vad); }
+		else if (folj_vaning >= 0) { t = Tx("Du f\232ljer {0}", T_in(Tx("v\214ning {0}", vaningsdata[folj_vaning].etikett))); }
+		else if (folj_person >= 0 && personById(folj_person)) t = Tx("Du f\232ljer {0}", personById(folj_person)->name);
+		else t = Tx("Fri kamera \320 du scrollar sj\212lv");
+		show = T_str(&t);
+	}
+	snprintf(rad1, sizeof(rad1), "%s %s  %s", regi_aktiv ? "\245 LIVE" : "||", regi_vem(), show);
+	rad2[0] = 0;
+	if (S.chiefOn && chef_say.dec && S.t < chef_say.until) { snprintf(rad2, sizeof(rad2), "%s: %s", chef_namn(hour()), T_str(&chef_say.text)); n++; }
+	if (bio) n++;
+	TextFont(kFontIDGeneva); TextSize(bio ? 12 : 9); TextFace(bio ? bold : normal);
+	hrad = bio ? 16 : 12;
+	w1 = TextWidth(rad1, 0, (short)strlen(rad1)); w2 = rad2[0] ? TextWidth(rad2, 0, (short)strlen(rad2)) : 0;
+	if (bio) w3 = TextWidth(nyckel, 0, (short)strlen(nyckel));
+	w = w1 > w2 ? w1 : w2; if (w3 > w) w = w3;
+	w += 16;
+	if (w > bild->right - bild->left - 12) w = bild->right - bild->left - 12;
+	x = (short)((bild->left + bild->right - w) / 2);
+	y = (short)(bild->bottom - (bio ? 24 : 6) - n * hrad - 6);
+	{
+		Rect yta = bildytan();
+		if (y + n * hrad + 6 > yta.bottom - 4) y = (short)(yta.bottom - 4 - n * hrad - 6);
+	}
+	SetRect(&r, x, y, x + w, y + n * hrad + 6);
+	ClipRect(&r);
+	RGBForeColor(&bg); PaintRect(&r);
+	RGBForeColor(&gul); FrameRect(&r);
+	i = 0;
+	MoveTo(x + 8, y + 3 + hrad - 3);
+	RGBForeColor(regi_aktiv ? &rod : &vit);
+	{
+		/* (märket i rött, resten vitt) */
+		const char *mark = regi_aktiv ? "\245 LIVE" : "||";
+		DrawText(mark, 0, (short)strlen(mark));
+		RGBForeColor(&vit);
+		DrawText(rad1 + strlen(mark), 0, (short)strlen(rad1 + strlen(mark)));
+	}
+	i++;
+	TextFace(normal);
+	if (rad2[0]) { RGBForeColor(&gul); MoveTo(x + 8, y + 3 + (i + 1) * hrad - 3); DrawText(rad2, 0, (short)strlen(rad2)); i++; }
+	if (bio) { RGBForeColor(&vit); MoveTo(x + 8, y + 3 + (i + 1) * hrad - 3); DrawText(nyckel, 0, (short)strlen(nyckel)); }
+	TextSize(9);
+	RGBForeColor(&svart_c);
+	{ Rect yta = bildytan(); ClipRect(&yta); }
+}
+
 /* bildrutan: bakgrundens synliga rader, det som rör sig ovanpå, och sedan till fönstret */
 static void visa(void)
 {
@@ -212,7 +295,8 @@ static void visa(void)
 	ram_dt = 0;
 
 	SetRect(&src, 0, rulla, b, rulla + h);
-	SetRect(&dst, PANEL_B, 0, PANEL_B + b * skala, h * skala);
+	bild_x0 = yta.left + (bio && yta.right - yta.left > b * skala ? (yta.right - yta.left - b * skala) / 2 : 0);
+	SetRect(&dst, bild_x0, 0, bild_x0 + b * skala, h * skala);
 	SetPort(win);
 	GetClip(gammal);
 	ClipRect(&yta);
@@ -221,8 +305,23 @@ static void visa(void)
 	CopyBits((BitMap *)*pr, &((GrafPtr)win)->portBits, &src, &dst, srcCopy, NULL);
 	UnlockPixels(pr);
 	UnlockPixels(pb);
-	if (dst.right < yta.right) { Rect q = yta; q.left = dst.right; EraseRect(&q); }
-	if (dst.bottom < yta.bottom) { Rect q = yta; q.top = dst.bottom; EraseRect(&q); }
+	if (bio)
+	{
+		/* (i biografläget är det mörkt runt bilden) */
+		Rect q = yta;
+		RGBColor m = { 0x1000, 0x1400, 0x1800 };
+		RGBForeColor(&m);
+		q.right = dst.left; PaintRect(&q);
+		q = yta; q.left = dst.right; PaintRect(&q);
+		q = yta; q.top = dst.bottom; PaintRect(&q);
+		RGBForeColor(&svart);
+	}
+	else
+	{
+		if (dst.right < yta.right) { Rect q = yta; q.left = dst.right; EraseRect(&q); }
+		if (dst.bottom < yta.bottom) { Rect q = yta; q.top = dst.bottom; EraseRect(&q); }
+	}
+	textskylt(&dst);
 	SetClip(gammal);
 	DisposeRgn(gammal);
 	bilder++;
@@ -238,7 +337,14 @@ static void rulla_till(short y)
 }
 
 /* manuell rullning: kameran slutar följa */
-static void sluta_folja(void) { folj_hiss = -1; folj_person = -1; folj_vaning = -1; minut = -1; }
+static void sluta_folja(void)
+{
+	/* (kameran minns vad den följde – F kopplar på igen) */
+	if (folj_hiss >= 0) { senast_typ = 1; senast_id = folj_hiss; }
+	else if (folj_person >= 0) { senast_typ = 2; senast_id = folj_person; }
+	else if (folj_vaning >= 0) { senast_typ = 3; senast_id = folj_vaning; }
+	folj_hiss = -1; folj_person = -1; folj_vaning = -1; minut = -1;
+}
 /* spelaren tar kameran: regissören pausar (tar den igen när spelaren släpper den, regi_tillbaka) */
 static void manuellt(void) { sluta_folja(); regi_aktiv = 0; regi_fri = 0; }
 static void byt_regi(void)
@@ -266,7 +372,7 @@ static void anpassa_fonstret(int ny)
 	Rect skarm = qd.screenBits.bounds;
 	short b = PANEL_B + BILD_B * skala + kLista - 1, h = BILD_H * skala;
 	if (b > skarm.right - 16) b = skarm.right - 16;
-	if (h > skarm.bottom - 52) h = skarm.bottom - 52;
+	if (h > skarm.bottom - 70) h = skarm.bottom - 70;   /* (fönstret börjar på 44 och slutar ovanför Control Strip längst ner) */
 	if (ny)
 	{
 		Rect fr;
@@ -300,7 +406,7 @@ static void titel(void)
 	if (m == minut) return;
 	minut = m;
 	klockstrang(hour(), ut);
-	n = snprintf(s, sizeof(s), "Tornet \320 %s \245 %s%s", ut, paus ? "paus" : FART[fart], "");
+	n = snprintf(s, sizeof(s), "Tornet \320 %s \245 %s%s", ut, paus ? "paus" : spola ? "12x >>" : FART[fart], "");
 	if (regi_aktiv) n += snprintf(s + n, sizeof(s) - n, " \245 %s", oversatt("Regiss\232ren"));
 	else if (folj_hiss >= 0) n += snprintf(s + n, sizeof(s) - n, " \245 %s %s", sprak_en ? "following" : "f\232ljer", S.elevators[folj_hiss].name);
 	else if (folj_person >= 0)
@@ -324,7 +430,7 @@ static long dag = 1;
 static void framat(double dt)
 {
 	double t0 = sekunder();
-	acc += dt * FARTER[fart];
+	acc += dt * fartx();
 	if (acc > 2) acc = 2;
 	while (acc >= DT)
 	{
@@ -408,8 +514,94 @@ static void ljudet(void)
 	ljud_bildruta(&v);
 }
 
+/* menyerna på valt språk (resurserna är svenska): titlarna och raderna byts när språket byts */
+static StringPtr pstr(Str255 p, const char *s) { p[0] = (unsigned char)strlen(s); memcpy(p + 1, s, p[0]); return p; }
+static void sprak_menyer(void)
+{
+	static int var = -1;
+	static const char *const SV[6] = { "Arkiv", "Avsluta", "Visa", "Liten (1x)", "Stor (2x)", "Om Tornet\311" };
+	static const char *const EN[6] = { "File", "Quit", "View", "Small (1x)", "Large (2x)", "About Tornet\311" };
+	const char *const *s;
+	Str255 p;
+	MenuHandle m;
+	if (var == sprak_en) return;
+	var = sprak_en;
+	s = sprak_en ? EN : SV;
+	if ((m = GetMenuHandle(kArkivMenu)) != 0)
+	{
+		pstr(p, s[0]); memcpy((**m).menuData, p, p[0] + 1);
+		SetMenuItemText(m, kAvsluta, pstr(p, s[1])); CalcMenuSize(m);
+	}
+	if ((m = GetMenuHandle(kVisaMenu)) != 0)
+	{
+		pstr(p, s[2]); memcpy((**m).menuData, p, p[0] + 1);
+		SetMenuItemText(m, kLiten, pstr(p, s[3])); SetMenuItemText(m, kStor, pstr(p, s[4])); CalcMenuSize(m);
+	}
+	if ((m = GetMenuHandle(kAppleMenu)) != 0) { SetMenuItemText(m, kOm, pstr(p, s[5])); CalcMenuSize(m); }
+	/* (titlarnas bredd räknas när menyn sätts in: ta ut och sätt in Arkiv och Visa igen) */
+	{
+		MenuHandle a = GetMenuHandle(kArkivMenu), v = GetMenuHandle(kVisaMenu);
+		if (a && v) { DeleteMenu(kVisaMenu); DeleteMenu(kArkivMenu); InsertMenu(a, 0); InsertMenu(v, 0); }
+	}
+	InvalMenuBar();
+	DrawMenuBar();
+}
+
+/* spara spelarens val när de ändras (rememberPrefs i start.js) */
+static void minns_val(void)
+{
+	Val nu = val;
+	nu.v[VAL_STRATEGI] = S.strategy; nu.v[VAL_SLUMPEN] = S.incLevel; nu.v[VAL_CHEFEN] = S.chiefOn; nu.v[VAL_FELKNAPPAR] = S.mistakes;
+	nu.v[VAL_UNDERHALL] = S.maint == 1; nu.v[VAL_REGI] = regi_pa; nu.v[VAL_SPRAK] = sprak_en;
+	if (memcmp(&nu, &val, sizeof(val))) { val = nu; val_spara(&val); }
+}
+/* Hjälp (? eller Om Tornet): välkomstrutan, spelet pausar under tiden; "Be Berit visa runt" beställer en rundvisning */
+static void hjalpen(void)
+{
+	int var = paus;
+	paus = 1;
+	if (start_valkomst(win, 1, guideName()) == 1 && visning_fas() < 0) { erbjud = 0; orderVisning(1); }
+	paus = var;
+	forra_nollstall = 1;
+}
+
+/* N: spola fram natten, eller sluta spola (toggleSkip) */
+static void byt_spola(void)
+{
+	if (spola) { spola = 0; minut = -1; return; }
+	if (!kan_spola()) return;
+	spola = 1; spola_inc = S.stats.incidents; paus = 0; minut = -1;
+}
+/* spolningen stannar på morgonen, vid en förvarning eller när en ny incident börjar (skipTick) */
+static void spola_tick(void)
+{
+	if (spola && (hour() >= SPOLA_TILL || hour() < SPOLA_FRAN || S.warn.finns || S.stats.incidents != spola_inc)) { spola = 0; minut = -1; }
+}
+/* F: koppla loss kameran om den följer något, annars koppla på den igen (toggleCam) */
+static void byt_kamera(void)
+{
+	if (folj_hiss >= 0 || folj_person >= 0 || folj_vaning >= 0) { manuellt(); return; }
+	if (senast_typ == 2 && !personById(senast_id)) { senast_typ = 0; return; }
+	if (!senast_typ) return;
+	{
+		int typ = senast_typ;
+		long id = senast_id;
+		manuellt();
+		if (typ == 1) folj_hiss = (int)id; else if (typ == 2) folj_person = id; else folj_vaning = (int)id;
+	}
+}
+/* H: biografläget – panelen döljs, bilden står mitt i fönstret och textskylten blir större (setCinema) */
+static void byt_bio(int pa)
+{
+	bio = pa;
+	if (bio && !regi_pa) byt_regi();   /* (biografläget startar regissören, som i JS) */
+	SetPort(win);
+	InvalRect(&win->portRect);
+}
+
 static void byt_fart(int d)
 {
+	spola = 0;
 	fart += d;
 	if (fart < 0) fart = 0;
 	if (fart > 3) fart = 3;
@@ -425,7 +617,7 @@ static void meny(long val)
 	short m = HiWord(val), rad = LoWord(val);
 	if (m == kAppleMenu)
 	{
-		if (rad == kOm) SysBeep(10);
+		if (rad == kOm) hjalpen();
 		else
 		{
 			Str255 namn;
@@ -478,10 +670,34 @@ static void panel_knapp(Point p)
 	const Knapp *k = panel_klick(p);
 	if (!k) return;
 	if (k->handling == PK_PAUS) { paus = !paus; minut = -1; }
-	else if (k->handling == PK_FART) { paus = 0; fart = k->arg; minut = -1; }
+	else if (k->handling == PK_FART) { paus = 0; spola = 0; fart = k->arg; minut = -1; }
+	else if (k->handling == PK_SPOLA) byt_spola();
+	else if (k->handling == PK_INNE)
+	{
+		/* följ nästa som är inne på våningen (followInside) */
+		long inne[200];
+		int n = panel_inne(k->arg, inne, 200), i, nasta = 0;
+		for (i = 0; i < n; i++) if (inne[i] == spar_person) nasta = (i + 1) % n;
+		if (n) { manuellt(); folj_person = inne[nasta]; spar_person = folj_person; }
+	}
+	else if (k->handling == PK_VANING_TRIG) logga("framkalla %d p\214 v\214ning %d: %s", k->g, k->arg, act_framkalla_vaning(k->g, k->arg) ? "ja" : "g\214r inte nu");
+	else if (k->handling == PK_BESOK) { long id = act_besokare(k->arg); if (id >= 0) { manuellt(); folj_person = id; spar_person = id; } }
+	else if (k->handling == PK_BRANDVAL)
+	{
+		/* nästa brandvåning: slumpad, sedan kontorsvåningarna ovanför entrén (FIRE_FLOORS) */
+		int f = brandval;
+		do { f = f < 0 ? V_LOBBY + 1 : f + 1; } while (f <= V_TOP && vaningsdata[f].tema == TEMA_ROOF);
+		brandval = f > V_TOP ? -1 : f;
+	}
+	else if (k->handling == PK_KAOS)
+	{
+		if (kaos_armad > 0 && sekunder() - kaos_armad < 3) { kaos_armad = 0; logga("Murphys lag: %s", act_framkalla(TRIG_KAOS) ? "ja" : "g\214r inte nu"); }
+		else kaos_armad = sekunder();
+	}
+	else if (k->handling == PK_KAMERA_MED) { manuellt(); folj_person = k->arg; spar_person = k->arg; }
 	else if (k->handling == PK_SPRAK) sprak_en = !sprak_en;
 	else if (k->handling == PK_KORT) { logga("val: %s %d %d", k->nyckel, k->g, k->arg); kort_gor(k->g, k->arg, k->nyckel); }
-	else if (k->handling == PK_FRAMKALLA) logga("framkalla %d: %s", k->arg, act_framkalla(k->arg) ? "ja" : "g\214r inte nu");
+	else if (k->handling == PK_FRAMKALLA) logga("framkalla %d: %s", k->arg, (k->arg == INC_FIRE && brandval >= 0 ? act_framkalla_vaning(INC_FIRE, brandval) : act_framkalla(k->arg)) ? "ja" : "g\214r inte nu");
 	else if (k->handling == PK_STYRLOGIK) act_styrlogik(k->arg);
 	else if (k->handling == PK_SLUMPEN) act_slumpen(k->arg);
 	else if (k->handling == PK_CHEF) act_chef(k->arg);
@@ -498,6 +714,7 @@ static void panel_knapp(Point p)
 		case VK_SLUT: tal_tyst(); if (visning_fas() < 0) erbjud = 0; else endVisning(); break;
 		case VK_FOLJ: if (visning_host() >= 0) { manuellt(); folj_person = visning_host(); } break;
 		case VK_IGEN: tal_igen(); break;
+		case VK_NU: if (visning_fas() < 0) { erbjud = 0; orderVisning(1); } break;
 		}
 	}
 	else if (k->handling == PK_LJUD) byt_ljud(!ljud_paslaget, musik_paslagen);
@@ -510,6 +727,15 @@ static void panel_knapp(Point p)
 	else if (k->handling == PK_PERSON) { manuellt(); folj_person = k->arg; }
 	else if (k->handling == PK_INST) { if (k->arg / 10 == 2) sprak_en = k->arg % 10; else act_installning(k->arg / 10, k->arg % 10); }
 	else if (k->handling == PK_GARDAGEN_VISA) panel_visa_gardagen();
+	else if (k->handling == PK_HISS)
+	{
+		static const int TYP[7] = { 0, 0, 0, INC_FAULT, INC_HEAT, INC_CABLE, INC_PANO };
+		int id = k->arg / 10, vad = k->arg % 10;
+		if (vad == 0) act_ur_drift(id);
+		else if (vad == 1) act_service(id);
+		else if (vad == 2) act_nodsank(id);
+		else logga("framkalla %d i hiss %d: %s", TYP[vad], id, act_framkalla_hiss(TYP[vad], id) ? "ja" : "g\214r inte nu");
+	}
 	panel_t = 0;
 }
 static void panel_nu(void)
@@ -517,6 +743,14 @@ static void panel_nu(void)
 	PanelLage L;
 	L.paus = paus; L.fart = fart; L.hiss = folj_hiss; L.person = folj_person; L.regi = regi_aktiv;
 	L.ljud = ljud_paslaget; L.musik = musik_paslagen; L.erbjud = erbjud;
+	L.spola = spola; L.kanSpola = kan_spola();
+	/* (spåras en person följer panelen hen även när kameran är loss) */
+	if (folj_person >= 0) spar_person = folj_person;
+	if (folj_hiss >= 0 || folj_vaning >= 0 || (spar_person >= 0 && !personById(spar_person))) spar_person = -1;
+	L.person = spar_person; L.kamera = folj_person >= 0 && folj_person == spar_person;
+	L.vaning = regi_aktiv ? -1 : folj_vaning; L.brandval = brandval;   /* (regissörens startpunkt i entrén är inget spelaren valt) */
+	L.kaosArmad = kaos_armad > 0 && sekunder() - kaos_armad < 3;
+	if (bio) return;   /* (biografläget: ingen panel) */
 	panel_rita(win, &L);
 }
 
@@ -564,8 +798,8 @@ static void klick(EventRecord *ev)
 			}
 			else if (del) TrackControl(c, p, NewControlActionUPP(lista_steg));
 		}
-		else if (p.h < PANEL_B) panel_knapp(p);
-		else { p.h -= PANEL_B; klick_i_bilden(p); }
+		else if (!bio && p.h < PANEL_B) panel_knapp(p);
+		else if (p.h >= bild_x0) { p.h -= bild_x0; klick_i_bilden(p); }
 		break;
 	}
 }
@@ -582,7 +816,13 @@ static void tangent(EventRecord *ev)
 	case '2': case '+': if (ev->what == keyDown) byt_fart(1); break;
 	case 'a': case 'A': if (ev->what == keyDown) byt_regi(); break;
 	case 'm': case 'M': if (ev->what == keyDown) byt_ljud(!ljud_paslaget, musik_paslagen); break;
-	case 0x1B: manuellt(); break;                                  /* Esc */
+	case 'n': case 'N': if (ev->what == keyDown) byt_spola(); break;
+	case 'f': case 'F': if (ev->what == keyDown) byt_kamera(); break;
+	case 's': case 'S': if (ev->what == keyDown) act_styrlogik((S.strategy + 1) % 6); break;
+	case 't': case 'T': if (ev->what == keyDown) rita_brickor = !rita_brickor; break;
+	case 'h': case 'H': if (ev->what == keyDown) byt_bio(!bio); break;
+	case '?': case '/': if (ev->what == keyDown) hjalpen(); break;
+	case 0x1B: if (bio) byt_bio(0); else { manuellt(); spar_person = -1; } break;   /* Esc (i biografläget: tillbaka) */
 	case 0x1E: manuellt(); rulla_till(rulla - 16); break;          /* pil upp */
 	case 0x1F: manuellt(); rulla_till(rulla + 16); break;          /* pil ner */
 	case 0x0B: manuellt(); rulla_till(rulla - sida); break;        /* Page Up */
@@ -637,6 +877,10 @@ int main(void)
 	DrawMenuBar();
 
 	if (!ny_gworld(&bakgrund) || !ny_gworld(&ram) || !panel_init(skarm.bottom - skarm.top)) { SysBeep(10); return 1; }
+	val_las(&val);
+	sprak_en = val.v[VAL_SPRAK];
+	regi_pa = val.v[VAL_REGI]; regi_aktiv = regi_pa;
+	erbjud = !val.v[VAL_RUNDVISNING];   /* (Berit erbjuder en rundvisning första gången) */
 	{
 		unsigned long sek;
 		GetDateTime(&sek);
@@ -648,7 +892,11 @@ int main(void)
 		newSimLage(PROV_FRO, LAGE_NORMAL);
 		while (hour() < PROV_TIMME) step(DT);
 #else
-		newSimLage(sek % 100000, LAGE_NORMAL);   /* (spelets vanliga dygn: slumpen normal; spelarens val och ?seed= kommer i steg 5) */
+		/* spelarens val från förra gången (prefs i start.js) */
+		sim_strategi = val.v[VAL_STRATEGI];
+		newSimOpt(sek % 100000, val.v[VAL_SLUMPEN], val.v[VAL_FELKNAPPAR], val.v[VAL_UNDERHALL], 1);
+		S.chiefOn = (char)val.v[VAL_CHEFEN];
+		sim_strategi = STRAT_SMART;
 #endif
 		logga("dygnet: fr\232 %lu", S.seed);
 	}
@@ -665,6 +913,11 @@ int main(void)
 	placera_lista();
 	ShowWindow(win);
 	logga("f\x9Anstret %dx%d, skala %d", win->portRect.right, win->portRect.bottom, skala);
+	/* första gången: uppstarten i DOS-svart och välkomstrutan (startGame i start.js) */
+	if (!val.v[VAL_UPPSTART]) { val.v[VAL_UPPSTART] = 1; val_spara(&val); start_uppstart(win); }
+	if (!val.v[VAL_VALKOMST]) { val.v[VAL_VALKOMST] = 1; val_spara(&val); visa(); panel_nu(); DrawControls(win); start_valkomst(win, 0, guideName()); }
+	if (erbjud) { val.v[VAL_RUNDVISNING] = 1; val_spara(&val); }
+	logg(LOGG_SYS, -1, -1, "Dag 1 b\232rjar \320 d\232rrarna \232ppnas!");
 
 	forra = matt0 = sekunder();
 	while (!klar)
@@ -694,18 +947,21 @@ int main(void)
 		}
 		if (ljud_paslaget) { double l0 = sekunder(); ljud_pumpa(); ljudsek += sekunder() - l0; }
 		nu = sekunder();
+		if (forra_nollstall) { forra = nu; forra_nollstall = 0; }
 		/* en bildruta högst 30 gånger i sekunden */
 		if (nu - forra >= 1.0 / 30)
 		{
 			double dt = nu - forra;
 			forra = nu;
-			if (!paus) { double sl = regi_slowmo(dt, paus); framat(dt * sl); anim += dt * FARTER[fart]; ram_dt += dt * FARTER[fart] * sl; }
+			if (!paus) { double sl = regi_slowmo(dt, paus); framat(dt * sl); anim += dt * fartx(); ram_dt += dt * fartx() * sl; }
 			if (nattsteg(hour()) != ljus) rita_bakgrunden();
 			kameran(dt);
 			{ double l0 = sekunder(); ljudet(); ljudsek += sekunder() - l0; }
+			spola_tick();
+			sprak_menyer();
 			titel();
 			visa();
-			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; }
+			if (nu - panel_t >= 0.25) { double p0 = sekunder(); panel_t = nu; panel_nu(); panelsek += sekunder() - p0; minns_val(); }
 		}
 		if (nu - matt0 >= 60)
 		{

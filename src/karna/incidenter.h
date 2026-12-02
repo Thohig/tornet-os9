@@ -67,6 +67,12 @@ int leakPossible(void);
 int wetFloor(int f);
 int wetIn(Hiss *e);
 int startLeak(void);
+int startLeakAt(int f);            /* -1 = slumpad */
+int leak_kalla(int f);
+int chaosOn(void);
+int orderHeist(void);
+int heist_vantar(void);
+const char *heistBlock(void);
 void leakTick(double dt);
 void leakReset(void);
 void leakChiefTick(int on);
@@ -179,7 +185,12 @@ void act_fest(int m);
 void act_pano(int how);
 void act_flyttvag(int r);
 void act_filtar(int on);
-void act_installning(int nyckel, int v);   /* setting: 0 = felknappar (0-2), 1 = underhåll (1 = natt, 0 = vid fel) */
+void act_installning(int nyckel, int v);
+int act_framkalla_hiss(int typ, int id);
+int act_framkalla_vaning(int typ, int f);   /* brand eller vattenläcka just där */
+long act_besokare(int f);
+int act_buss(void);                    /* en besökare kommer till våningen f; personens id eller -1 */
+int trig_av(int typ);                        /* knappen i Framkalla är grå: det går inte just nu */   /* trigger med mål: hissfel, het motor, linbrott, fasaden i hissen id */   /* setting: 0 = felknappar (0-2), 1 = underhåll (1 = natt, 0 = vid fel) */
 void act_blast(int c);
 int act_framkalla(int typ);
 int triggerPano(void);                    /* fasad.c */

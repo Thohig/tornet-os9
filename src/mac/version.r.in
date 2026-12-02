@@ -1,0 +1,9 @@
+/* Versionen som Findern visar i Visa info. CMake skriver build/version.r ur den här filen
+   och versionen i project() i CMakeLists.txt; ändra den där, inte här. */
+#include "MacTypes.r"
+
+resource 'vers' (1) {
+	0x@VERS_MAJOR@, 0x@VERS_MINOR@@VERS_PATCH@, release, 0x00, verSweden,
+	"@PROJECT_VERSION@",
+	"@PROJECT_VERSION@ (Mac OS 9.2, PowerPC)"
+};

@@ -160,6 +160,82 @@ void act_blast(int c)
 	spelaren_valde("move", -1, -1, c == WIND_VARU ? Tx("Lasset vid luckan i varuhissen") : Tx("Lasset vid luckan v\212ntar"));
 }
 
+/* Framkalla i en viss hiss (carActs i hud.js: act('trigger', typ, hiss)) */
+int act_framkalla_hiss(int typ, int id)
+{
+	Hiss *e = bil(id);
+	if (!e) return 0;
+	switch (typ)
+	{
+	case INC_FAULT: return triggerFault(e);
+	case INC_HEAT: return triggerHeat(e);
+	case INC_CABLE: return triggerCable(e);
+	case INC_PANO: return triggerPano();
+	}
+	return 0;
+}
+/* turistbussen (bus i input.js): kommer den inte säger skylten varför, och loggen berättar */
+int act_buss(void)
+{
+	double x = 250 + 200, y = K_FLOOR_Y(V_LOBBY) - 4 - 90;   /* (i hallen: VIEW.x0 + 200, surf(LOBBY) - 90) */
+	int n;
+	if (S.fire.finns) return 0;
+	n = spawnBus();
+	if (n < 0) return 0;
+	if (!n)
+	{
+		double h = busFrom(hour());
+		if (h < 0) fx(x, y, "ST\200NGT \320 KOM IMORGON!", 0xff5d52, 2.5, 24);
+		else fx_text(x, y, Tx("F\205RST KL {0}!", klocka(h)), 0xff5d52, 2.5, 24);
+		if (h < 0) logg(LOGG_SYS, -1, -1, "Bussen v\212nde \320 takterrassen och Sky Caf\216 hinner inte ta emot en tur till i dag");
+		else logg(LOGG_SYS, -1, -1, "Bussen v\212nde \320 takterrassen och Sky Caf\216 \212r st\212ngda, Stadsturen kan komma fr\214n {0}", klocka(h));
+		return 0;
+	}
+	fx(x, y, "TURISTBUSS!", 0xff8c42, 2, 30);
+	return 1;
+}
+/* Framkalla på en viss våning (trig:fire:f och trig:leak:f i JS) */
+int act_framkalla_vaning(int typ, int f)
+{
+	if (typ == INC_FIRE) { if (S.fire.finns) return 0; startFire(f); return 1; }
+	if (typ == INC_LEAK) return startLeakAt(f);
+	return 0;
+}
+/* en besökare kommer till våningen (visitor i input.js; act('visitor', f, x)) */
+long act_besokare(int f)
+{
+	Person *p;
+	if (S.fire.finns || f < 0 || f >= V_FLOORS) return -1;
+	p = spawnVisitor(f, 60 + 60 > K_WAIT_X1 - 20 ? K_WAIT_X1 - 20 : 60 + 60, SAKNAS, 0);   /* (BX0 + 60, inom BX0 + 40 … WAIT_X1 - 20) */
+	if (!p) { fx(120, K_FLOOR_Y(f) - 4 - 70, "ST\200NGT!", 0xff5d52, 1.2, 0); return -1; }
+	fx(120, K_FLOOR_Y(f) - 4 - 70, "+1!", 0x7cf06b, 1.2, 0);
+	return p->id;
+}
+/* knappen i Framkalla är grå (trig.off i incui.js) */
+int trig_av(int typ)
+{
+	Hiss *P = 0;
+	int k;
+	switch (typ)
+	{
+	case INC_FIRE: return S.fire.finns;
+	case INC_PANO:
+		for (k = 0; k < HISSAR; k++) if (S.elevators[k].facade) P = &S.elevators[k];
+		return !P || S.pano.finns || P->panoNext || !panoCandidate(P);
+	case INC_HEIST: return S.heist.finns || heist_vantar();
+	case INC_GONDOLA: return S.gondola.finns || !gondolaCandidate();
+	case INC_DOG: return S.dog.finns || !dogPossible();
+	case INC_LEAK: return S.leak.finns || !leakPossible();
+	case INC_CRASH: return !crashPossible();
+	case INC_TUNNEL: return !tunnelPossible();
+	case INC_PANIC: return !panicPossible();
+	case INC_PARTY: return !partyPossible();
+	case INC_RULLTRAPPA: return !rulltrappaPossible();
+	case TRIG_BUSS: return S.fire.finns || S.tour.finns;
+	case TRIG_VISNING: return visning_fas() >= 0;
+	}
+	return 0;
+}
 /* Framkalla: incidenten bryter ut direkt (som act('trigger', typ) utan mål) – 0 om den inte går nu */
 int act_framkalla(int typ)
 {
@@ -172,7 +248,7 @@ int act_framkalla(int typ)
 	case INC_HEAT: return triggerHeat(0);
 	case INC_CABLE: return triggerCable(0);
 	case INC_PANO: return triggerPano();
-	case INC_HEIST: return startHeist(0);
+	case INC_HEIST: return orderHeist();
 	case INC_GONDOLA: return triggerGondola();
 	case INC_DOG: return startDog();
 	case INC_LEAK: return startLeak();
@@ -189,7 +265,7 @@ int act_framkalla(int typ)
 	case TRIG_KYLA: return setWeather(1);
 	case TRIG_VARME: return setWeather(0);
 	case TRIG_KAOS: return startChaos();
-	case TRIG_BUSS: return spawnBus() > 0;
+	case TRIG_BUSS: return act_buss();
 	case TRIG_VISNING: return orderVisning(0);
 	}
 	return 0;

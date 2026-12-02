@@ -124,7 +124,7 @@ extern const char *const sak_namn[4];
 
 typedef struct {
 	double x; int k; int face; double lift; int win, post, mal, roll, sak;
-	char staff, front, jump, brk, bed, tour; int apt;
+	char staff, front, jump, brk, bed, tour; int apt; const char *desc;
 } Plats;
 typedef struct { int n; const Plats *p; } Platslista;
 extern const Platslista platser[V_FLOORS];

@@ -71,15 +71,29 @@ static void lockCars(void)
 
 static Person *callLeak(void) { return callJanitor(DUTY_LEAK, V_DOCK, K_BOILER_STAND, 0); }
 
-int startLeak(void)
+/* kan ett rör spricka på våningen f? (SOURCES i leak.js) */
+int leak_kalla(int f)
 {
-	int src[V_FLOORS * 2], ok[V_FLOORS * 2], n, no = 0, i;
+	int src[V_FLOORS * 2], n = sources(src), i;
+	for (i = 0; i < n; i++) if (src[i] == f) return 1;
+	return 0;
+}
+int startLeak(void) { return startLeakAt(-1); }
+/* f = våningen (-1 = slumpad bland källorna utanför brandzonen) */
+int startLeakAt(int f)
+{
+	int src[V_FLOORS * 2], ok[V_FLOORS * 2], n, no = 0, i, vald;
 	if (!leakPossible()) return 0;
 	n = sources(src);
-	for (i = 0; i < n; i++) if (!inFireZone(src[i])) ok[no++] = src[i];
-	if (!no) return 0;
+	if (f >= 0 && leak_kalla(f) && !inFireZone(f)) vald = f;
+	else
+	{
+		for (i = 0; i < n; i++) if (!inFireZone(src[i])) ok[no++] = src[i];
+		if (!no) return 0;
+		vald = ok[s_pick(LK_, no)];
+	}
 	memset(&S.leak, 0, sizeof(S.leak));
-	S.leak.finns = 1; S.leak.t0 = S.t; S.leak.src = ok[s_pick(LK_, no)]; S.leak.wet[0] = S.leak.src; S.leak.nwet = 1;
+	S.leak.finns = 1; S.leak.t0 = S.t; S.leak.src = vald; S.leak.wet[0] = S.leak.src; S.leak.nwet = 1;
 	S.leak.nextAt = S.t + SPREAD_S; S.leak.mode = LK_INGEN; S.leak.ph = LK_LEAK; S.leak.jan = -1;
 	S.leak.jan = callLeak()->id;
 	for (i = 0; i < S.npeople; i++)
@@ -88,6 +102,7 @@ int startLeak(void)
 		if (p->floor == S.leak.src && p->state == P_OFFICE && !p->role) pev(p, "Ett r\232r har spruckit \320 det forsar ur taket!");
 	}
 	logg(LOGG_ALERT, -1, -1, "Ett vattenr\232r har spruckit p\214 {0}{1} \320 vattnet rinner ned\214t", vaning_et(S.leak.src), "");
+	fx(380, 0, "PLASK!", 0x3f7cff, 1.6, 0);
 	incidentStarted();
 	noteCars();
 	return 1;
@@ -175,7 +190,7 @@ void leakTick(double dt)
 	{
 		Person *p = S.people[i];
 		if (p->dead || p->dog || !wetHas(p->floor) || (p->state != P_TOQUEUE && p->state != P_EXITING) || S.leak.shut) continue;
-		if (s_rng(LK_) < SLIP_K * dt) { S.leak.slips++; S.stats.stumbles++; if (p->mood < 1) p->mood = 1; pev(p, "Halkar p\214 det bl\232ta golvet \320 OJ!"); }
+		if (s_rng(LK_) < SLIP_K * dt) { S.leak.slips++; S.stats.stumbles++; if (p->mood < 1) p->mood = 1; pev(p, "Halkar p\214 det bl\232ta golvet \320 OJ!"); fx(p->x, 0, "OJ!", 0xffe14d, 1.1, 0); }
 	}
 }
 void leakReset(void) { int k; S.leak.finns = 0; for (k = 0; k < HISSAR; k++) S.elevators[k].wetLock = 0; }

@@ -105,6 +105,7 @@ static void run(int i)
 }
 
 int chaosReady(void) { return chaosDay != S.day && !C.finns; }
+int chaosOn(void) { return C.finns; }   /* kedjan pågår (knappen i panelen) */
 int startChaos(void)
 {
 	if (!chaosReady()) return 0;

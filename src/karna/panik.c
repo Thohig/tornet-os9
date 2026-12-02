@@ -146,6 +146,7 @@ void panicTick(double dt)
 			}
 			if (nf) S.panic.pressed[S.panic.npressed++] = fr[s_pick(PN_, nf)];
 			shout(who, 5);
+			fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 34, "RIIING!", 0xff5d52, 1.2, 0);
 			if (S.panic.alarms % 3 == 1) logg(LOGG_ALERT, e->id, who->id, "Larmet i {0} ringer igen ({1}:e g\214ngen) \320 {2} trycker p\214 alla knappar", e->name, taltext(S.panic.alarms), pnamn(who));
 		}
 		if (S.panic.mode == PN_TALK && S.panic.level <= 0.15 && S.panic.level + CALM * dt > 0.15) { shout(who, 3); pev(who, "R\232sten i n\232dtelefonen hj\212lper \320 andas lugnt"); }

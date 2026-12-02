@@ -393,6 +393,7 @@ typedef struct { double at; int goal; char done; } Vipbesok;
 static Vipbesok vip[3];   /* (det tredje: spelarens oanmälda besök, vipNow) */
 static int nvip;
 static struct { int finns, state; double y; int besok; } heli;
+int heli_syns(void) { return heli.finns; }   /* (tidslinjen i panelen) */
 enum { HELI_LAND, HELI_PARKED, HELI_LEAVE };
 
 static const char *const VIP_NAMES[5] = { "VD Gunilla", "Ministern", "Rockstj\212rnan Ziggy", "Arvtagaren", "Astronauten" };

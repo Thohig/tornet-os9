@@ -73,7 +73,7 @@ const Plats *chaseSpot(Person *p)
 	return folk_egen(p, x, PLATS_STAND, 1, SYNS_HALL);
 }
 double dogTimer(void) { return s_rand(HU_, 4, 8) * (1 + (S.dog.finns ? S.dog.stops : 0) * 0.15); }
-void dogArrived(Person *p) { (void)p; if (S.dog.finns) S.dog.stops++; }
+void dogArrived(Person *p) { if (S.dog.finns) { S.dog.stops++; fx(p->x, 0, "VOFF!", 0xffffff, 1.2, 0); } }
 
 int startDog(void)
 {
@@ -126,6 +126,7 @@ int startDog(void)
 	S.dog.f = f; S.dog.kennel = !owner; S.dog.outTrip = -1; S.dog.namn = namn; S.dog.floors = 1UL << f;
 	dogNext(dog, &first);
 	setTrip(dog, first.ok ? first.f : V_LOBBY, 0, 0);
+	fx(dog->x, 0, "VOFF!", 0xffffff, 1.4, 0);
 	if (owner) logg(LOGG_ALERT, -1, dog->id, "{0} sliter sig ur kopplet hos {1} p\214 {2} \320 hunden \212r l\232s i huset!", dog->name, pnamn(owner), vaning_et(f));
 	else logg(LOGG_ALERT, -1, dog->id, "Pudeln {0} smiter ut ur kenneln p\214 Vovve Spa ({1}) \320 hunden \212r l\232s i huset!", dog->name, vaning_et(f));
 	incidentStarted();

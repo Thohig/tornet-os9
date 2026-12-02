@@ -422,7 +422,7 @@ static void moverNext(Person *p, Nasta *n)
 			Lass *it = &M.items[p->item];
 			it->st = ST_DOCK; M.done++; M.viaV++; S.stats.moveLoads++; p->item = SAKNAS;
 			filtar(p);
-			if (it->size <= 1 && s_rng(HA_) < 0.06) M.broken++;
+			if (it->size <= 1 && s_rng(HA_) < 0.06) { M.broken++; fx(K_DOOR_X + 40, K_FLOOR_Y(V_DOCK) - 40, "KRASCH!", 0xff5d52, 1.6, 14); }
 		}
 		if (!leftInFlat()) { satt(n, p->exitFloor, -1); return; }
 		satt(n, M.floor, -1);
@@ -445,7 +445,7 @@ int moveBoard(Hiss *e, Person *p)
 	Lass *it;
 	if (!M.finns || !p->mover || p->item == SAKNAS || !e->freight) return 0;
 	it = &M.items[p->item];
-	if (big(it) && !M.blankets && s_rng(HA_) < 0.35) { M.scratches++; e->wear += 0.03; }
+	if (big(it) && !M.blankets && s_rng(HA_) < 0.35) { M.scratches++; e->wear += 0.03; fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 10, "SKRRT!", 0xffd23f, 1.2, 0); }
 	if (!it->lang || it->pivoted || s_rng(HA_) >= 0.45) return 0;
 	it->pivoted = 1; M.pivots++;
 	if (p->floor == M.floor && s_rng(HA_) < 0.3)
@@ -461,6 +461,7 @@ int moveBoard(Hiss *e, Person *p)
 			p->car = 0; p->state = P_OFFICE; p->goal = M.floor; p->dest = M.floor; p->item = SAKNAS; filtar(p);
 			it->st = ST_HATCH;
 			p->timer = moverTimer(p);
+			fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "FAST!", 0xff5d52, 1.8, 14);
 			return 1;
 		}
 		{
@@ -468,12 +469,14 @@ int moveBoard(Hiss *e, Person *p)
 			if (x > e->dwellNeed) e->dwellNeed = x;
 		}
 		if (!M.blankets) { M.scratches++; e->wear += 0.04; }
+		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "TRYCK!", 0xff5d52, 2, 14);
 		return 0;
 	}
 	{
 		double x = e->dwell + s_rand(HA_, 4, 7);
 		if (x > e->dwellNeed) e->dwellNeed = x;
 	}
+	fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "PIVOT!", 0xff8c42, 1.8, 14);
 	return 0;
 }
 
@@ -497,6 +500,8 @@ enum { AM_CALLED, AM_ONWAY, AM_TRANSPORT, AM_DONE };
 static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; char pname[24]; } A;
 /* ambulanspersonalen är i huset (skylten och blåljuset i entrén) */
 int ambulans_syns(void) { return A.finns && A.state != AM_DONE && A.state != AM_CALLED; }
+/* ambulansen är larmad (finns), när, vart och till vem (tidslinjen i panelen) */
+int ambulans_larm(double *t0, int *f, const char **namn) { if (!A.finns) return 0; *t0 = A.t0; *f = A.floor; *namn = A.pname; return 1; }
 static double medicAt;
 static int harMedicAt;
 

@@ -59,6 +59,7 @@ int triggerGondola(void)
 		Person *h = cleanerPerson();
 		if (h) pev(h, "Vinschen k\212rvar \320 gondolen sitter fast mitt p\214 fasaden!");
 		logg(LOGG_ALERT, -1, -1, "Gondolens vinsch k\212rvar \320 {0} sitter fast utanf\232r v\214ning {1}", h ? h->name : "f\232nsterputsaren", vaning_et(S.gondola.f));
+		fx(K_INNER_X1 + 60, y - 40, "KNARRK!", 0xff9f1c, 1.6, 0);
 	}
 	incidentStarted();
 	return 1;

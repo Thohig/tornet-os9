@@ -179,7 +179,11 @@ void buttonWaitTick(Person *p, double dt)
 	}
 	i = hitta(p->bank, p->floor, p->dir);
 	p->assigned = i >= 0 ? anrop[i].car : SAKNAS;
-	if (p->waited > 25 && s_rng(KN_) < mistakeRate(0.06) * dt) pev(p, "Trycker p\214 {0} igen\311 och igen\311 (det hj\212lper inte)", pil(p->dir));
+	if (p->waited > 25 && s_rng(KN_) < mistakeRate(0.06) * dt)
+	{
+		pev(p, "Trycker p\214 {0} igen\311 och igen\311 (det hj\212lper inte)", pil(p->dir));
+		fx(p->x, K_FLOOR_Y(p->floor) - 70, "TRYCK!", 0xffe14d, 0.9, 14);
+	}
 }
 
 /* antinuisance: fler våningsknappar än rimligt för så få passagerare – alla rensas och trycks igen */
@@ -202,6 +206,7 @@ void carButtonMistakes(Person *p, Hiss *e)
 		for (f = 0; f < V_FLOORS; f++) if (AHEAD(f)) carCallsAdd(e, f);
 		S.stats.kidPresses++;
 		pev(p, "Trycker p\214 ALLA knappar! Hihi!");
+		fx(shaftCX(e->id), K_FLOOR_Y(e->pos) - K_CAR_H - 24, "PIP PIP PIP!", 0xffe14d, 1.4, 16);
 		for (i = 0; i < e->npass; i++) { Person *q = e->passengers[i]; if (q != p && !q->child && q->mood < 1) q->mood = 1; }
 	}
 	else if (s_rng(KN_) < mistakeRate(0.04))

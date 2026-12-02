@@ -254,6 +254,7 @@ static const char *lastNamn(Person *p)
 	}
 	return 0;
 }
+const char *last_text(Person *p) { return lastNamn(p); }
 static const char *pil(int d) { return d > 0 ? "upp\214t" : d < 0 ? "ned\214t" : ""; }
 
 static void unload(Hiss *e, int f)
@@ -387,6 +388,7 @@ static void closePress(Hiss *e)
 	e->closeTrip = e->trips;
 	if (HISS_RNG() > 0.35) return;
 	S.stats.closePresses++;
+	fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 22, "ST\200NG! ST\200NG!", 0xffe14d, 1, 14);
 	if (buttonsMode())
 	{
 		e->dwellNeed = e->dwell + 0.1 > e->dwellNeed - 0.6 ? e->dwell + 0.1 : e->dwellNeed - 0.6;
@@ -439,7 +441,7 @@ static void updateDoors(Hiss *e, double dt)
 		}
 		e->door -= dt / (K_DOOR_T * slow);
 		if (e->door < 0) e->door = 0;
-		if (e->fightAt > 0 && !e->fought && e->door <= e->fightAt) { e->fought = 1; e->bounce = 0.3; S.stats.doorFights++; }
+		if (e->fightAt > 0 && !e->fought && e->door <= e->fightAt) { e->fought = 1; e->bounce = 0.3; S.stats.doorFights++; fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 26, "FSSSS!", 0xbfeaff, 1.2, 14); }
 		if (e->door <= 0) { e->state = H_IDLE; e->doorPhase = D_INGEN; e->idleTime = 0; }
 	}
 }
@@ -488,6 +490,7 @@ void kickOff(Hiss *e, Person *p)
 		const char *what = ln ? T_in(Tx(" (med {0})", ln)) : "";
 		pev(p, "PIIIP! Hiss {0} \212r \232verlastad ({1}/{2} kg) \320 jag f\214r kliva av{3} och v\212nta p\214 n\212sta", e->name, kg, taltext(jsround(e->ratedKg)), what);
 		logg(LOGG_ALERT, e->id, p->id, "{0} \232verlastad {1}/{2} kg \320 {3}{4} kliver av", e->name, kg, taltext(jsround(e->ratedKg)), pnamn(p), what);
+		fx(shaftCX(e->id), K_FLOOR_Y(e->floor) - K_CAR_H - 30, "BZZT!", 0xff5d52, 1.4, 0);
 	}
 	rebuildPicks();
 }
