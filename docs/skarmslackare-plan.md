@@ -115,14 +115,18 @@ efter att ha dragits till Systemmappen.
 - **Klart när:** någon har sett med egna ögon att skärmen mörknar, i UTM-fönstret och på G4:an.
   `screenshot -` kan inte visa det, eftersom den läser bildminnet före gammatabellen.
 
-**Läge 2026-12-02: steg 4 är byggt och provat i UTM** (`DSpContext_FadeGamma(NULL, …)` i vakten, DrawSprocketLib).
-Med väntetiden 20 s och 70 % mörker:
+**Läge 2026-12-02: steg 4 är byggt, men dimningen syns inte i UTM** (`DSpContext_FadeGamma(NULL, …)` i vakten,
+DrawSprocketLib). Med väntetiden 20 s och 70 % mörker:
 
-- *Före Tornet*: skärmen tonades ner, var mörk i 10 s och tonades upp, och sedan startade Tornet vila. Användaren
-  såg det i UTM-fönstret ("den mörknade och sedan kom Tornet"). Loggen: `dimmar till 30 % (före Tornet)` och tolv
-  sekunder senare `startar Tornet vila (efter dimningen)`.
-- *I stället för Tornet*: skärmen tonades ner och stannade mörk tills musen flyttades efter 25 s
-  (`dimningen slutade efter 25 s`). Ingen Tornet startade.
+- Vakten gjorde rätt enligt loggen: `DrawSprocket: 0`, `dimmar till 30 %` efter 20 s, och med *Före Tornet* startade
+  Tornet vila tolv sekunder senare. Med *I stället för Tornet* startade ingen Tornet.
+- Men skärmen mörknade inte. I det andra provet tittade användaren hela minuten och såg ingen skillnad. I det första
+  provet tolkades ett mörkt ögonblick som dimningen, men det var troligen Tornet vila, som målar skärmen svart när
+  den startar.
+- Troligen ignorerar UTM:s skärmdrivrutin gammatabellen. DrawSprocket svarar `noErr`, men inget händer.
+  Utredningens prov med `cscGetGamma` direkt mot drivrutinen fick UTM att hänga sig, vilket pekar åt samma håll.
+  **Dimningen måste provas på G4:an** (steg 6), efter användarens ja. Fungerar den inte där heller får dimningen
+  göras på ett annat sätt, till exempel med ett svart halvgenomskinligt fönster, eller tas bort.
 
 Ett `appe` går inte att öppna från Finder ("place the file in the Extensions folder and then restart"), och
 testbänkens `open` vägrar också. Det startar bara vid uppstart. Därför provades vakten här som en kopia med typen
