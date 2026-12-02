@@ -1,6 +1,6 @@
 # Ett eget skärmsläckarsystem för Mac OS 9
 
-Utredning 2026-12-02. Den fortsätter `docs/skarmslackare.md` (på grenen `claude/sad-hypatia-f85dbe`), där After Dark
+Utredning 2026-12-02. Den fortsätter `docs/skarmslackare.md`, där After Dark
 valdes bort. Där provades också MacDim i UTM. Det startade inget, och användaren valde bort det. Det som finns och
 fungerar i UTM är **Tornet vila** (`src/mac/vila.c`) och **Tornet vakt** (`src/mac/vakt.c`). Frågan här är om ett
 eget system med moduler i MacDims anda lönar sig, och i så fall hur det ska byggas.

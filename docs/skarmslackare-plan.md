@@ -2,8 +2,8 @@
 
 Plan 2026-12-02 för förslag 3: en skärmsläckare i MacDims anda, men byggd av program i stället för en kontrollpanel
 med INIT. Bakgrunden står i `docs/skarmslackare.md` (vägarna, MacDim, Tornet vila och Tornet vakt) och i
-`docs/egen-skarmslackare.md` på grenen `claude/nice-raman-7674af` (formerna, modulformatet, funktionerna och proven
-i UTM). Den grenen behöver slås ihop hit innan arbetet börjar, eller läsas där.
+`docs/egen-skarmslackare.md` (formerna, modulformatet, funktionerna och proven i UTM, med provprogrammen i
+`prov/skarmslackare/`).
 
 ## Målet
 
