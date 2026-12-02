@@ -601,7 +601,7 @@ static void deckSign(int f)
 static void terminal(int f)
 {
 	long bot = Y(FLOOR_Y(f) - 4), x = X(DOOR_X) + 30, y = bot - 18;
-	int k, i, betjanas = 0;
+	int k, i, betjanas = 0, pa = S.power || (S.outage.finns && S.outage.gen);   /* reservkraften driver skärmen */
 	Person *best = 0;
 	for (k = 0; k < HISSAR; k++) if ((S.elevators[k].serves >> f) & 1) betjanas = 1;
 	if (buttonsMode() || !betjanas || y > yta->h || bot < 0) return;   /* (KNAPPAR: inga destinationsterminaler) */
@@ -609,8 +609,9 @@ static void terminal(int f)
 	R(x + 1, bot - 4, 9, 1, INK); R(x + 2, bot - 5, 7, 1, 0x6b7280);
 	R(x + 4, y + 8, 3, bot - 5 - (y + 8), INK); R(x + 5, y + 8, 1, bot - 5 - (y + 8), 0x9aa3ad);
 	box(x, y, 11, 9, PAL_panel); R(x + 1, y + 1, 9, 1, 0xffffff);
-	R(x + 1, y + 2, 9, 6, S.power ? 0x0b1a10 : 0x15171c);
-	if (!S.power) return;
+	R(x + 1, y + 2, 9, 6, pa ? 0x0b1a10 : 0x15171c);
+	if (!pa) return;
+	if (S.fire.finns && S.fire.mode != FM_NONE) { if (sin(anim * 8) > 0) rtext(x + 5, y + 2, "!", 0xff2d55, MITTEN, -1); return; }   /* brandläget: inga tilldelningar */
 	for (i = 0; i < S.npeople; i++)
 	{
 		Person *p = S.people[i];
