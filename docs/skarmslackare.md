@@ -143,14 +143,23 @@ Flame, Henon, LangtonAnts, Molecules, PixelGallery, ShadeCluster och Tunnelvisio
 
 Utvecklarpaketet finns inte i Info-Mac-arkivet (`app/ss`, `dev`, `dev/src` och `dev/lib` är genomsökta). Där finns
 däremot **iDim 1.0** (Vincent Jalby, 2000, freeware, `app/ss/idim-10.hqx`, 600 kB), "an application which can be
-used as a ScreenSaver Module, with MacDim or such utilities". Den är gjord av någon utanför Ibrium och skulle visa
-om en utomstående modul har `'MDim'`-resurserna. Den är inte hämtad.
+used as a ScreenSaver Module, with MacDim or such utilities". Den är hämtad och uppackad (2026-12-02):
+
+- iDim är ett vanligt PowerPC-program (typ `APPL`, skapare `iDim`) byggt med REALbasic 2. Resurserna är `ALRT`,
+  `BNDL`, `DITL`, `FREF`, `ICN#`, `LDEF`, `PICT`, `PLPC`, `SIZE`, `STR#`, `cfrg`, `crsr`, `iDim`, ikonerna,
+  `scpt` och `vers`, men **ingen `'MDim'`-resurs**.
+- Enligt dess Read-Me visar den bilder på svart skärm, söver datorn efter en timme och är "tested on an iMac DV with
+  MacOS 9". Om hur den startas: "iDim requires a screensaver (like MacDim) to launch it!" och "It should be launched
+  by a ScreenSaver (like MacDim) which can use application modules." Inställningarna öppnas om programmet startas
+  med kommandotangenten nedtryckt.
+
+Ett vanligt program utan `'MDim'`-resurser har alltså fungerat som modul i MacDim, enligt den som gjorde det.
+Resurserna behövs bara för MacDims extra funktioner (flaggorna ovan).
 
 Det betyder att **MacDim kan ersätta vakten** i väg A: Tornet vila läggs in i MacDims programlista, och MacDim
 startar den efter vald tid och avslutar den med `aevt`/`quit` när någon rör musen. Tornet hanterar redan den
 händelsen (`ae_avsluta` i `main.c`) och avslutar sig dessutom själv vid mus eller tangent. För att räknas som en
-riktig MacDim-modul behövs troligen också `'MDim'`-resurserna. **Obekräftat:** att MacDim startar Tornet vila
-som vilket program som helst utan dem. Det går att prova i UTM.
+riktig MacDim-modul räcker ett vanligt program, som iDim visar (nedan). Det är inte provat med Tornet i UTM än.
 
 ### Andra skärmsläckare för OS 9
 
