@@ -441,26 +441,64 @@ static void gardagen(void)
 	block_slut(y0);
 }
 
-/* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning – stängs med knappen */
-#define NOTIS_VISAS 240.0
-static void notiserna(void)
+/* informationsrutorna (notice i state.js): det som tog slut, med en sammanfattning – stängs med knappen. Som i
+ * hud.js ligger de kvar NOTICE_S (dygnets början NOTICE_DAY_S) och är utfällda de första INFO_OPEN_S sekunderna,
+ * sedan bara rubriken (direkt om en incident pågår) – ett klick på rubriken fäller ut den igen. */
+#define NOTIS_VISAS 90.0
+#define NOTIS_VISAS_DAG 240.0
+#define NOTIS_OPPEN 12.0
+static long oppnade[NOTIS_MAX];
+static int noppnade;
+void panel_notis_oppna(long id)
 {
 	int i;
-	for (i = 0; i < 2 && y < ph - 80; i++)
+	for (i = 0; i < noppnade; i++) if (oppnade[i] == id) { oppnade[i] = oppnade[--noppnade]; return; }   /* (igen = fäll ihop) */
+	if (noppnade == NOTIS_MAX) { memmove(oppnade, oppnade + 1, sizeof(oppnade[0]) * (NOTIS_MAX - 1)); noppnade--; }
+	oppnade[noppnade++] = id;
+}
+static int oppnad(long id)
+{
+	int i;
+	for (i = 0; i < noppnade; i++) if (oppnade[i] == id) return 1;
+	return 0;
+}
+static void notiserna(int incident)
+{
+	int i;
+	for (i = 0; i < NOTIS_MAX && y < ph - 40; i++)
 	{
 		const Notis *n = notis_rad(i);
 		short y0 = y;
 		const char *s;
 		short w;
-		Knapp *k;
-		if (!n || S.t - n->t0 > NOTIS_VISAS) break;
+		if (!n) break;
+		if (S.t - n->t0 > (n->kind == NOTIS_DAG ? NOTIS_VISAS_DAG : NOTIS_VISAS)) continue;
+		if (!oppnad(n->id) && (incident || S.t - n->t0 >= NOTIS_OPPEN))
+		{
+			/* ihopfälld: rubriken är en knapp som fäller ut den */
+			char rad[200];
+			snprintf(rad, sizeof(rad), "\xC8 %s", T_str(&n->title));
+			titel(rad, 0x008080);
+			if (nknappar < PANEL_KNAPPAR)
+			{
+				Knapp *k = &knappar[nknappar++];
+				SetRect(&k->r, KANT, y0, PANEL_B - KANT, y);
+				k->handling = PK_NOTIS; k->arg = (int)-n->id; k->g = 0; k->nyckel[0] = 0;
+			}
+			block_slut(y0);
+			continue;
+		}
 		titel(T_str(&n->title), 0x008080);
 		ruta(KANT, y, PANEL_B - KANT, y + 2, 0xc0c0c0);
 		stycke(KANT + 4, PANEL_B - 2 * KANT - 8, T_str(&n->text), 0x000000);
 		s = oversatt("St\212ng");
 		w = bredd(s, (int)strlen(s)) + 10;
-		k = knapp(KANT + 4, w, s, PK_NOTIS, (int)n->id, 0);
-		(void)k;
+		knapp(KANT + 4, w, s, PK_NOTIS, (int)n->id, 0);
+		if (n->car >= 0 || n->floor >= 0)
+		{
+			const char *v = oversatt(n->car >= 0 ? "Visa hissen" : "Visa v\214ningen");
+			knapp(KANT + 8 + w, bredd(v, (int)strlen(v)) + 10, v, n->car >= 0 ? PK_VISA_HISS : PK_VISA_VANING, n->car >= 0 ? n->car : n->floor, 0);
+		}
 		y += 17;
 		block_slut(y0);
 	}
@@ -524,8 +562,12 @@ void panel_rita(WindowPtr win, const PanelLage *L)
 	for (i = 0; i < n && y < ph - 40; i++) kortet(&kort[i]);
 	foljer(L);
 	gardagen();
-	notiserna();
-	if (!n) { framkalla(); installningar(); }
+	notiserna(n > 0);   /* (en incident pågår: rutorna är ihopfällda) */
+	{
+		int beslut = 0;
+		for (i = 0; i < n; i++) if (kort[i].larm || kort[i].nknapp) beslut = 1;   /* (informationsrutorna döljer inte Framkalla) */
+		if (!beslut) { framkalla(); installningar(); }
+	}
 	if (y < ph - 30) radion();
 	SetGWorld(gammal, gd);
 	SetPort(win);

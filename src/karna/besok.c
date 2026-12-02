@@ -461,6 +461,8 @@ int movingResNext(Person *p, Nasta *n)
 /* ---------- ambulansen ---------- */
 enum { AM_CALLED, AM_ONWAY, AM_TRANSPORT, AM_DONE };
 static struct { int finns; long pid; int floor; double t0, crewAt; int state, taken; double t1; int car, held; double spotX; char pname[24]; } A;
+/* ambulanspersonalen är i huset (skylten och blåljuset i entrén) */
+int ambulans_syns(void) { return A.finns && A.state != AM_DONE && A.state != AM_CALLED; }
 static double medicAt;
 static int harMedicAt;
 
@@ -510,7 +512,7 @@ static int startMedical(void)
 	strncpy(A.pname, p->name, sizeof(A.pname) - 1); A.pname[sizeof(A.pname) - 1] = 0;
 	S.stats.medical++;
 	pev(p, p->floor == aerobic ? "Svimmar mitt i passet! N\214gon ringer 112" : "M\214r d\214ligt och svimmar \320 n\214gon ringer 112");
-	logg(LOGG_ALERT, -1, p->id, "{0} har svimmat p\214 {1} ({2}) \320 ambulans larmad", pnamn(p), vaningsdata[p->floor].namn, vaning_et(p->floor));
+	logg(LOGG_ALERT, -1, p->id, "{0} har svimmat p\214 {1} ({2}) \320 ambulans larmad", pnamn(p), vaningsdata[p->floor].kort, vaning_et(p->floor));
 	return 1;
 }
 
@@ -744,4 +746,86 @@ const char *flytt_lass(int st, int nr)
 	if (!M.finns) return 0;
 	for (i = 0; i < M.nitems; i++) if (M.items[i].st == st && n++ == nr) return bohag[M.items[i].key].sprite;
 	return 0;
+}
+
+/* ---------- informationsrutorna i panelen (hud.js): flyttdagen och ambulansen. Bara texter – ändrar inget. ---------- */
+/* flyttdagen: rutan syns en stund innan flytten börjar och under den; 0 = ingen ruta just nu */
+int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss)
+{
+	Hiss *V = freightCar();
+	const char *route = M.smart ? "Styrningen planerar: de stora m\232blerna g\214r utanp\214 n\212r det \212r k\232 till varuhissen, kartongerna v\212ntar in n\212r buden st\214r d\212r."
+		: "Styrningen k\232r XL-m\232blerna med hissbalken och resten i varuhissen.";
+	int i;
+	*nrad = 0; *vaning = M.floor; *hiss = V && M.state != MV_PLANNED ? V->id : -1;
+	if (!M.finns || !((M.state == MV_PLANNED && hour() >= M.at - 1.5 && !S.fire.finns) || M.state == MV_ON || (M.state == MV_DONE && S.t - M.t1 < 20))) return 0;
+	*rubrik = Tx("Flyttdag p\214 {0}", vaning_et(M.floor));
+	if (M.state == MV_PLANNED)
+	{
+		char xl[128];
+		int n = 0;
+		xl[0] = 0;
+		for (i = 0; i < M.nitems; i++)
+		{
+			char namn[48], *q;
+			if (M.items[i].size != 3) continue;
+			strncpy(namn, oversatt(bohag[M.items[i].key].namn), sizeof(namn) - 1); namn[sizeof(namn) - 1] = 0;
+			if ((q = strstr(namn, "(!)")) != 0) memmove(q, q + 3, strlen(q + 3) + 1);
+			if (strlen(xl) + strlen(namn) + 6 >= sizeof(xl)) break;
+			if (n++) strcat(xl, oversatt(" och "));
+			strcat(xl, namn);
+		}
+		rad[(*nrad)++] = Tx("{0} flyttar fr\214n {1} i dag \320 Flyttfirman Lyft & B\212r kommer {2}. Bohaget: {3} lass{4}.", moveWho(), vaning_et(M.floor),
+			M.smart ? "efter lunch, n\212r f\232rmiddagens leveranser \212r klara" : "p\214 f\232rmiddagen, mitt i leveranserna", taltext(M.loads),
+			n ? T_in(Tx(", bland annat {0}", xl)) : "");
+		rad[(*nrad)++] = Tx(route);
+		if (M.dockWait > 0) rad[(*nrad)++] = Tx("Flyttbilen v\212ntar p\214 gatan \320 leveransbilen st\214r vid lastkajen.");
+	}
+	else if (M.state == MV_ON)
+	{
+		int out = 0, flat = 0;
+		for (i = 0; i < M.nitems; i++)
+		{
+			int st = M.items[i].st;
+			if (st == ST_DOCK || st == ST_TRUCK) out++;
+			if (st == ST_HOME || st == ST_PACKING) flat++;
+		}
+		rad[(*nrad)++] = Tx("{0} flyttar fr\214n {1} med Flyttfirman Lyft & B\212r. Bohaget: {2} lass \320 {3} kvar i l\212genheten, {4} nere vid flyttbilen, {5} inlastade.",
+			moveWho(), vaning_et(M.floor), taltext(M.loads), taltext(flat), taltext(out), taltext(M.truck));
+		if (S.t < M.crewAt) rad[(*nrad)++] = Tx("Flyttgubbarna kl\212r {0} med skyddsfiltar.", V ? V->name : "varuhissen");
+		rad[(*nrad)++] = Tx(route);
+		if (!S.power) rad[(*nrad)++] = Tx("Str\232mavbrott: flyttgubbarna v\212ntar ut det med m\232blerna vid hissen \320 den som har tomma h\212nder tar trapporna.");
+	}
+	else
+		rad[(*nrad)++] = Tx("Flytten \212r klar: {0} lass p\214 {1} s{2}, varuhissen var l\214st i {3} s. Den g\214r i vanlig trafik igen.", taltext(M.loads), taltext(jsround(M.t1 - M.t0)),
+			M.hoisted ? T_in(Tx(" ({0} med hissbalken och panoramahissen)", taltext(M.hoisted))) : "", taltext(jsround(M.indepSec)));
+	return 1;
+}
+/* ambulansen: medan den är på väg och i huset, och en stund efter att den kört; person = den som bär båren */
+int ambulans_ruta(Text *rad, int *nrad, int *vaning, long *person)
+{
+	int dark, stuck = 0, i;
+	Person *amb = 0;
+	*nrad = 0; *vaning = A.floor; *person = -1;
+	if (!A.finns || (A.state == AM_DONE && S.t - A.t1 >= 20)) return 0;
+	dark = !S.power && (A.state == AM_ONWAY || A.state == AM_TRANSPORT);
+	for (i = 0; i < S.npeople; i++)
+	{
+		Person *p = S.people[i];
+		if (!p->medic || p->dead) continue;
+		if (p->state == P_RIDE) stuck = 1;
+		if (!amb || ((p->cargo.kind == LAST_BAR || p->cargo.kind == LAST_BARP) && amb->cargo.kind != LAST_BAR && amb->cargo.kind != LAST_BARP)) amb = p;
+	}
+	if (amb) *person = amb->id;
+	if (A.state == AM_CALLED) rad[(*nrad)++] = Tx("{0} har svimmat p\214 {1} ({2}). Ambulansen \212r p\214 v\212g.", A.pname, vaningsdata[A.floor].kort, vaning_et(A.floor));
+	else if (A.state == AM_ONWAY && dark) rad[(*nrad)++] = Tx("Ambulanspersonalen \212r i huset med b\214r.");
+	else if (A.state == AM_ONWAY)
+		rad[(*nrad)++] = Tx("Ambulanspersonalen \212r i huset med b\214r. B\214ren f\214r bara plats i varuhissen, som g\214r med f\232rtur \320 VIP-l\212ge f\232r ambulansen.{0}",
+			A.car != SAKNAS ? T_in(Tx(" {0} v\212ntar p\214 dem p\214 {1}.", S.elevators[A.car].name, vaning_et(A.floor))) : "");
+	else if (A.state == AM_TRANSPORT) rad[(*nrad)++] = Tx("{0} b\212rs ut p\214 b\214ren till ambulansen.", A.pname);
+	else rad[(*nrad)++] = Tx("Ambulansen har k\232rt{0} \320 {1} s fr\214n larm till avf\212rd.", A.taken ? T_in(Tx(" med {0}", A.pname)) : "", taltext(jsround(A.t1 - A.t0)));
+	if (dark) rad[(*nrad)++] = Tx(stuck ? "Str\232mavbrott: personalen sitter fast i hissen \320 reservkraftens auto-r\212ddning tar den hissen f\232rst."
+		: "Str\232mavbrott: hissarna st\214r still, s\214 personalen b\212r b\214ren i trapporna.");
+	else if (A.state == AM_ONWAY || A.state == AM_TRANSPORT)
+		rad[(*nrad)++] = Tx(costBased() ? "Kostnadsstyrningen l\214ter dem i varuhissen som \212nd\214 ska \214t samma h\214ll \214ka klart." : "Alla andra i varuhissen f\214r kliva av vid n\212sta stopp.");
+	return 1;
 }

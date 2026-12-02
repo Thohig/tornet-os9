@@ -69,12 +69,12 @@ if (tempos[0][0] !== 'lang') throw new Error('TEMPO_LANG ska vara först');
 const tags = [...new Set(C.FL.flatMap(f => f.tags))];
 h.push('/* våningarnas taggar som bitar */', tags.map((t, i) => `#define TAG_${cid(t)} 0x${(1 << i).toString(16)}UL`).join('\n'), '');
 const tema = enumOf('våningens tema', 'TEMA', C.FL.map(f => f.theme));
-h.push('typedef struct { const char *etikett; const char *namn; int tema; unsigned long tags; double oppnar, stanger; char lit, open; int variant; } Vaningsdata;');
+h.push('typedef struct { const char *etikett; const char *namn; const char *kort; int tema; unsigned long tags; double oppnar, stanger; char lit, open; int variant; } Vaningsdata;');
 h.push('extern const Vaningsdata vaningsdata[V_FLOORS];', '');
 c.push('const Vaningsdata vaningsdata[V_FLOORS] = {');
 for (const f of C.FL) {
   const mask = f.tags.reduce((m, t) => m | (1 << tags.indexOf(t)), 0);
-  c.push(`\t{ ${cstr(f.label)}, ${cstr(f.name)}, ${tema(f.theme)}, 0x${mask.toString(16)}UL, ${f.hours ? num(f.hours[0]) : '-1.0'}, ${f.hours ? num(f.hours[1]) : '-1.0'}, ${bool(f.lit)}, ${bool(f.open)}, ${f.variant ?? -1} },`);
+  c.push(`\t{ ${cstr(f.label)}, ${cstr(f.name)}, ${cstr(f.short ?? f.name)}, ${tema(f.theme)}, 0x${mask.toString(16)}UL, ${f.hours ? num(f.hours[0]) : '-1.0'}, ${f.hours ? num(f.hours[1]) : '-1.0'}, ${bool(f.lit)}, ${bool(f.open)}, ${f.variant ?? -1} },`);
 }
 c.push('};', '');
 

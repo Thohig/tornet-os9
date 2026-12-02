@@ -324,6 +324,21 @@ static int carGeom(Hiss *e, Korg *G)
 }
 static long ybOf(Hiss *e, Korg *G, int k) { return Y(FLOOR_Y(e->pos + k + G->lv) - 4); }
 
+/* korgarnas skyltar bokar sin plats innan korgarna och folket ritas (reserveCarSigns): överkanten med namnet och
+ * vågen, dubbeldäckarnas däckskylt och skyltarna ovanför och mitt på korgen */
+static void boka_korgskyltar(void)
+{
+	int k, d;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		Korg G;
+		if (!carGeom(e, &G)) continue;
+		plats_boka(G.x, G.yt, CW, 9);
+		for (d = 0; d < G.top; d++) plats_boka(G.x + 2, ybOf(e, &G, d) - CHH + 1, text_w(d ? "\205VRE D\200CK" : "NEDRE D\200CK") + 2, 7);
+		rita_inc_boka_korg(e, G.x, CW, CHH, G.yt);
+	}
+}
 static void rita_linor(Hiss *e)
 {
 	Korg G;
@@ -743,11 +758,14 @@ void rita_liv(Rityta *y, double a, double dt, int follow, long folj_person)
 	rita_gatan_och_rampen(h, anim, dt);
 	rita_hallar(h, anim);
 	rita_rulltrappa(anim);
+	rita_dackskyltar();
 	rita_terrassen(h);
 	for (k = 0; k < HISSAR; k++) rita_linor(&S.elevators[k]);
 	rita_displayer();
+	boka_korgskyltar();
 	for (k = 0; k < HISSAR; k++) rita_korg(&S.elevators[k], follow);
 	rita_gatan(h, anim, dt);
+	rita_inc_boka_skyltar();
 	rita_hallfolk();
 	rita_inc_sent(h, dt);
 	rita_taket_och_skenan(h, anim, dt);

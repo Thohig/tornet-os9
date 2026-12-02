@@ -91,6 +91,7 @@ static void brandbil(long x, long gy)
 	R(x + w - 4, y + 1, 3, 2, on ? 0x1b2a6e : 0x3f7cff);
 	if (on && parked) RA(x + 1, y + 1, 8, 6, 0x3f7cff, 0.25);
 	rtext(x + 13 + (w - 13) / 2.0, y + 4, "BRANDK\201REN", 0xffffff, MITTEN, -1);
+	plats_boka(x + 13, y + 3, w - 13, 7);   /* (repliker och bubblor som ritas efter gatan lägger sig inte över skylten) */
 	for (k = 0; k < 3; k++) { long hx = k == 0 ? x + 4 : k == 1 ? x + 22 : x + w - 12; R(hx, y + h - 6, 7, 5, INK); R(hx + 2, y + h - 4, 3, 1, 0x7d786d); }
 }
 /* stegbilen: stegen rest mot brandvåningen och en vattenstråle in genom fasaden */
@@ -247,18 +248,24 @@ void rita_inc_linor(Hiss *e, long x, long cw, long st, long yt)
 }
 
 /* ---------- korgarna: hissfelen, linbrottet och skyltarna ---------- */
-static struct { long cx, yt, chh; char top, mid; } slot;
+/* korgens två skyltplatser (slot i pixcars.js); bok = platsen bokas i stället för att skylten ritas */
+static struct { long cx, yt, chh; char top, mid, bok; } slot;
+static void sPut(const char *s, long y, unsigned long fill, unsigned long color, int show)
+{
+	if (slot.bok) { long w = text_w(s) + 5; plats_boka(jr(slot.cx - w / 2.0), y, w, 9); }
+	else if (show) etikett(s, slot.cx, y, fill, color, MITTEN);
+}
 static void sTop(const char *s, unsigned long fill, unsigned long color, int show)
 {
 	if (slot.top) return;
 	slot.top = 1;
-	if (show) etikett(s, slot.cx, slot.yt - 11, fill, color, MITTEN);
+	sPut(s, slot.yt - 11, fill, color, show);
 }
 static void sMid(const char *s, unsigned long fill, unsigned long color, int show, int dy)
 {
 	if (slot.mid) return;
 	slot.mid = 1;
-	if (show) etikett(s, slot.cx, slot.yt + slot.chh / 2 - 4 + dy, fill, color, MITTEN);
+	sPut(s, slot.yt + slot.chh / 2 - 4 + dy, fill, color, show);
 }
 static int trappedInOutage(Hiss *e) { return !S.power && e->mode == M_NORMAL && e->npass > 0; }
 
@@ -329,6 +336,7 @@ static void cableRescue(Hiss *e, long x, long cw, long yt, long yb)
 	}
 }
 
+static void korgskyltar(Hiss *e, long x, long cw, long chh, long yt, int bok);
 /* efter korgen (drawCarPx): hissfelet, linbrottet, förvarningen och skyltarna */
 void rita_inc_korg(Hiss *e, long x, long cw, long chh, long yt, long yb)
 {
@@ -337,7 +345,12 @@ void rita_inc_korg(Hiss *e, long x, long cw, long chh, long yt, long yb)
 	if (e->mode == M_BROKEN && e->hasFault && !e->fault.cable) faultPx(e, x, cw, chh, yt, yb);
 	if (S.warn.finns && S.warn.type == INC_FAULT && S.warn.car == e->id && e->mode == M_NORMAL && sin(anim * 13) > 0.6)
 		for (n = 0; n < 2; n++) R(x - 1 + (n ? cw + 1 : 0), yt + jr(vrand(4, chh - 4)), 1, 1, 0xffd23f);
-	slot.cx = x + cw / 2; slot.yt = yt; slot.chh = chh; slot.top = slot.mid = 0;
+	korgskyltar(e, x, cw, chh, yt, 0);
+}
+/* korgens skyltar (carSigns): samma val när de bokar sin plats (bok = 1, före korgarna och folket) som när de ritas */
+static void korgskyltar(Hiss *e, long x, long cw, long chh, long yt, int bok)
+{
+	slot.cx = x + cw / 2; slot.yt = yt; slot.chh = chh; slot.top = slot.mid = 0; slot.bok = (char)bok;
 	if (trappedInOutage(e)) { sTop("HJ\200LP!", 0xffffff, 0xff2d55, 0); sMid("KNACK KNACK", 0xffffff, INK, 0, 0); }
 	if (e->overloadFlash > 0) sTop("\205VERLAST!", 0xff2d55, 0xffffff, sin(anim * 18) > -0.2);
 	else if (e->fullFlash > 0) sTop("FULLT!", 0xffffff, 0xff2d55, 1);
@@ -377,7 +390,9 @@ void rita_inc_korg(Hiss *e, long x, long cw, long chh, long yt, long yb)
 	if (e->mode == M_NORMAL && S.power && e->restartAt && S.t < e->restartAt) sTop("OMSTART", 0x7dff9a, INK, 1);
 	if (e->mode == M_NORMAL && !e->hold && e->heat >= 0.8 && e->state == H_MOVING) sTop("VARM", 0xff8c42, INK, 1);
 	if (crashRun(e)) sTop("N\205DL\200GE", 0x3f7cff, 0xffffff, 1);
+	slot.bok = 0;
 }
+void rita_inc_boka_korg(Hiss *e, long x, long cw, long chh, long yt) { korgskyltar(e, x, cw, chh, yt, 1); }
 
 /* ---------- panoramahissen på fasaden: repet från taket eller stegbilen ---------- */
 static int riderPos(Person *p, double *rx, double *ry)
@@ -473,6 +488,7 @@ static int skyltar(const char **s, long *cx, unsigned long *col)
 	int n = 0;
 	long x1 = X(INNER_X1);
 	if (S.brigade.finns || (S.fire.finns && S.fire.brigade)) { s[n] = "BRANDK\201REN"; cx[n] = x1 - 58; col[n] = 0xc81e3a; n++; }
+	if (ambulans_syns()) { s[n] = "AMBULANS"; cx[n] = x1 - 50; col[n] = 0x2ec4b6; n++; }
 	if (S.heist.finns && S.heist.police && !(S.heist.ph == KU_DONE && !S.heist.caught)) { s[n] = "POLISEN"; cx[n] = x1 - 50; col[n] = 0x2a5db0; n++; }
 	return n;
 }
@@ -483,6 +499,25 @@ static void lobbySign(const char *vem)
 	unsigned long col[3];
 	int n = skyltar(s, cx, col), i;
 	for (i = 0; i < n; i++) if (strcmp(s[i], vem) == 0) etikett(s[i], cx[i], top + 12 + i * 11, 0xffffff, col[i], MITTEN);
+}
+/* skyltarna bokar sin plats innan folket i hallen ritas (reserveLobbySigns): namnbrickor och bubblor flyttar sig */
+void rita_inc_boka_skyltar(void)
+{
+	const char *s[3];
+	long cx[3], top = Y(FLOOR_Y(LOBBY + 1) + 4);
+	unsigned long col[3];
+	int n = skyltar(s, cx, col), i;
+	for (i = 0; i < n; i++) { long w = text_w(s[i]) + 5; plats_boka(jr(cx[i] - w / 2.0), top + 12 + i * 11, w, 9); }
+}
+/* ambulansen: blått blinkljus i entrén medan personalen är i huset (drawMedicPx) */
+static void ambulansen(void)
+{
+	long top = Y(FLOOR_Y(LOBBY + 1) + 4), bot = Y(FLOOR_Y(LOBBY) - 4), x0 = X(LAND_X0), x1 = X(INNER_X1);
+	int on = sin(anim * 12) > 0;
+	if (!ambulans_syns() || bot < 0 || top > yta->h) return;
+	if (on) RA(x0, top, x1 - x0, bot - top, 0x3c78ff, 0.12);
+	box(x1 - 22, top + 3, 7, 5, on ? 0x3f7cff : 0x1b2a6e);
+	lobbySign("AMBULANS");
 }
 static void polisen(void)
 {
@@ -687,6 +722,7 @@ void rita_inc_sent(double timme, double dt)
 	lackan();
 	pano();
 	vadret();
+	ambulansen();
 	brandkaren();
 	polisen();
 	roken();

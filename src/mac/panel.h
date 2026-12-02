@@ -18,5 +18,6 @@ void panel_rita(WindowPtr win, const PanelLage *L);
 const Knapp *panel_klick(Point p);    /* knappen under p, eller 0 */
 void panel_gardagen(void);            /* dygnet är slut: spara siffrorna och händelserna till sammanfattningen */
 void panel_stang_gardagen(void);
+void panel_notis_oppna(long id);   /* fäll ut eller ihop en informationsruta */
 
 #endif

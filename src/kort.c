@@ -250,12 +250,50 @@ static void rulltrappa(void)
 	knapp(k, GK_RULLTRAPPA, RT_CLOSE, Tx("Sp\212rra av"), S.rulltrappa.mode == RT_CLOSE, 0);
 }
 
+/* informationsrutorna (hud.js): linbrottet, flyttdagen och ambulansen – de berättar bara, spelaren väljer inget */
+static void linbrott(void)
+{
+	int i;
+	for (i = 0; i < HISSAR; i++)
+	{
+		Hiss *e = &S.elevators[i];
+		Kort *k;
+		if (!(e->mode == M_SNAPPED || (e->mode == M_BROKEN && e->hasFault && e->fault.cable))) continue;
+		k = nytt("cable", 0, Tx("Linbrott i {0}", e->name));
+		if (!k) return;
+		k->hiss = e->id;
+		rad(k, Tx(e->mode == M_SNAPPED && e->snap.ph == SN_FALL ? "B\212rlinorna har g\214tt av \320 korgen faller!"
+			: e->mode == M_SNAPPED ? "B\212rlinorna gick av och f\214ngapparaten stoppade fallet. Korgen st\214r fast mellan tv\214 v\214ningar."
+			: "Alla \212r ute. Hissen st\214r avst\212ngd medan nya b\212rlinor dras i schaktet \320 det tar n\214gra timmar."));
+	}
+}
+static void flyttdag(void)
+{
+	Text rubrik, rader[4];
+	int n, f, h, i;
+	Kort *k;
+	if (!flytt_ruta(&rubrik, rader, &n, &f, &h) || !(k = nytt("move", 0, rubrik))) return;
+	for (i = 0; i < n; i++) rad(k, rader[i]);
+	k->vaning = f;
+}
+static void ambulans(void)
+{
+	Text rader[4];
+	int n, f, i;
+	long p;
+	Kort *k;
+	if (!ambulans_ruta(rader, &n, &f, &p) || !(k = nytt("medic", 0, Tx("Ambulans")))) return;
+	for (i = 0; i < n; i++) rad(k, rader[i]);
+	k->vaning = f;
+}
+
 int kort_bygg(Kort *ut, int max)
 {
 	K = ut; nk = 0; maxk = max;
 	/* (de farligaste först: brand, strömavbrott, kuppen, panoramahissen – sedan registrets ordning) */
 	brand(); kort_strom(); kupp(); pano();
 	storm(); varme(); gondol(); hund(); lacka(); krasch(); tunnel(); panik(); fest(); rulltrappa();
+	linbrott(); flyttdag(); ambulans();   /* (informationsrutorna efter incidenterna, som i hud.js) */
 	return nk;
 }
 

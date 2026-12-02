@@ -49,6 +49,7 @@ void rita_lastfigur(const char *namn, long x, long y, int dir);
 /* rita_hall.c */
 void rita_hallar(double timme, double anim);
 void rita_rulltrappa(double anim);
+void rita_dackskyltar(void);
 void rita_displayer(void);
 
 /* rita_tak.c */
@@ -66,7 +67,9 @@ void rita_lagor(long px, long py, int frame);
 void rita_brandbil(long gy, double dt);
 void rita_inc_hall(int f, long x0, long x1, long top, long bot);
 void rita_inc_sent(double timme, double dt);
+void rita_inc_boka_skyltar(void);   /* blåljusskyltarna i entrén bokar sin plats före folket */
 void rita_inc_korg(struct Hiss *e, long x, long cw, long chh, long yt, long yb);
+void rita_inc_boka_korg(struct Hiss *e, long x, long cw, long chh, long yt);   /* korgskyltarnas plats */
 void rita_inc_linor(struct Hiss *e, long x, long cw, long st, long yt);
 int rita_inc_linor_alla(struct Hiss *e, long x, long cw, long st, long sb, long cwX, long cwY, long yt);
 void rita_inc_tid(double anim);

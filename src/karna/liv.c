@@ -407,7 +407,7 @@ static void spawnVips(Vipbesok *v)
 		else { sprintf(p->namn, "Livvakt %d", i); p->name = p->namn; p->look.acc = 3; p->look.shirt = 0x2b2d6e; }
 		setTripDefault(p, v->goal, 0);
 		S.people[S.npeople++] = p;
-		pev(p, "Kliver ur helikoptern p\214 taket \341 {0}", i == 0 ? T_in(Tx("VIP-bes\232k p\214 {0}", vaningsdata[v->goal].namn)) : "Eskorterar VIP:en");
+		pev(p, "Kliver ur helikoptern p\214 taket \341 {0}", i == 0 ? T_in(Tx("VIP-bes\232k p\214 {0}", vaningsdata[v->goal].kort)) : "Eskorterar VIP:en");
 	}
 	S.stats.vips++;
 	logg(LOGG_ALERT, -1, -1, "VIP-gruppen kliver ur helikoptern och ska till {0}", vaning_et(v->goal));
@@ -423,7 +423,7 @@ static void heliTick(double dt)
 			if (!vip[i].done && h >= vip[i].at)
 			{
 				vip[i].done = 1; heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = i;
-				logg(LOGG_ALERT, -1, -1, "En helikopter n\212rmar sig takterrassen \320 VIP-bes\232k till {0}!", vaningsdata[vip[i].goal].namn);
+				logg(LOGG_ALERT, -1, -1, "En helikopter n\212rmar sig takterrassen \320 VIP-bes\232k till {0}!", vaningsdata[vip[i].goal].kort);
 				break;
 			}
 		return;
@@ -500,7 +500,7 @@ int vipNow(void)
 	no = officeFloors(off);
 	vip[2].at = hour(); vip[2].goal = off[s_pick(LI_, no)]; vip[2].done = 1;
 	heli.finns = 1; heli.state = HELI_LAND; heli.y = -260; heli.besok = 2;
-	logg(LOGG_ALERT, -1, -1, "En helikopter n\212rmar sig takterrassen \320 oanm\212lt VIP-bes\232k till {0}!", vaningsdata[vip[2].goal].namn);
+	logg(LOGG_ALERT, -1, -1, "En helikopter n\212rmar sig takterrassen \320 oanm\212lt VIP-bes\232k till {0}!", vaningsdata[vip[2].goal].kort);
 	return 1;
 }
 

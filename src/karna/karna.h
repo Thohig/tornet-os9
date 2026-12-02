@@ -247,6 +247,7 @@ void rollDay(void);
 int vipNow(void);
 int moveNow(void);
 int medicalNow(void);
+int ambulans_syns(void);            /* ambulanspersonalen är i huset (grafiken) */
 int strikeNow(void);
 int setWeather(int kall);
 /* stadstur.c (tour.js) */
@@ -426,6 +427,9 @@ void log_(void);   /* (loggen kommer i steg 5) */
 
 #include "incidenter.h"
 #include "text.h"
+/* panelens informationsrutor (hud.js): 0 = ingen ruta; rad får plats med fyra rader */
+int flytt_ruta(Text *rubrik, Text *rad, int *nrad, int *vaning, int *hiss);
+int ambulans_ruta(Text *rad, int *nrad, int *vaning, long *person);
 /* visning.c (visning.js) */
 int orderVisning(int now);
 void nextVisning(void);

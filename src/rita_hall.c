@@ -170,7 +170,7 @@ static void stationHall(long bot)
 	box(kx, ky, kw, 23, 0x3b6ea5);
 	for (k = 0; k < kw + 2; k++) R(kx - 1 + k, ky - 3, 1, 3, (k / 3) % 2 ? 0xffffff : 0xc81e3a);
 	R(kx - 1, ky - 3, kw + 2, 1, INK);
-	R(kx + 1, ky + 1, kw - 2, 7, 0xffffff); rtext(kx + kw / 2.0, ky + 2, "KIOSK", 0xc81e3a, MITTEN, -1);
+	R(kx + 1, ky + 1, kw - 2, 7, 0xffffff); rtext(kx + kw / 2.0, ky + 2, "KIOSK", 0xc81e3a, MITTEN, -1); plats_boka(kx, ky, kw, 8);
 	R(kx + 2, ky + 9, kw - 4, 7, S.power ? 0xfff3b0 : 0x5a5a5a);
 	for (k = 0; k < 4; k++) R(kx + 3 + k * 5, ky + 10 + (k % 2), 4, 5 - (k % 2), KIOSK[k]);
 	R(kx - 1, ky + 16, kw + 2, 2, 0x8a6a46); R(kx - 1, ky + 16, kw + 2, 1, 0xb08a5a);
@@ -277,6 +277,7 @@ static void lobbyProps(long top, long bot)
 		int lunch = berit->breakWhy && (strstr(berit->breakWhy, "Lunch") || strstr(berit->breakWhy, "lunch"));
 		pill(dx, bot - 21, 21, 8, 0xffffff); rtext(dx + 10, bot - 20, lunch ? "LUNCH" : "FIKA", 0xc81e3a, MITTEN, -1);
 	}
+	plats_boka(dx, bot - 22, 20, 19);
 	box(dx - 10, bot - 9, 7, 6, 0xa65e3a);
 	for (k = 0; k < 3; k++) R(dx - 11 + k * 3, bot - 15 + (k % 2) * 2, 3, 6, GRON[k]);
 	lx = X(DOOR_X) + 56;
@@ -308,6 +309,7 @@ static void boilerDoor(long top, long bot)
 		int shut = S.leak.finns && S.leak.shut;
 		box(wx - 2, wy - 2, 6, 6, shut ? 0xc0392b : 0x5a2a2a); R(wx, wy, 2, 2, shut ? 0xff6b5a : 0x8a3a3a);
 	}
+	plats_boka(dx, dy, dw, 12);
 }
 
 /* ---------- driftcentralen ---------- */
@@ -344,6 +346,7 @@ static void controlRoom(long top, long bot)
 	R(wx, wy, ww, wh, power ? 0x1d2433 : 0x0d1018);
 	R(wx, wy, ww, 7, 0x000080);
 	rtext(wx + 3, wy + 1, "DRIFTCENTRAL", 0xffffff, VANSTER, -1);   /* (chefens textremsa: steg 5) */
+	plats_boka(wx - 2, wy - 2, ww + 4, 9);
 	lx = wx + ww - 6;
 	if (alarmed)
 	{
@@ -440,6 +443,7 @@ static void breakRoom(long top, long bot, double h)
 	R(wx, wy, ww, wh, lit ? (nwho || n < 0.5 ? 0xd9c9a0 : 0xa89a78) : 0x26221c);
 	R(wx, wy, ww, 7, 0x000080);
 	rtext(wx + 3, wy + 1, "PERSONALRUM", 0xffffff, VANSTER, -1);
+	plats_boka(wx - 2, wy - 2, ww + 4, 9);
 	fy = wy + wh - 1;
 	klipp(wx, wy + 7, ww, wh - 7);
 	if (lit) for (x = wx + 3; x < wx + ww; x += 6) R(x, wy + 7, 1, wh - 10, 0xcbb98c);
@@ -538,12 +542,14 @@ static void drawPlatformPx(long top, long bot, double h)
 	}
 	bw = text_w(msg) + 6; bx = tx1 - bw; by = top + 16;
 	box(bx, by, bw, 9, 0x101418); rtext(bx + 3, by + 2, msg, m < 0 ? 0xff5d52 : 0xffd23f, VANSTER, -1);
+	plats_boka(bx, by, bw, 9);   /* (tankebubblorna vid perrongen lägger sig inte över avgångsskylten) */
 }
 
 /* ---------- skyltarna ---------- */
 static void stairSign(int f)
 {
 	long x = X(DOOR_X) + 19, y = Y(FLOOR_Y(f + 1) + 4) + 24;
+	plats_boka(x, y, 33, 9);
 	pill(x, y, 33, 9, PAL_green);
 	trappikon(x + 2, y + 2);
 	rtext(x + 9, y + 1, "TRAPPA", 0xffffff, VANSTER, -1);
@@ -561,7 +567,7 @@ static void deckSign(int f)
 	plain(vaningsdata[f].namn, namn, sizeof(namn));
 	nameEnd = X(DOOR_X) + 13 + text_w(namn) + 7;
 	y = Y(FLOOR_Y(f + 1) + 4) + (nameEnd + 3 > x ? 16 : 5);
-	pill(x, y, w, 9, PAL_sign);
+	pill(x, y, w, 9, PAL_sign); plats_boka(x, y, w, 9);
 	rtext(x + w / 2.0, y + 1, label, 0xffffff, MITTEN, -1);
 }
 
@@ -573,6 +579,7 @@ static void terminal(int f)
 	Person *best = 0;
 	for (k = 0; k < HISSAR; k++) if ((S.elevators[k].serves >> f) & 1) betjanas = 1;
 	if (buttonsMode() || !betjanas || y > yta->h || bot < 0) return;   /* (KNAPPAR: inga destinationsterminaler) */
+	plats_boka(x, y, 11, bot - y);
 	R(x + 1, bot - 4, 9, 1, INK); R(x + 2, bot - 5, 7, 1, 0x6b7280);
 	R(x + 4, y + 8, 3, bot - 5 - (y + 8), INK); R(x + 5, y + 8, 1, bot - 5 - (y + 8), 0x9aa3ad);
 	box(x, y, 11, 9, PAL_panel); R(x + 1, y + 1, 9, 1, 0xffffff);
@@ -675,6 +682,7 @@ static void drawHall(int f, double h)
 		s[k] = 0;
 		w = text_w(s) + 5 > 9 ? text_w(s) + 5 : 9;
 		pill(cx + cw + 4, bot - 13, w, 9, 0xffffff); rtext(cx + cw + 4 + w / 2.0, bot - 12, s, INK, MITTEN, -1);
+		plats_boka(cx + cw + 4, bot - 13, w, 9);
 	}
 	stjarna(X(DOOR_X) - 10, top + 1, acc);
 	rtext(X(DOOR_X) + 1, top + 7, vaningsdata[f].etikett, 0xffffff, MITTEN, INK);
@@ -727,8 +735,16 @@ void rita_hallar(double h, double a)
 		terminal(f);
 		floorOverlays(f, h);
 	}
-	deckSign(V_LOBBY);
-	if (V_MEZZ >= 0) deckSign(V_MEZZ);
+}
+/* skyltarna om övre däcket, efter rulltrappan: de som går i den skymmer dem inte */
+void rita_dackskyltar(void)
+{
+	int i;
+	for (i = 0; i < 2; i++)
+	{
+		int f = i ? V_MEZZ : V_LOBBY;
+		if (f >= 0 && FLOOR_Y(f) >= -10 && Y(FLOOR_Y(f + 1)) <= yta->h + 10 && Y(FLOOR_Y(f)) >= -10) deckSign(f);
+	}
 }
 
 /* rulltrappan från entrén upp till mellanplanet, genom bjälklaget */
@@ -811,6 +827,7 @@ static void lantern(Hiss *e, int f)
 		R(x + w / 2 - 1, y + 5, 3, 1, PAL_dim);
 		return;
 	}
+	plats_boka(x, y, w, 11);   /* (en tänd display: repliker och tankebubblor lägger sig inte över siffrorna) */
 	col = here ? 0x7dff9a : PAL_led;
 	ledf = (int)jsround(e->pos) + up;
 	if (ledf >= 0 && ledf < V_FLOORS)
