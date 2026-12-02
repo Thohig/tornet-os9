@@ -63,6 +63,21 @@ och först efter att användaren sagt ja.
 
 Steg 1 och 2 ensamma är endagsvarianten. Planen kan stanna där och fortsätta senare.
 
+**Läge 2026-12-02: steg 1 och 2 är byggda och provade i UTM** (`src/mac/vakt.c`, `src/mac/vaktprefs.c`,
+`tools/vaktprefs.py` för inställningsfilen tills panelen finns). Vakten (`appe`, 322 kB) och Tornet vila låg i
+Tillägg, med väntetiden 30 s, uppe vänster *starta nu* och nere höger *aldrig*:
+
+- Vakten startade av sig själv vid uppstarten och läste inställningsfilen.
+- Väntetiden: Tornet vila startade efter 30 s. Musen avslutade den.
+- Hörnet uppe vänster (`mouse 0 0`): Tornet vila startade efter ungefär en sekund. Musen avslutade den.
+- Aldrig-hörnet (`mouse 799 599`): ingen start på 45 s.
+- QuickTime Player igång: "startar inte (väntetiden): QuickTime Player kör".
+
+Inte provat: undantaget för dold menyrad, reservavslutet (Tornet vila avslutade sig själv varje gång) och
+läsningen genom skrivbordsdatabasen (Tornet vila låg bredvid vakten). En omstart av UTM hängde sig den första
+gången vakten och Tornet vila låg i Tillägg och fick startas om för hand. Vakten hann inte skriva något i sin logg
+då, och nästa start gick bra, så orsaken är okänd. Det behöver provas några gånger till innan utgåvan.
+
 ### 3. Inställningspanelen (1 dag)
 
 - Ett vanligt program av typen `APPC` med ett enda fönster, som Mac OS 9:s egna kontrollpaneler:
