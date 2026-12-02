@@ -15,7 +15,9 @@ ungefär 2–4 dagar. Proven på G4:an tillkommer.
 
 ### Apples egen skärmsläckare
 
-Jag har inte hittat någon källa som visar att Mac OS 9 har en egen skärmsläckare från Apple.
+Mac OS 9 har ingen egen skärmsläckare från Apple. Testbänkens `ext list` i UTM (Mac OS 9.2.1, 2026-12-02) visar
+33 kontrollpaneler, bland annat Appearance, Energy Saver och Monitors, men ingen skärmsläckare. Inget tillägg
+heller är en skärmsläckare.
 
 - Energy Saver i Mac OS 9 styr bara när dator, bildskärm och hårddisk ska vila
   ([O'Reilly, *Mac OS 9: Visual QuickStart*, Energy Saver](https://www.oreilly.com/library/view/mac-os-9/0201700042/0201700042_ch14lev1sec6.html)).
@@ -26,9 +28,8 @@ Jag har inte hittat någon källa som visar att Mac OS 9 har en egen skärmsläc
 - Apples egen skärmsläckarpanel kom med Mac OS X Public Beta, enligt en sökträff som jag inte har kunnat läsa i sin
   helhet (apple.fandom.com svarar 402).
 
-**Obekräftat:** att det inte finns någon skärmsläckare alls i Mac OS 9.2. Det går att se på en minut i mappen
-Kontrollpaneler i UTM. Det ändrar ändå inte förslaget, eftersom Apple aldrig har gett ut något
-programmeringsgränssnitt för skärmsläckare i det klassiska systemet.
+Det som finns i UTM är vad installationen där innehåller. En fullständig installation från skivan har inte gåtts
+igenom, men ingen av källorna nämner någon skärmsläckare från Apple före Mac OS X.
 
 ### After Dark-moduler
 
