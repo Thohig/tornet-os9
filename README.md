@@ -25,7 +25,7 @@ Under [Releases](https://github.com/Thohig/tornet-os9/releases) finns samma prog
 |---|---|---|
 | `Tornet-<version>.hqx` | BinHex, ren text | En riktig Mac: tål alla överföringar |
 | `Tornet-<version>.bin` | MacBinary | En riktig Mac, om filen förs över oförändrad |
-| `Tornet-<version>.dsk` | HFS-skiva med programmet | Emulatorer, eller Disk Copy på Macen |
+| `Tornet-<version>.dsk` | Diskett på 1440 kB i Disk Copy 4.2-format | Disk Copy på Macen |
 | `Tornet-<version>.sha256` | Kontrollsummor | |
 
 ### 1. Ladda ner på en modern dator
@@ -41,17 +41,18 @@ nätet, eller en enkel webbserver på den moderna datorn (`python3 -m http.serve
 Expander (följer med Mac OS 9 under *Internet Utilities*) eller dubbelklicka på den. Ut kommer programmet
 **Tornet** med tornets ikon; dubbelklicka för att starta.
 
-Har du hellre skivan: för över `.dsk` och öppna den med Disk Copy (*Utilities*). Första gången frågar Disk
-Copy om licensen. Skivan **Tornet** kommer upp på skrivbordet; kopiera programmet till hårddisken.
+Har du hellre skivan: för över `.dsk` och dubbelklicka på den, så monterar Disk Copy (*Utilities*) den.
+Första gången frågar Disk Copy om licensen. Skivan **Tornet** kommer upp på skrivbordet; programmet startar
+därifrån, eller kopiera det till hårddisken. Behåll ändelsen `.dsk`: Mac OS 9 ger då filen typen `dImg`, som
+Disk Copy kräver. Säger Disk Copy att filen är skadad (fel -39) har filen fått fel typ, till exempel som `.img`.
+Byt namn till `.dsk` innan den förs över, eller ta `.hqx` i stället.
 
 ### 3. En emulator
 
-- **SheepShaver:** lägg `.dsk` i listan över skivor i inställningarna (*Volumes*) och starta om
-  SheepShaver, eller för över `.hqx` via den delade mappen (*Unix Root*) och packa upp med StuffIt Expander.
+- **SheepShaver:** för över `.hqx` via den delade mappen (*Unix Root*) och dra den till StuffIt Expander.
 - **QEMU** (`-M mac99`): enklast är att lägga `.hqx` på en CD-skiva som Mac OS 9 kan läsa
   (`hdiutil makehybrid -hfs -o tornet.iso mapp/` på macOS) och starta med `-cdrom tornet.iso`, och sedan
-  packa upp med StuffIt Expander. `.dsk` saknar partitionstabell och läses inte alltid som hårddisk i QEMU,
-  men går att öppna med Disk Copy inifrån Mac OS 9.
+  dra den till StuffIt Expander. `.dsk` fungerar inte som enhet i QEMU.
 - **UTM:** som QEMU (UTM kör QEMU). Lägg till ISO-filen som CD-enhet under *Drives*, eller hämta `.hqx`
   från den moderna datorn med webbläsaren i Mac OS 9 (värddatorn nås på `http://10.0.2.2:8000/` med
   `python3 -m http.server`).
