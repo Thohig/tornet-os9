@@ -123,7 +123,7 @@ static int hitta_vila(FSSpec *vila)
 	FSSpec jag;
 	DTPBRec dt;
 	Str255 namn;
-	short vref;
+	short vref, i;
 	long dir;
 
 	memset(&info, 0, sizeof(info));
@@ -138,11 +138,16 @@ static int hitta_vila(FSSpec *vila)
 	memset(&dt, 0, sizeof(dt));
 	dt.ioVRefNum = vref;
 	if (PBDTGetPath(&dt) != noErr) return 0;
-	dt.ioNamePtr = namn;
-	dt.ioIndex = 0;
-	dt.ioFileCreator = SKAPARE_VILA;
-	if (PBDTGetAPPLSync(&dt) != noErr) return 0;
-	return FSMakeFSSpec(vref, dt.ioAPPLParID, namn, vila) == noErr;
+	/* (databasen kan ha kvar poster för program som har tagits bort: ta den första som finns) */
+	for (i = 1; i <= 32; i++)
+	{
+		dt.ioNamePtr = namn;
+		dt.ioIndex = i;
+		dt.ioFileCreator = SKAPARE_VILA;
+		if (PBDTGetAPPLSync(&dt) != noErr) return 0;
+		if (FSMakeFSSpec(vref, dt.ioAPPLParID, namn, vila) == noErr) return 1;
+	}
+	return 0;
 }
 
 static OSErr starta_vila(void)

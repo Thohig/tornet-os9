@@ -141,6 +141,22 @@ i panelen får nu plats. Inte provat: dimningen på G4:an (steg 6).
 - Avinstallation: ta bort de tre och *Tornet vakt prefs*.
 - **Klart när:** en ren UTM-installation går från utgåvan till en fungerande skärmsläckare enbart med stegen i README.
 
+**Läge 2026-12-02: steg 5 är byggt och provat i UTM.** `tools/paketera.sh` gör `Tornet-skarmslackare-<v>.dsk`
+(Disk Copy 4.2, 1440 kB) med *Tornet vakt*, *Tornet skärmsläckare*, *Tornet vila* och *Läs mig*
+(`src/mac/las-mig-skarmslackare.txt`), och en BinHex-fil per program. README har avsnittet *Som skärmsläckare*.
+En ren installation i UTM, som en användare gör den:
+
+- Disk Copy monterade skivan. Vakten och panelen drogs med musen till Systemmappen. Finder frågade för vakten
+  "Put 'Tornet vakt' into the Extensions folder?" och för panelen "…into the Control Panels folder?". Det betyder att
+  en `APPC` också hamnar rätt, vilket tidigare var obekräftat. *Tornet vila* drogs till Program.
+- Två omstarter gick bra (40 s). Vakten startade från Tillägg vid uppstarten.
+- Första gången hittade vakten inte Tornet vila (fel −43). Skrivbordsdatabasen hade kvar poster för `TrnV` från
+  kopior som hade tagits bort, och den första pekade på en fil som inte fanns. Nu går vakten och panelen igenom
+  posterna tills de hittar en fil som finns. Efter det startade vakten Tornet vila ur Program efter väntetiden, och
+  *Prova* i panelen i Kontrollpaneler gjorde det också.
+
+Inte provat: BinHex-filerna (samma program som på skivan) och skärmsläckaren på G4:an.
+
 ### 6. Prov på G4:an (½ dag, efter användarens ja)
 
 - Vakten: svarar Power Manager (`attr` i loggen), och räknas riktig mus och riktiga tangenter?

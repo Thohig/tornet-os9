@@ -72,7 +72,7 @@ static OSErr starta(OSType sk)
 	Str255 namn;
 	FSSpec spec;
 	LaunchParamBlockRec lp;
-	short vref;
+	short vref, i;
 	long dir;
 	OSErr err;
 
@@ -80,11 +80,16 @@ static OSErr starta(OSType sk)
 	memset(&dt, 0, sizeof(dt));
 	dt.ioVRefNum = vref;
 	if ((err = PBDTGetPath(&dt)) != noErr) return err;
-	dt.ioNamePtr = namn;
-	dt.ioIndex = 0;
-	dt.ioFileCreator = sk;
-	if ((err = PBDTGetAPPLSync(&dt)) != noErr) return err;
-	if ((err = FSMakeFSSpec(vref, dt.ioAPPLParID, namn, &spec)) != noErr) return err;
+	/* (databasen kan ha kvar poster för program som har tagits bort: ta den första som finns) */
+	for (i = 1; ; i++)
+	{
+		dt.ioNamePtr = namn;
+		dt.ioIndex = i;
+		dt.ioFileCreator = sk;
+		if ((err = PBDTGetAPPLSync(&dt)) != noErr) return err;
+		if (FSMakeFSSpec(vref, dt.ioAPPLParID, namn, &spec) == noErr) break;
+		if (i == 32) return fnfErr;
+	}
 	memset(&lp, 0, sizeof(lp));
 	lp.launchBlockID = extendedBlock;
 	lp.launchEPBLength = extendedBlockLen;
