@@ -319,6 +319,7 @@ static void titel(void)
 /* ------------------------------------------------------------------ */
 
 /* advance() i JS: verklig tid samlas på hög (högst 2 s) och simuleringen tar hela steg */
+static long dag = 1;
 static void framat(double dt)
 {
 	double t0 = sekunder();
@@ -329,7 +330,7 @@ static void framat(double dt)
 		step(DT);
 		acc -= DT;
 		steg++;
-		if (S.summaryShown) { panel_gardagen(); newSimLage(S.seed, LAGE_NORMAL); logga("nytt dygn (fr\232 %lu)", S.seed); ljus = -1; }   /* (mjukt dygnsskifte: steg 5) */
+		if (S.day != dag) { dag = S.day; logga("dag %ld b\x9Arjar (fr\232 %lu)", S.day, S.seed); ljus = -1; }   /* (det mjuka dygnsskiftet, rollDay) */
 	}
 	simsek += sekunder() - t0;
 }
@@ -632,6 +633,8 @@ int main(void)
 	{
 		unsigned long sek;
 		GetDateTime(&sek);
+		sim_mjuk = 1;                    /* (spelet rullar vidare kl 06, som start.js) */
+		sim_dygnsslut = panel_gardagen;  /* (gårdagens sammanfattning sparas just före skiftet) */
 #ifdef PROV_FRO
 		/* provbygge (cmake -DPROV_FRO=1 -DPROV_TIMME=15.5): ett bestämt dygn, framspolat till ett klockslag */
 		(void)sek;
@@ -689,7 +692,7 @@ int main(void)
 		{
 			double dt = nu - forra;
 			forra = nu;
-			if (!paus) { framat(dt); anim += dt * FARTER[fart]; ram_dt += dt * FARTER[fart]; }
+			if (!paus) { double sl = regi_slowmo(dt, paus); framat(dt * sl); anim += dt * FARTER[fart]; ram_dt += dt * FARTER[fart] * sl; }
 			if (nattsteg(hour()) != ljus) rita_bakgrunden();
 			kameran(dt);
 			{ double l0 = sekunder(); ljudet(); ljudsek += sekunder() - l0; }

@@ -22,5 +22,6 @@ void regi_borja(void);              /* regissören tar kameran (tagningen väljs
 const char *regi_vem(void);         /* bildproducenten i tjänst (Ludde eller Siv) */
 const char *regi_tanke(void);       /* vad hen tänker om tagningen */
 const char *regi_gor(void);         /* vad hen gör (Följer hiss X …) */
+double regi_slowmo(double dt, int paus);   /* uppspelningens fart i dramatiska ögonblick (1 = vanlig) */
 
 #endif

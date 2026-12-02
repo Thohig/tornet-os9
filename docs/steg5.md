@@ -64,13 +64,15 @@ Varje del provas i UTM. Spåren mot JS (`./tools/provfron.sh`) ska fortsätta va
   incidenterna, hissarna, folket), straffas om de nyss visats och klipps efter `HOLD`/`MIN_HOLD`/`CUT_OVER`. Kameran i
   main.c följer tagningen; klick, rullning och tangenter pausar regissören, och den tar tillbaka kameran efter 25 s
   eller när något nytt brådskande bryter ut (`regi_tillbaka`). Bildproducenten (Ludde eller Siv) och vad hen tänker
-  står i panelen; knappen Regissören och tangenten A slår av och på. Slowmotion är inte med (den ändrar bara
-  uppspelningen i JS och kräver en annan tidsstyrning i main.c).
+  står i panelen; knappen Regissören och tangenten A slår av och på. Slowmotion (`regi_slowmo`): fritt fall,
+  fångapparaten, blixten och branden som bryter ut spelas upp långsammare en kort stund – bara uppspelningen.
 - **f:** All text i bilden går genom `oversatt_bild` (som `tr` i pixart.js): hela mallar, och skyltar i versaler ur
   en egen tabell (`sprak_versal` i `src/sprak_en.h`, 1 175 mallar). Skyltar med siffror (TÅG OM 9 MIN, banderollen vid
   brand) byggs med mallar. Gårdagens sammanfattning (summary.js) visas i panelen när dygnet är slut: betyget,
-  resorna, väntan, energin, felen, säkerheten och dygnets händelser. Dygnsskiftet är fortfarande hårt (ett nytt
-  dygn börjar från början) – det mjuka skiftet (`rollDay`) är inte porterat.
+  resorna, väntan, energin, felen, säkerheten och dygnets händelser. Dygnsskiftet är mjukt som i spelet (`rollDay`
+  i sim.c, `sim_mjuk`): kl 06 görs dygnets planer om med dygnets frö men huset fortsätter – folket, hissarna, felen
+  och pågående incidenter; nattskiftet går hem när dagskiftet kommit, de boende får en ny dag och tomma lägenheter nya
+  hyresgäster. Tre dygn i rad är lika JS (`DAGAR=3 ./tools/provfron.sh …` – spåren tar `DAGAR=n`).
 - **g:** Larmraderna (`log(…, 'alert')`) i alla porterade moduler, informationsrutorna (`notice`, `incidentOver` med
   sammanfattning, stängs med knappen) och dygnets händelser (`dayEvent`). Texter i texter (`sv` i `sv`) är inbäddade
   (`T_in` i text.c) så att varje del översätts för sig. Dagböckerna (`pev`) sparas kompakt i en ring om 1 600 rader;

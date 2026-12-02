@@ -468,6 +468,35 @@ int regi_tillbaka(double fri, int foljer, int paus)
 	return 0;
 }
 
+/* ---------- slowmotion (slowmo i director.js) ----------
+ * I de dramatiska ögonblicken – fritt fall, fångapparaten, blixten, branden bryter ut – går uppspelningen
+ * långsammare en kort stund. Bara uppspelningen: samma dygn, samma steg. */
+#define SLOW_IN 4.0
+#define SLOW_OUT 1.2
+static double slow = 1;
+static double slowTarget(int paus)
+{
+	double m = 1;
+	int k;
+	if (paus) return 1;
+	for (k = 0; k < HISSAR; k++)
+	{
+		Hiss *e = &S.elevators[k];
+		if (e->mode != M_SNAPPED) continue;
+		if (e->snap.ph == SN_FALL) { if (m > 0.25) m = 0.25; }
+		else if (e->snap.ph == SN_TRAPPED && S.t - e->snap.caughtT < 0.6) { if (m > 0.35) m = 0.35; }
+	}
+	if (S.storm.finns && DEF(S.storm.struck) && S.t - S.storm.struck < 1.5 && m > 0.3) m = 0.3;
+	if (S.fire.finns && S.t - S.fire.t0 < 2.5 && m > 0.4) m = 0.4;
+	return m;
+}
+double regi_slowmo(double dt, int paus)
+{
+	double want = slowTarget(paus), rate = want < slow ? SLOW_IN : SLOW_OUT, d = want - slow, steg = rate * dt;
+	slow += d > 0 ? (d < steg ? d : steg) : (-d < steg ? d : -steg);
+	return slow;
+}
+
 /* ---------- bildproducenten (crewNow i director.js) ---------- */
 const char *regi_vem(void) { double h = hour(); return h >= 22 || h < 6 ? "Siv" : "Ludde"; }
 
