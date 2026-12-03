@@ -1,6 +1,6 @@
 # Prova under utvecklingen
 
-Tornet provas med testbänken i [system9ssh](https://github.com/Thohig/system9ssh) (se dess README): `mac9` bygger,
+Tornet provas med testbänken system9ssh, ett privat repo bredvid det här (`~/code/system9ssh`, se dess README): `mac9` bygger,
 installerar och kör programmet på en Mac med Mac OS 9 som nås över ssh, tar en skärmbild och hämtar loggen.
 
 ```bash
