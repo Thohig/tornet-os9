@@ -817,6 +817,7 @@ static void registret(const PanelLage *L)
 		const char *et;
 		unsigned long c = person_lage(p, &et);
 		char var[64], namn[48], t[16];
+		Text tv;
 		const char *gal = p->car ? p->car->name : "";
 		short y0 = y;
 		t[0] = 0;
@@ -824,7 +825,7 @@ static void registret(const PanelLage *L)
 		else if (p->state == P_OFFICE) snprintf(var, sizeof(var), "%s %s", oversatt(p->sleeping ? "sover" : "inne"), vaning_et(p->floor));
 		else if (p->state == P_AWAY) snprintf(var, sizeof(var), "%s", oversatt("borta"));
 		else if (p->state == P_ASSEMBLY) snprintf(var, sizeof(var), "%s", oversatt("ute (brand)"));
-		else if (p->state == P_INCAR) snprintf(var, sizeof(var), "%s %s", oversatt("bil"), vaning_et(p->floor));
+		else if (p->state == P_INCAR) snprintf(var, sizeof(var), "%s", (tv = Tx("bil {0}", vaning_et(p->floor)), T_str(&tv)));
 		else if (p->state == P_RIDE || p->state == P_BOARDING) snprintf(var, sizeof(var), "%s >%s", gal, vaning_et(p->dest));
 		else if (p->state == P_WAIT)
 		{
@@ -834,7 +835,7 @@ static void registret(const PanelLage *L)
 			snprintf(var, sizeof(var), "%s>%s%s %s", vaning_et(p->floor), vaning_et(p->dest), byte, p->assigned != SAKNAS ? S.elevators[p->assigned].name : "?");
 			snprintf(t, sizeof(t), "%lds", (long)jsround(S.t - p->waitStart));
 		}
-		else if (p->state == P_STAIRS || p->state == P_INSTAIRS) snprintf(var, sizeof(var), "%s>%s", oversatt("trappa"), vaning_et(p->dest));
+		else if (p->state == P_STAIRS || p->state == P_INSTAIRS) snprintf(var, sizeof(var), "%s", (tv = Tx("trappa->{0}", vaning_et(p->dest)), T_str(&tv)));
 		else snprintf(var, sizeof(var), "%s>%s", vaning_et(p->floor), vaning_et(p->dest));
 		snprintf(namn, sizeof(namn), "%s%s", p->cast >= 0 ? "* " : "", p->name);
 		if (p->id == L->person) ruta(KANT + 1, y + 1, PANEL_B - KANT - 1, y + RAD + 1, 0xffffff);
@@ -1845,8 +1846,10 @@ static void forvarning(void)
 	Hiss *e = S.warn.finns && S.warn.car != SAKNAS ? &S.elevators[S.warn.car] : 0;
 	short y0 = y, w;
 	Knapp *k;
-	const char *visa = oversatt("visa"), *s;
+	char visa[16];
+	const char *s;
 	if (!S.warn.finns) return;
+	strncpy(visa, oversatt("Visa"), sizeof(visa) - 1); visa[sizeof(visa) - 1] = 0; gemener(visa);   /* (tabellen har bara Visa) */
 	switch (S.warn.type)
 	{
 	case INC_FIRE: t = Tx("Det luktar br\212nt p\214 {0}", vaning_et(S.warn.floor)); break;

@@ -20,25 +20,47 @@ static char *nasta(void) { nb = (nb + 1) & 31; return buf[nb]; }
 
 static int jamfor(const char *a, const char *b) { return strcmp(a, b); }
 
-const char *oversatt(const char *sv)
+static const char *sok(const char *sv)
 {
-	int lo = 0, hi = SPRAK_EN - 1, n = 0;
-	if (!sprak_en || !sv) return sv;
-	while (sv[n] == ' ') n++;   /* (tabellens mallar börjar aldrig med mellanslag – de som står först behålls) */
+	int lo = 0, hi = SPRAK_EN - 1;
 	while (lo <= hi)
 	{
-		int m = (lo + hi) / 2, c = jamfor(sprak_tabell[m][0], sv + n);
-		if (!c)
-		{
-			char *ut;
-			if (!n) return sprak_tabell[m][1];
-			ut = nasta();
-			memset(ut, ' ', n); strncpy(ut + n, sprak_tabell[m][1], 511 - n); ut[511] = 0;
-			return ut;
-		}
+		int m = (lo + hi) / 2, c = jamfor(sprak_tabell[m][0], sv);
+		if (!c) return sprak_tabell[m][1];
 		if (c < 0) lo = m + 1; else hi = m - 1;
 	}
-	return sv;
+	return 0;
+}
+/* stor bokstav först i Mac Roman (även å, ä och ö), och tillbaka */
+static int versal(unsigned char c) { return (c >= 'A' && c <= 'Z') || c == 0x81 || c == 0x80 || c == 0x85; }
+static char gemen(unsigned char c) { return (char)(c >= 'A' && c <= 'Z' ? c + 32 : c == 0x81 ? 0x8C : c == 0x80 ? 0x8A : c == 0x85 ? 0x9A : c); }
+static char stor(unsigned char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c == 0x8C ? 0x81 : c == 0x8A ? 0x80 : c == 0x9A ? 0x85 : c); }
+const char *oversatt(const char *sv)
+{
+	int n = 0, cap = 0;
+	const char *r;
+	char *ut;
+	if (!sprak_en || !sv) return sv;
+	while (sv[n] == ' ') n++;   /* (tabellens mallar börjar aldrig med mellanslag – de som står först behålls) */
+	r = sok(sv + n);
+	if (!r && versal((unsigned char)sv[n]) && sv[n + 1])   /* (inte en ensam bokstav: tabellen har "a" -> "") */
+	{
+		/* "Ett piano" som "ett piano" med stor bokstav (direct i lang.js) */
+		size_t len = strlen(sv + n);
+		if (len > 511) len = 511;
+		ut = nasta();
+		memcpy(ut, sv + n, len); ut[len] = 0;   /* (inte strncpy, som fyller ut alla 512 byte: oversatt anropas ofta) */
+		ut[0] = gemen((unsigned char)ut[0]);
+		r = sok(ut);
+		if (r && !r[0]) r = 0;
+		cap = r != 0;
+	}
+	if (!r) return sv;
+	if (!n && !cap) return r;
+	ut = nasta();
+	memset(ut, ' ', n); strncpy(ut + n, r, 511 - n); ut[511] = 0;
+	if (cap) ut[n] = stor((unsigned char)ut[n]);
+	return ut;
 }
 
 /* text i bilden (tr i pixart.js): hela texten som mall, eller en skylt i versaler */

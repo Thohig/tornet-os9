@@ -1,6 +1,6 @@
 /* Provar incidentkorten och spelarens val på macOS: kör frö 1 (normalt dygn) till branden, skriver korten,
  * trycker på knapparna och kollar att valet gäller tills spelaren lämnar tillbaka det.
- *   cc -std=gnu89 -ffp-contract=off -Isrc -Isrc/karna -o build-host/kortprov tools/kortprov.c src/kort.c src/karna/[a-z]*.c -lm
+ *   cc -std=gnu89 -ffp-contract=off -Isrc -Isrc/karna -o build-host/kortprov tools/kortprov.c src/kort.c src/beskriv.c src/karna/[a-z]*.c -lm
  */
 #include <stdio.h>
 #include <string.h>
