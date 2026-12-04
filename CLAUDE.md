@@ -1,5 +1,8 @@
 # Tornet för Mac OS 9
 
+Projektet avslutades 2026-12-04 med 0.9g, och repot är arkiverat. Filen är kvar som historik: den visar hur
+arbetet med Claude gick till. Testbänken system9ssh, som filen hänvisar till, är inte publik.
+
 Porten av Tornet (JS i `tornet/`, Thohig/tornet, ignoreras av git) till Mac OS 9.2.2 på PowerPC (provas i UTM med 9.2.1). README.md
 beskriver bygget och planen. Upprepa inte README, hänvisa dit.
 

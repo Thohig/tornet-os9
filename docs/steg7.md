@@ -33,6 +33,11 @@ ett utvecklingsbygge; 0.9d och 0.9e är inte installerade på G4:an än.
 - **Inte provat än:** spelet med tusentals färger, ljudet, musiken och talet, dimningen, vakten som tillägg efter
   en omstart, de heta hörnen och väntetiden med riktig mus.
 
+## Avslutat
+
+Projektet avslutades 2026-12-04 med utgåva 0.9g, utan någon 1.0. Det som står ovan som nästa steg eller
+som inte provat än blev aldrig gjort.
+
 ## Hur provet gjordes
 
 - `mac9 g4 --relay --seconds N` bygger, installerar och kör i *Test Apps*. Första starten på en ny Mac visar

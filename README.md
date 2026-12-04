@@ -1,5 +1,8 @@
 # Tornet för Mac OS 9
 
+> **Projektet är avslutat.** 0.9g är den sista utgåvan, och någon 1.0 kommer inte. Repot är arkiverat och går
+> bara att läsa, men utgåvorna går att ladda ner som förut.
+
 [Tornet](https://github.com/Thohig/tornet), skyskrapan med åtta hissar i 16-bitars pixelgrafik, som ett
 eget program för Mac OS 9.2.2 på PowerPC. JS-versionen är facit: den ändras inte, och porten ska bete sig som den.
 
@@ -14,8 +17,8 @@ musik och tal, och finns på svenska och engelska.
 **Krav:** Mac OS 9.2.2 på en PowerPC-Mac.
 Programmet vill ha 8 MB minne (minst 6 MB) och en skärm på 800×600 eller mer, helst i tusentals färger.
 
-Den senaste utgåvan finns under [Releases](https://github.com/Thohig/tornet-os9/releases/latest). Fram till 1.0 får
-utgåvorna en bokstav efter versionen (0.9a, 0.9b …); ta den senaste. För spelet behövs bara en fil,
+Den sista utgåvan, 0.9g, finns under [Releases](https://github.com/Thohig/tornet-os9/releases/latest). För spelet
+behövs bara en fil,
 `Tornet-<version>.hqx` (eller `.bin`). Skärmsläckaren är ett tillval med egna filer, se *Som skärmsläckare*.
 Spelet finns i två former:
 
@@ -163,7 +166,10 @@ JS-versionen körs i webbläsaren med `python3 serve.py` i `tornet/` (<http://lo
 | 5 | Driftchefen, regissören, panelen, svenska och engelska (plan och läge i `docs/steg5.md`) ✓ |
 | 6 | Ljud, musik och tal (läge i `docs/steg6.md`) ✓ |
 | – | Genomgången mot JS-versionen efter steg 6: panelen, starten, loggen, utgåvan (`docs/efter-steg6.md`) ✓ |
-| – | Utgåvorna 0.9a, 0.9b … med `tools/slapp.sh`, fram till 1.0 ✓ |
-| 7 | Prov på en riktig Mac, fart, en färdig version (läge i `docs/steg7.md`) |
+| – | Utgåvorna 0.9a–0.9g med `tools/slapp.sh` ✓ |
+| 7 | Prov på en riktig Mac, fart, en färdig version (läge i `docs/steg7.md`): avbrutet, ingen 1.0 |
 
-Allt utom mobilläget ska med. Fönstret är byggt för 800×600 eller mer.
+Allt utom mobilläget kom med. Fönstret är byggt för 800×600 eller mer.
+
+Projektet avslutades 2026-12-04 med 0.9g, innan steg 7 var klart. Det som inte hann provas eller göras står i
+`docs/steg7.md`.

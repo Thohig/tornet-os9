@@ -1,5 +1,7 @@
 # Prova under utvecklingen
 
+Projektet är avslutat. Det här beskriver hur arbetet gick till, och testbänken det bygger på är inte publik.
+
 Tornet provas med testbänken system9ssh, ett privat repo bredvid det här (`~/code/system9ssh`, se dess README): `mac9` bygger,
 installerar och kör programmet på en Mac med Mac OS 9 som nås över ssh, tar en skärmbild och hämtar loggen.
 
